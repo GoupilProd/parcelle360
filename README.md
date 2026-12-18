@@ -1,0 +1,55 @@
+# parcelle360
+
+Application mobile (Android d'abord, iPhone ensuite) pour explorer les terrains en France à partir des données publiques :
+cadastre, bâti, zonage du PLU, risques, diagnostics énergétiques, et estimer le potentiel constructible d'une parcelle.
+
+## Ce que fait la version 0.1
+
+- **Carte** IGN (plan ou photo aérienne) avec le cadastre par-dessus, bouton « Me localiser ».
+- **Recherche** d'une adresse, d'une commune ou d'une parcelle (« Rennes AB 123 », « 35238 AB 123 »).
+- **Toucher un terrain** : surface, surface bâtie, surface libre, zone du PLU.
+- **Fiche parcelle** avec onglets Potentiel, Infos, Urbanisme, Risques, Énergie (DPE), Ventes (bientôt).
+- **Potentiel constructible** : emprise encore possible selon un taux d'emprise ajustable (hypothèse par type de zone).
+- **Division parcellaire** : 2 à 4 lots, orientation et taille de la limite réglables, contrôle des bâtiments coupés.
+- **Mesure** de distances et de surfaces sur la carte.
+- **Favoris** enregistrés sur le téléphone, sans compte.
+
+## Sources de données (gratuites, sans clé, Licence Ouverte 2.0)
+
+| Donnée | Service |
+| --- | --- |
+| Fonds de carte, photos aériennes, cadastre (tuiles) | Géoplateforme IGN, `data.geopf.fr/wmts` |
+| Adresses (recherche, adresse la plus proche) | Géoplateforme IGN, `data.geopf.fr/geocodage` |
+| Parcelles (géométrie, surface) | API Carto IGN, `apicarto.ign.fr/api/cadastre` |
+| Bâtiments (emprise, hauteur) | BD TOPO via WFS Géoplateforme, `data.geopf.fr/wfs` |
+| Zonage PLU | API Carto IGN, `apicarto.ign.fr/api/gpu` |
+| Risques | Géorisques, `georisques.gouv.fr/api/v1` |
+| DPE | ADEME, `data.ademe.fr` (jeu `dpe03existant`) |
+
+Les ventes DVF et les permis Sitadel demanderont un petit serveur (prévu plus tard).
+Aucun nom de propriétaire n'est affiché.
+
+## Tester sur un téléphone Android
+
+À chaque envoi de code sur GitHub, l'appli est fabriquée automatiquement (onglet **Actions**) puis publiée
+sur la page **Releases** du dépôt, sous le nom `parcelle360.apk`. Sur le téléphone : télécharger le fichier,
+l'ouvrir, autoriser l'installation depuis le navigateur si Android le demande.
+
+## Pour les développeurs
+
+Stack : Expo (SDK 58) + React Native, MapLibre React Native, TypeScript. La carte MapLibre demande une
+« development build » : l'appli ne fonctionne pas dans Expo Go.
+
+```bash
+npm install
+npx tsc --noEmit                # vérification des types
+npx expo prebuild -p android    # génère le projet Android
+npx expo run:android            # lance sur un émulateur ou un téléphone branché
+```
+
+Organisation du code :
+
+- `src/api/` : appels aux services publics (un fichier par source).
+- `src/geo/` : calculs de surfaces, division de parcelle, potentiel constructible.
+- `src/screens/` : écrans (carte, fiche, division, recherche, favoris…).
+- `src/state/` : favoris et chargement des données d'une parcelle.

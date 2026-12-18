@@ -1,0 +1,72 @@
+# Fabrique l'appli Android (fichier APK installable) à chaque envoi de code,
+# puis la met à disposition sur la page « Releases » du dépôt.
+name: Appli Android (APK)
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Vérifier le code (TypeScript)
+        run: npx tsc --noEmit
+
+      - name: Générer le projet Android
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: 1
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Compiler l'APK
+        working-directory: android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
+
+      - name: Renommer l'APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk parcelle360.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parcelle360-apk
+          path: parcelle360.apk
+
+      - name: Publier sur la page Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          TAG="apk-$(echo "$BRANCH" | tr '/' '-')"
+          NOTES="Version de test construite automatiquement depuis la branche $BRANCH (commit ${GITHUB_SHA::7}). Sur le téléphone Android : télécharger parcelle360.apk puis l'ouvrir pour l'installer."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" parcelle360.apk --clobber
+            gh release edit "$TAG" --notes "$NOTES" --target "$GITHUB_SHA"
+          else
+            gh release create "$TAG" parcelle360.apk --prerelease --target "$GITHUB_SHA" \
+              --title "parcelle360 – test ($BRANCH)" --notes "$NOTES"
+          fi

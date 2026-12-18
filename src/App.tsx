@@ -1,0 +1,174 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FavoritesProvider } from './state/favorites';
+import { useParcelData } from './state/useParcelData';
+import type { Parcel } from './api/cadastre';
+import { MapScreen, type MapFocus } from './screens/MapScreen';
+import { FicheScreen } from './screens/FicheScreen';
+import { DivisionScreen } from './screens/DivisionScreen';
+import { SearchScreen } from './screens/SearchScreen';
+import { FavoritesScreen } from './screens/FavoritesScreen';
+import { EstimationScreen, MoreScreen } from './screens/InfoScreens';
+import { IconEuro, IconMap, IconMore, IconSearch, IconStar } from './components/icons';
+import { colors } from './theme';
+
+type Tab = 'carte' | 'recherche' | 'estimation' | 'favoris' | 'plus';
+type Overlay = null | 'fiche' | 'division';
+
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <FavoritesProvider>
+        <StatusBar style="dark" />
+        <Root />
+      </FavoritesProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function Root() {
+  const [tab, setTab] = useState<Tab>('carte');
+  const [overlay, setOverlay] = useState<Overlay>(null);
+  const [parcel, setParcel] = useState<Parcel | null>(null);
+  const [focus, setFocus] = useState<MapFocus | null>(null);
+  const [measureRequest, setMeasureRequest] = useState(0);
+  const [ces, setCes] = useState(0.5);
+  const data = useParcelData(parcel);
+
+  const showParcel = (p: Parcel) => {
+    setParcel(p);
+    setOverlay(null);
+    setTab('carte');
+    setFocus({ key: Date.now(), parcel: p });
+  };
+
+  // Bouton retour Android : ferme d'abord les écrans ouverts par-dessus la carte.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (overlay === 'division') return setOverlay('fiche'), true;
+      if (overlay === 'fiche') return setOverlay(null), true;
+      if (tab !== 'carte') return setTab('carte'), true;
+      if (parcel) return setParcel(null), true;
+      return false;
+    });
+    return () => sub.remove();
+  }, [overlay, tab, parcel]);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <View style={{ flex: 1 }}>
+        {/* La carte reste montée pour garder sa position entre les onglets */}
+        <MapScreen
+          parcel={parcel}
+          data={data}
+          focus={focus}
+          measureRequest={measureRequest}
+          onSelectParcel={setParcel}
+          onOpenFiche={() => setOverlay('fiche')}
+          onOpenSearch={() => setTab('recherche')}
+        />
+        {tab !== 'carte' && (
+          <View style={StyleSheet.absoluteFill}>
+            {tab === 'recherche' && (
+              <SearchScreen
+                onClose={() => setTab('carte')}
+                onPickParcel={showParcel}
+                onPickPlace={(pl) => {
+                  setTab('carte');
+                  setParcel(null);
+                  setFocus({ key: Date.now(), center: pl.center, zoom: pl.kind === 'municipality' ? 14 : 18 });
+                }}
+              />
+            )}
+            {tab === 'estimation' && <EstimationScreen />}
+            {tab === 'favoris' && <FavoritesScreen onOpen={showParcel} />}
+            {tab === 'plus' && <MoreScreen />}
+          </View>
+        )}
+        {overlay && parcel && (
+          <View style={StyleSheet.absoluteFill}>
+            {overlay === 'fiche' && (
+              <FicheScreen
+                parcel={parcel}
+                data={data}
+                onBack={() => setOverlay(null)}
+                onDivision={(c) => {
+                  setCes(c);
+                  setOverlay('division');
+                }}
+                onMeasure={() => {
+                  setOverlay(null);
+                  setTab('carte');
+                  setMeasureRequest((n) => n + 1);
+                }}
+              />
+            )}
+            {overlay === 'division' && (
+              <DivisionScreen
+                parcel={parcel}
+                buildings={data?.buildings.status === 'ok' ? data.buildings.data : []}
+                ces={ces}
+                onBack={() => setOverlay('fiche')}
+              />
+            )}
+          </View>
+        )}
+      </View>
+      <TabBar
+        tab={tab}
+        onChange={(t) => {
+          setOverlay(null);
+          setTab(t);
+        }}
+      />
+    </View>
+  );
+}
+
+const TABS: { id: Tab; label: string; icon: (c: string) => ReactNode }[] = [
+  { id: 'carte', label: 'Carte', icon: (c) => <IconMap color={c} /> },
+  { id: 'recherche', label: 'Recherche', icon: (c) => <IconSearch size={24} color={c} /> },
+  { id: 'estimation', label: 'Estimation', icon: (c) => <IconEuro color={c} /> },
+  { id: 'favoris', label: 'Favoris', icon: (c) => <IconStar size={24} color={c} /> },
+  { id: 'plus', label: 'Plus', icon: (c) => <IconMore color={c} /> },
+];
+
+function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+      {TABS.map((t) => {
+        const on = t.id === tab;
+        const c = on ? colors.primary : colors.textMuted;
+        return (
+          <Pressable
+            key={t.id}
+            style={styles.item}
+            onPress={() => onChange(t.id)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={t.label}
+          >
+            <View style={[styles.pill, on && { backgroundColor: colors.accentSoft }]}>{t.icon(c)}</View>
+            <Text style={[styles.label, { color: c }, on && { fontWeight: '700' }]}>{t.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: {
+    flexDirection: 'row',
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingTop: 6,
+  },
+  item: { flex: 1, alignItems: 'center', gap: 2, minHeight: 52 },
+  pill: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  label: { fontSize: 11, fontWeight: '600' },
+});

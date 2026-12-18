@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "name": "parcelle360",
+    "slug": "parcelle360",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F7F9F8"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "fr.parcelle360.app"
+    },
+    "android": {
+      "package": "fr.parcelle360.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#123C38",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "@maplibre/maplibre-react-native",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "parcelle360 utilise votre position pour centrer la carte sur le terrain où vous êtes."
+        }
+      ]
+    ]
+  }
+}

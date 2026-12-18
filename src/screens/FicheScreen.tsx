@@ -1,0 +1,405 @@
+import { useEffect, useState } from 'react';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { parcelLabel, type Parcel } from '../api/cadastre';
+import { ZONE_TYPE_LABEL } from '../api/urbanisme';
+import { DPE_COLORS } from '../api/dpe';
+import type { ParcelData } from '../state/useParcelData';
+import { useFavorites } from '../state/favorites';
+import { computePotentiel, defaultCes } from '../geo/potentiel';
+import { formatM2 } from '../geo/geometry';
+import { colors } from '../theme';
+import { Button, Card, ErrorText, Eyebrow, Kpi, Loading, Note, Pill, Row, Source, s as ui } from '../components/ui';
+import { IconBack, IconRuler, IconSplit, IconStar } from '../components/icons';
+
+type Tab = 'potentiel' | 'infos' | 'urba' | 'risques' | 'energie' | 'ventes';
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'potentiel', label: 'Potentiel' },
+  { id: 'infos', label: 'Infos' },
+  { id: 'urba', label: 'Urbanisme' },
+  { id: 'risques', label: 'Risques' },
+  { id: 'energie', label: 'Énergie' },
+  { id: 'ventes', label: 'Ventes' },
+];
+
+type Props = {
+  parcel: Parcel;
+  data: ParcelData | null;
+  onBack: () => void;
+  onDivision: (ces: number) => void;
+  onMeasure: () => void;
+};
+
+export function FicheScreen({ parcel, data, onBack, onDivision, onMeasure }: Props) {
+  const insets = useSafeAreaInsets();
+  const [tab, setTab] = useState<Tab>('potentiel');
+  const { isFavorite, toggle } = useFavorites();
+  const zoning = data?.zoning.status === 'ok' ? data.zoning.data : null;
+  const [ces, setCes] = useState<number | null>(null);
+  useEffect(() => setCes(null), [parcel.idu]);
+  const cesValue = ces ?? defaultCes(zoning);
+
+  const address = data?.address.status === 'ok' ? data.address.data : null;
+  const title = address ? `${address.label}${address.city ? `, ${address.city}` : ''}` : `${parcel.communeName}`;
+  const terrain = parcel.contenance ?? data?.computedAreaM2 ?? 0;
+  const builtM2 = data?.buildings.status === 'ok' ? data.buildings.data.reduce((a, b) => a + b.areaInParcelM2, 0) : null;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.surface, paddingTop: insets.top }}>
+      <View style={styles.header}>
+        <Pressable onPress={onBack} style={styles.hBtn} accessibilityLabel="Retour à la carte">
+          <IconBack />
+        </Pressable>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Eyebrow>PARCELLE {parcelLabel(parcel).toUpperCase()}</Eyebrow>
+          <Text style={styles.title} numberOfLines={1}>
+            {title}
+          </Text>
+        </View>
+        <Pressable
+          onPress={() => toggle(parcel, address?.label ?? `Parcelle ${parcelLabel(parcel)}`, parcel.communeName)}
+          style={styles.hBtn}
+          accessibilityLabel={isFavorite(parcel.idu) ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+        >
+          <IconStar size={22} filled={isFavorite(parcel.idu)} />
+        </Pressable>
+      </View>
+      <View style={styles.tabsWrap}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 10 }}>
+          {TABS.map((t) => (
+            <Pressable
+              key={t.id}
+              onPress={() => setTab(t.id)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === t.id }}
+              style={[styles.tab, tab === t.id && styles.tabOn]}
+            >
+              <Text style={[styles.tabText, tab === t.id && { color: colors.primary }]}>{t.label}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </View>
+      <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
+        {tab === 'potentiel' && (
+          <PotentielTab
+            data={data}
+            terrain={terrain}
+            builtM2={builtM2}
+            ces={cesValue}
+            setCes={setCes}
+            onDivision={() => onDivision(cesValue)}
+            onMeasure={onMeasure}
+          />
+        )}
+        {tab === 'infos' && <InfosTab parcel={parcel} data={data} terrain={terrain} />}
+        {tab === 'urba' && <UrbaTab data={data} />}
+        {tab === 'risques' && <RisquesTab data={data} />}
+        {tab === 'energie' && <EnergieTab data={data} />}
+        {tab === 'ventes' && <VentesTab />}
+      </ScrollView>
+    </View>
+  );
+}
+
+function PotentielTab({
+  data,
+  terrain,
+  builtM2,
+  ces,
+  setCes,
+  onDivision,
+  onMeasure,
+}: {
+  data: ParcelData | null;
+  terrain: number;
+  builtM2: number | null;
+  ces: number;
+  setCes: (v: number) => void;
+  onDivision: () => void;
+  onMeasure: () => void;
+}) {
+  const zoning = data?.zoning.status === 'ok' ? data.zoning.data : null;
+  if (!data || builtM2 === null) {
+    if (data?.buildings.status === 'error') return <ErrorText>Impossible de charger les bâtiments ({data.buildings.message}).</ErrorText>;
+    return <Loading label="Analyse du terrain…" />;
+  }
+  const p = computePotentiel(terrain, builtM2, ces, zoning);
+  const levelColors: Record<string, [string, string]> = {
+    Élevé: [colors.accent, colors.primary],
+    Moyen: ['#F5D9A8', '#6B3E00'],
+    Faible: ['#F3C9B5', '#7A2E0E'],
+    Nul: ['#D6DCDA', colors.text],
+  };
+  const [bg, fg] = levelColors[p.level];
+  const builtPct = Math.round(p.batiPct * 100);
+  const buildings = data.buildings.status === 'ok' ? data.buildings.data : [];
+  const maxH = buildings.reduce((m, b) => Math.max(m, b.heightM ?? 0), 0);
+
+  return (
+    <>
+      <Card>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Text style={ui.h2}>Occupation du terrain</Text>
+          <Text style={{ color: colors.textMuted, fontSize: 13 }}>{formatM2(terrain)}</Text>
+        </View>
+        <View style={styles.bar}>
+          <View style={{ flex: Math.max(p.batiPct, 0.001), backgroundColor: colors.built }} />
+          <View style={{ flex: Math.max(1 - p.batiPct, 0.001), backgroundColor: colors.green }} />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Kpi label="Surface bâtie" value={`${formatM2(p.batiM2)} · ${builtPct} %`} tone="built" />
+          <Kpi label="Surface libre" value={`${formatM2(p.libreM2)} · ${100 - builtPct} %`} tone="green" />
+        </View>
+        {buildings.length > 0 && (
+          <Text style={{ color: colors.textMuted, fontSize: 13 }}>
+            {buildings.length} bâtiment{buildings.length > 1 ? 's' : ''}
+            {maxH > 0 ? ` · hauteur max ${maxH.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} m` : ''}
+          </Text>
+        )}
+      </Card>
+
+      <Card style={{ backgroundColor: colors.primary, borderWidth: 0 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Eyebrow color="#C4DDD5">POTENTIEL CONSTRUCTIBLE</Eyebrow>
+          <Pill label={p.level} bg={bg} fg={fg} />
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+          <Text style={{ color: '#FFFFFF', fontSize: 34, fontWeight: '800' }}>≈ {formatM2(p.empriseRestanteM2)}</Text>
+          <Text style={{ color: '#C4DDD5', fontSize: 14 }}>d'emprise encore possible</Text>
+        </View>
+        <Text style={{ color: colors.accentSoft, fontSize: 13, lineHeight: 19 }}>{p.explication}</Text>
+        <View style={styles.cesRow}>
+          <Text style={{ color: '#FFFFFF', fontSize: 13, flex: 1 }}>Emprise au sol maximale (hypothèse)</Text>
+          <Pressable style={styles.cesBtn} onPress={() => setCes(Math.max(0, Math.round((ces - 0.05) * 100) / 100))} accessibilityLabel="Diminuer l'emprise">
+            <Text style={styles.cesBtnText}>−</Text>
+          </Pressable>
+          <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '700', width: 52, textAlign: 'center' }}>{Math.round(ces * 100)} %</Text>
+          <Pressable style={styles.cesBtn} onPress={() => setCes(Math.min(1, Math.round((ces + 0.05) * 100) / 100))} accessibilityLabel="Augmenter l'emprise">
+            <Text style={styles.cesBtnText}>+</Text>
+          </Pressable>
+        </View>
+      </Card>
+
+      <Card style={{ gap: 0, paddingVertical: 4 }}>
+        <Text style={[ui.h2, { paddingTop: 12, paddingBottom: 6 }]}>Zonage</Text>
+        {data.zoning.status === 'loading' && <Loading />}
+        {data.zoning.status === 'error' && <ErrorText>Zonage indisponible pour le moment.</ErrorText>}
+        {zoning && (
+          <>
+            <Row
+              k="Zone"
+              v={
+                zoning.status === 'zone'
+                  ? `${zoning.libelle ?? '?'}${zoning.type ? ` · ${ZONE_TYPE_LABEL[zoning.type]}` : ''}`
+                  : zoning.status === 'rnu'
+                    ? 'RNU (pas de PLU)'
+                    : 'Non trouvée'
+              }
+            />
+            {zoning.libelleLong ? <Row k="Description" v={zoning.libelleLong} /> : null}
+            <Row k="Emprise retenue" v={`${Math.round(ces * 100)} % (à vérifier)`} />
+          </>
+        )}
+      </Card>
+
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button title="Diviser" icon={<IconSplit />} style={{ flex: 1 }} onPress={onDivision} />
+        <Button title="Mesurer" variant="secondary" icon={<IconRuler size={18} />} style={{ flex: 1 }} onPress={onMeasure} />
+      </View>
+      <Source>
+        Estimation indicative calculée à partir du cadastre, de la BD TOPO (IGN) et du PLU. Le taux d'emprise réel figure dans
+        le règlement de la zone : elle ne remplace ni ce règlement, ni un certificat d'urbanisme délivré par la mairie.
+      </Source>
+    </>
+  );
+}
+
+function InfosTab({ parcel, data, terrain }: { parcel: Parcel; data: ParcelData | null; terrain: number }) {
+  return (
+    <>
+      <Card style={{ gap: 0, paddingVertical: 4 }}>
+        <Row k="Commune" v={`${parcel.communeName} (${parcel.codeInsee})`} />
+        <Row k="Section" v={parcel.section} />
+        <Row k="Numéro" v={parcel.numero} />
+        <Row k="Identifiant" v={parcel.idu} />
+        <Row k="Surface cadastrale" v={parcel.contenance ? formatM2(parcel.contenance) : 'Non renseignée'} />
+        {data ? <Row k="Surface mesurée sur plan" v={formatM2(data.computedAreaM2)} /> : null}
+        {data?.address.status === 'ok' && data.address.data ? <Row k="Adresse la plus proche" v={data.address.data.label} /> : null}
+      </Card>
+      <Note>
+        Le nom du propriétaire n'est pas affiché : ce n'est pas une donnée publique pour les particuliers. Le cadastre n'est pas
+        une preuve de propriété.
+      </Note>
+      <Button
+        variant="secondary"
+        title="Voir sur cadastre.gouv.fr"
+        onPress={() => Linking.openURL('https://www.cadastre.gouv.fr/scpc/rechercherPlan.do')}
+      />
+      <Source>Source : plan cadastral informatisé (DGFiP, Etalab) via API Carto IGN. Surface de {formatM2(terrain)}.</Source>
+    </>
+  );
+}
+
+function UrbaTab({ data }: { data: ParcelData | null }) {
+  if (!data || data.zoning.status === 'loading') return <Loading />;
+  if (data.zoning.status === 'error') return <ErrorText>Le Géoportail de l'urbanisme ne répond pas. Réessayez plus tard.</ErrorText>;
+  const z = data.zoning.data;
+  return (
+    <>
+      <View style={styles.zoneBox}>
+        <Text style={{ fontSize: 12, fontWeight: '700', color: colors.primary }}>ZONE DU DOCUMENT D'URBANISME</Text>
+        {z.status === 'zone' ? (
+          <>
+            <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text }}>
+              {z.libelle}
+              {z.type ? ` : ${ZONE_TYPE_LABEL[z.type].toLowerCase()}` : ''}
+            </Text>
+            {z.libelleLong ? <Text style={{ fontSize: 13, color: colors.textSoft }}>{z.libelleLong}</Text> : null}
+            {z.dateApprobation ? <Text style={{ fontSize: 13, color: colors.textSoft }}>Approuvé le {formatDate(z.dateApprobation)}</Text> : null}
+          </>
+        ) : z.status === 'rnu' ? (
+          <Text style={{ fontSize: 16, fontWeight: '700' }}>Commune au règlement national d'urbanisme (pas de PLU)</Text>
+        ) : (
+          <Text style={{ fontSize: 16, fontWeight: '700' }}>Aucune zone publiée sur le Géoportail de l'urbanisme</Text>
+        )}
+      </View>
+      {z.reglementUrl ? <Button variant="secondary" title="Lire le règlement (PDF)" onPress={() => Linking.openURL(z.reglementUrl!)} /> : null}
+      <Button variant="secondary" title="Ouvrir le Géoportail de l'urbanisme" onPress={() => Linking.openURL(z.gpuUrl)} />
+      <Note>Les permis de construire à proximité (base Sitadel) arriveront dans une prochaine version.</Note>
+      <Source>Source : Géoportail de l'urbanisme (GPU) via API Carto IGN.</Source>
+    </>
+  );
+}
+
+function RisquesTab({ data }: { data: ParcelData | null }) {
+  if (!data || data.risks.status === 'loading') return <Loading />;
+  if (data.risks.status === 'error') return <ErrorText>Géorisques ne répond pas. Réessayez plus tard.</ErrorText>;
+  const r = data.risks.data;
+  const toneStyle = {
+    ok: [colors.greenSoft, colors.greenDark],
+    mid: ['#FDF1DC', '#7A4B00'],
+    high: [colors.dangerSoft, colors.danger],
+    info: [colors.surfaceAlt, colors.text],
+  } as const;
+  return (
+    <>
+      {r.items.map((it) => (
+        <View key={it.name} style={styles.riskRow}>
+          <Text style={{ fontSize: 15, fontWeight: '600', color: colors.text, flex: 1 }}>{it.name}</Text>
+          <Pill label={it.level} bg={toneStyle[it.tone][0]} fg={toneStyle[it.tone][1]} />
+        </View>
+      ))}
+      {r.communeRisks.length > 0 && (
+        <Card style={{ gap: 8 }}>
+          <Text style={ui.h2}>Risques recensés sur la commune</Text>
+          {r.communeRisks.map((c) => (
+            <Text key={c} style={{ fontSize: 14, color: colors.textSoft }}>
+              • {c}
+            </Text>
+          ))}
+        </Card>
+      )}
+      <Button variant="secondary" title="Rapport complet Géorisques" onPress={() => Linking.openURL(r.reportUrl)} />
+      <Source>Source : Géorisques (ministère de la Transition écologique). Information indicative, ne remplace pas l'état des risques officiel.</Source>
+    </>
+  );
+}
+
+function EnergieTab({ data }: { data: ParcelData | null }) {
+  if (!data || data.dpe.status === 'loading') return <Loading />;
+  if (data.dpe.status === 'error') return <ErrorText>La base DPE de l'ADEME ne répond pas. Réessayez plus tard.</ErrorText>;
+  const list = data.dpe.data;
+  if (!list.length) {
+    return (
+      <>
+        <Note>Aucun DPE récent (depuis juillet 2021) trouvé à cette adresse.</Note>
+        <Source>Source : ADEME, base DPE logements existants.</Source>
+      </>
+    );
+  }
+  return (
+    <>
+      <Text style={ui.h2}>
+        {list.length} DPE à proximité de l'adresse
+      </Text>
+      {list.map((d) => (
+        <Card key={d.id} style={{ gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={[styles.dpeBadge, { backgroundColor: DPE_COLORS[d.energy] ?? '#999' }]}>
+              <Text style={styles.dpeLetter}>{d.energy}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 15, fontWeight: '600', color: colors.text }} numberOfLines={1}>
+                {d.type ? capitalize(d.type) : 'Logement'}
+                {d.surface ? ` · ${Math.round(d.surface)} m²` : ''}
+              </Text>
+              <Text style={{ fontSize: 13, color: colors.textMuted }} numberOfLines={1}>
+                {d.address}
+              </Text>
+            </View>
+          </View>
+          <Text style={{ fontSize: 13, color: colors.textSoft }}>
+            Établi le {formatDate(d.date)}
+            {d.kwh !== null ? ` · ${d.kwh} kWh/m²/an` : ''}
+            {d.co2 !== null ? ` · ${d.co2} kg CO₂/m²/an` : ''}
+            {d.year ? ` · construit en ${d.year}` : ''}
+          </Text>
+        </Card>
+      ))}
+      <Source>Source : ADEME, base DPE logements existants (depuis juillet 2021).</Source>
+    </>
+  );
+}
+
+function VentesTab() {
+  return (
+    <>
+      <Note>
+        Les ventes immobilières (DVF) arrivent dans la prochaine version : elles demandent notre propre serveur, car la base
+        publique est fournie en gros fichiers et ne doit pas être indexée.
+      </Note>
+      <Button
+        variant="secondary"
+        title="Consulter DVF sur le site de l'État"
+        onPress={() => Linking.openURL('https://explore.data.gouv.fr/fr/immobilier')}
+      />
+      <Source>Source : Demandes de valeurs foncières (DGFiP), mise à jour semestrielle.</Source>
+    </>
+  );
+}
+
+function formatDate(iso: string): string {
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? iso : d.toLocaleDateString('fr-FR');
+}
+
+function capitalize(v: string) {
+  return v.charAt(0).toUpperCase() + v.slice(1);
+}
+
+const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingTop: 10, paddingBottom: 6 },
+  hBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 18, fontWeight: '700', color: colors.text },
+  tabsWrap: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  tab: { paddingHorizontal: 12, height: 44, justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  tabOn: { borderBottomColor: colors.primary },
+  tabText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
+  bar: { flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden' },
+  cesRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 4 },
+  cesBtn: { width: 40, height: 40, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
+  cesBtnText: { color: '#FFFFFF', fontSize: 20, fontWeight: '700' },
+  zoneBox: { borderRadius: 12, backgroundColor: colors.accentSoft, padding: 14, gap: 4 },
+  riskRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+  },
+  dpeBadge: { width: 40, height: 40, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  dpeLetter: { color: '#FFFFFF', fontSize: 20, fontWeight: '800' },
+});
