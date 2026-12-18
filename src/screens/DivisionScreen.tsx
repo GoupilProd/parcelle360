@@ -1,0 +1,248 @@
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import intersect from '@turf/intersect';
+import { feature, featureCollection } from '@turf/helpers';
+import { parcelLabel, type Parcel } from '../api/cadastre';
+import type { Building } from '../api/batiments';
+import { divideParcel, formatM, formatM2, geometryAreaM2, pointOnSurface } from '../geo/geometry';
+import { colors } from '../theme';
+import { Card, Eyebrow, Source, s as ui } from '../components/ui';
+import { IconBack } from '../components/icons';
+import { ParcelShape } from '../components/ParcelShape';
+
+const LOT_COLORS = [
+  { fill: '#E4F2EE', stroke: colors.primary, text: colors.primary },
+  { fill: '#E3F5EC', stroke: colors.green, text: colors.greenDark },
+  { fill: '#E6EEFB', stroke: '#3B6FD8', text: '#1E3F8A' },
+  { fill: '#FBEFE6', stroke: '#C46A1C', text: '#7A3A08' },
+];
+const LETTERS = ['A', 'B', 'C', 'D'];
+const MIN_LOT_M2 = 150;
+
+type Props = { parcel: Parcel; buildings: Building[]; ces: number; onBack: () => void };
+
+export function DivisionScreen({ parcel, buildings, ces, onBack }: Props) {
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const [count, setCount] = useState(2);
+  const [angle, setAngle] = useState(0);
+  const [shareA, setShareA] = useState(0.5);
+
+  const shares = count === 2 ? [shareA, 1 - shareA] : Array(count).fill(1 / count);
+  const division = useMemo(() => divideParcel(parcel.geometry, angle, shares), [parcel.idu, angle, count, shareA]);
+  const official = parcel.contenance ?? geometryAreaM2(parcel.geometry);
+  const computed = geometryAreaM2(parcel.geometry);
+  // On ramène les surfaces des lots à la surface cadastrale officielle.
+  const k = computed > 0 ? official / computed : 1;
+
+  const lots = useMemo(() => {
+    if (!division) return [];
+    return division.lots.map((lot) => {
+      const lotPoly: GeoJSON.Polygon = { type: 'Polygon', coordinates: [lot.ring] };
+      let built = 0;
+      const touched: string[] = [];
+      for (const b of buildings) {
+        try {
+          const inter = intersect(featureCollection([feature(lotPoly), feature(b.geometry)]));
+          if (inter) {
+            const a = geometryAreaM2(inter.geometry);
+            if (a >= 2) {
+              built += a;
+              touched.push(b.id);
+            }
+          }
+        } catch {
+          // géométrie dégénérée : on ignore
+        }
+      }
+      return { ...lot, geometry: lotPoly, area: lot.areaM2 * k, built, touched };
+    });
+  }, [division, buildings]);
+
+  const crossed = buildings.filter((b) => lots.filter((l) => l.touched.includes(b.id)).length > 1);
+  const smallLots = lots.filter((l) => l.area < MIN_LOT_M2);
+  const svgW = Math.min(width - 52, 520);
+
+  const checks: { ok: boolean | null; t: string; d: string }[] = [
+    {
+      ok: crossed.length === 0,
+      t: crossed.length === 0 ? 'Aucun bâtiment coupé' : `La limite traverse ${crossed.length} bâtiment${crossed.length > 1 ? 's' : ''}`,
+      d: crossed.length === 0 ? 'Les constructions existantes restent entières.' : 'Tournez ou déplacez la limite.',
+    },
+    {
+      ok: smallLots.length === 0,
+      t: smallLots.length === 0 ? `Lots d'au moins ${MIN_LOT_M2} m²` : `${smallLots.length} lot(s) de moins de ${MIN_LOT_M2} m²`,
+      d: 'Seuil indicatif pour accueillir une maison et son jardin.',
+    },
+    {
+      ok: null,
+      t: 'Accès à la voie publique',
+      d: 'Chaque lot doit avoir un accès (direct ou par servitude) : à vérifier sur place.',
+    },
+    {
+      ok: null,
+      t: 'Règles du PLU',
+      d: 'Reculs, hauteurs et emprise de chaque lot sont fixés par le règlement de la zone.',
+    },
+  ];
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
+      <View style={styles.header}>
+        <Pressable onPress={onBack} style={styles.hBtn} accessibilityLabel="Retour à la fiche">
+          <IconBack />
+        </Pressable>
+        <View style={{ flex: 1 }}>
+          <Eyebrow>SIMULATEUR</Eyebrow>
+          <Text style={styles.title}>Division de {parcelLabel(parcel)}</Text>
+        </View>
+      </View>
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
+        <Card style={{ padding: 10, alignItems: 'center' }}>
+          <ParcelShape
+            parcel={parcel.geometry}
+            width={svgW}
+            height={svgW * 0.78}
+            shapes={[
+              ...lots.map((l, i) => ({ geometry: l.geometry, fill: LOT_COLORS[i].fill, stroke: LOT_COLORS[i].stroke, strokeWidth: 2 })),
+              ...buildings.map((b) => ({ geometry: b.geometry, fill: colors.built, opacity: 0.85 })),
+            ]}
+            lines={division?.cuts ?? []}
+            labels={lots
+              .map((l, i) => {
+                const at = pointOnSurface(l.geometry);
+                return at ? { at, text: `${LETTERS[i]} · ${formatM2(l.area)}`, color: LOT_COLORS[i].text, bold: true } : null;
+              })
+              .filter((x): x is NonNullable<typeof x> => !!x)}
+          />
+          <View style={styles.ctrlRow}>
+            <Text style={styles.ctrlLabel}>Nombre de lots</Text>
+            <View style={styles.segment}>
+              {[2, 3, 4].map((n) => (
+                <Pressable key={n} onPress={() => setCount(n)} style={[styles.segBtn, count === n && styles.segOn]} accessibilityState={{ selected: count === n }}>
+                  <Text style={[styles.segText, count === n && { color: colors.primary }]}>{n}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+          <Stepper
+            label="Orientation de la limite"
+            value={`${((angle % 180) + 180) % 180}°`}
+            onMinus={() => setAngle((a) => a - 15)}
+            onPlus={() => setAngle((a) => a + 15)}
+          />
+          {count === 2 && (
+            <Stepper
+              label="Taille du lot A"
+              value={`${Math.round(shareA * 100)} %`}
+              onMinus={() => setShareA((v) => Math.max(0.1, Math.round((v - 0.05) * 100) / 100))}
+              onPlus={() => setShareA((v) => Math.min(0.9, Math.round((v + 0.05) * 100) / 100))}
+            />
+          )}
+        </Card>
+
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          {lots.map((l, i) => {
+            const free = l.built < 2;
+            return (
+              <Card
+                key={i}
+                style={{ flexBasis: '47%', flexGrow: 1, gap: 4, padding: 14, backgroundColor: free ? colors.greenSoft : colors.surface }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '800', letterSpacing: 1, color: LOT_COLORS[i].text }}>
+                  LOT {LETTERS[i]} · {free ? 'À BÂTIR' : 'BÂTI'}
+                </Text>
+                <Text style={{ fontSize: 24, fontWeight: '800', color: colors.text }}>{formatM2(l.area)}</Text>
+                <Text style={{ fontSize: 13, color: colors.textSoft }}>
+                  {free ? `Emprise possible ≈ ${formatM2(l.area * ces)}` : `Bâti ${formatM2(l.built)}`}
+                </Text>
+              </Card>
+            );
+          })}
+        </View>
+
+        <Card style={{ gap: 0, paddingVertical: 4 }}>
+          <Text style={[ui.h2, { paddingTop: 12, paddingBottom: 6 }]}>Vérifications</Text>
+          {checks.map((c) => (
+            <View key={c.t} style={styles.check}>
+              <View
+                style={[
+                  styles.badge,
+                  { backgroundColor: c.ok === null ? '#FDF1DC' : c.ok ? colors.greenSoft : colors.dangerSoft },
+                ]}
+              >
+                <Text style={{ fontWeight: '800', color: c.ok === null ? '#7A4B00' : c.ok ? colors.greenDark : colors.danger }}>
+                  {c.ok === null ? '!' : c.ok ? '✓' : '✕'}
+                </Text>
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text }}>{c.t}</Text>
+                <Text style={{ fontSize: 13, color: colors.textMuted }}>{c.d}</Text>
+              </View>
+            </View>
+          ))}
+        </Card>
+        {division && division.cutLengthM > 0 ? (
+          <Text style={{ fontSize: 13, color: colors.textSoft }}>Longueur de nouvelle limite à créer : {formatM(division.cutLengthM)}</Text>
+        ) : null}
+        <Source>
+          Simulation indicative. Une division réelle passe par un géomètre-expert et une déclaration préalable ou un permis
+          d'aménager en mairie.
+        </Source>
+      </ScrollView>
+    </View>
+  );
+}
+
+function Stepper({ label, value, onMinus, onPlus }: { label: string; value: string; onMinus: () => void; onPlus: () => void }) {
+  return (
+    <View style={styles.ctrlRow}>
+      <Text style={styles.ctrlLabel}>{label}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Pressable style={styles.stepBtn} onPress={onMinus} accessibilityLabel={`${label} : moins`}>
+          <Text style={styles.stepText}>−</Text>
+        </Pressable>
+        <Text style={{ width: 56, textAlign: 'center', fontSize: 15, fontWeight: '700', color: colors.text }}>{value}</Text>
+        <Pressable style={styles.stepBtn} onPress={onPlus} accessibilityLabel={`${label} : plus`}>
+          <Text style={styles.stepText}>+</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingTop: 10,
+    paddingBottom: 6,
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  hBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 18, fontWeight: '700', color: colors.text },
+  ctrlRow: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4, paddingTop: 10, gap: 8 },
+  ctrlLabel: { fontSize: 14, color: colors.textSoft, flex: 1 },
+  segment: { flexDirection: 'row', backgroundColor: '#F1F5F3', borderRadius: 12, padding: 4, gap: 4 },
+  segBtn: { width: 44, height: 36, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  segOn: { backgroundColor: '#FFFFFF' },
+  segText: { fontSize: 15, fontWeight: '700', color: colors.textMuted },
+  stepBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+  },
+  stepText: { fontSize: 20, fontWeight: '700', color: colors.primary },
+  check: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 11, borderTopWidth: 1, borderTopColor: '#EEF1F0' },
+  badge: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+});
