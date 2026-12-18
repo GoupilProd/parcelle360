@@ -10,11 +10,22 @@ export const TILES = {
   cadastre: wmts('CADASTRALPARCELS.PARCELLAIRE_EXPRESS', 'PCI vecteur', 'image/png'),
 };
 
+// Zones inondables (Géorisques, WMS) : enveloppes approchées (EAIP) et surfaces inondables
+// des territoires à risque important (TRI), aléas faible, moyen et fort.
+const INONDATION_LAYERS = ['MASQ_EAIP', 'ALEA_SYNT_01_04FAI_FXX', 'ALEA_SYNT_01_02MOY_FXX', 'ALEA_SYNT_01_01FOR_FXX', 'ALEA_SYNT_03_02MOY_FXX'];
+export const INONDATION_TILES =
+  'https://www.georisques.gouv.fr/services?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&FORMAT=image%2Fpng&TRANSPARENT=true' +
+  `&LAYERS=${INONDATION_LAYERS.join(',')}&STYLES=&CRS=EPSG%3A3857&WIDTH=256&HEIGHT=256&BBOX={bbox-epsg-3857}`;
+
 export const ATTRIBUTION = '© IGN Géoplateforme · cadastre DGFiP';
 
 // Style de base minimal : les fonds sont ajoutés comme sources dans la carte.
 export const BASE_STYLE = {
   version: 8 as const,
+  // Polices des étiquettes (zones du PLU, prix au m², potentiel)
+  glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
   sources: {},
   layers: [{ id: 'fond', type: 'background' as const, paint: { 'background-color': '#F6EEE3' } }],
 };
+
+export const LABEL_FONT = ['Open Sans Semibold'];
