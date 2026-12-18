@@ -15,6 +15,11 @@ cadastre, bâti, zonage du PLU, risques, diagnostics énergétiques, et estimer 
 - **Division parcellaire** : 2 à 4 lots, orientation et taille de la limite réglables, contrôle des bâtiments coupés.
 - **Mesure** de distances et de surfaces sur la carte.
 - **Favoris** enregistrés sur le téléphone, sans compte.
+- **Recherche de ventes par critères** (type, surfaces, pièces, prix maximum) autour d'une commune ou d'une adresse.
+- **Alertes** : recherches enregistrées, relancées à chaque ouverture de l'appli, avec les nouvelles ventes signalées.
+- **Permis de construire à proximité** (même section cadastrale ou même rue) dans l'onglet Urbanisme.
+- **Assistant foncier** : résumé, points de vigilance, potentiel, prix et DPE expliqués à partir des données chargées.
+- **Rapport PDF** de la parcelle, à enregistrer ou envoyer depuis le menu de partage.
 
 ## Sources de données (gratuites, sans clé, Licence Ouverte 2.0)
 
@@ -28,9 +33,9 @@ cadastre, bâti, zonage du PLU, risques, diagnostics énergétiques, et estimer 
 | Risques | Géorisques, `georisques.gouv.fr/api/v1` |
 | Zones inondables (calque) | Géorisques, WMS `georisques.gouv.fr/services` (EAIP, surfaces inondables TRI) |
 | DPE | ADEME, `data.ademe.fr` (jeu `dpe03existant`) |
+| Permis de construire | Sitadel (SDES), API DiDo `data.statistiques.developpement-durable.gouv.fr` |
 | Ventes (DVF) | serveur parcelle360 (`server/`, Cloudflare Worker) qui lit `app.dvf.etalab.gouv.fr` par section |
 
-Les permis Sitadel viendront plus tard.
 Aucun nom de propriétaire n'est affiché.
 
 ## Tester sur un téléphone Android

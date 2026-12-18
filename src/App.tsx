@@ -3,6 +3,9 @@ import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FavoritesProvider } from './state/favorites';
+import { AlertesProvider, useAlertes } from './state/alertes';
+import { AlertesScreen } from './screens/AlertesScreen';
+import { AssistantScreen } from './screens/AssistantScreen';
 import { useParcelData } from './state/useParcelData';
 import type { Parcel } from './api/cadastre';
 import { MapScreen, type MapFocus } from './screens/MapScreen';
@@ -16,14 +19,16 @@ import { IconEuro, IconMap, IconMore, IconSearch, IconStar } from './components/
 import { colors } from './theme';
 
 type Tab = 'carte' | 'recherche' | 'estimation' | 'favoris' | 'plus';
-type Overlay = null | 'fiche' | 'division';
+type Overlay = null | 'fiche' | 'division' | 'assistant';
 
 export default function App() {
   return (
     <SafeAreaProvider>
       <FavoritesProvider>
-        <StatusBar style="dark" />
-        <Root />
+        <AlertesProvider>
+          <StatusBar style="dark" />
+          <Root />
+        </AlertesProvider>
       </FavoritesProvider>
     </SafeAreaProvider>
   );
@@ -36,6 +41,9 @@ function Root() {
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const [measureRequest, setMeasureRequest] = useState(0);
   const [ces, setCes] = useState(0.5);
+  const [searchMode, setSearchMode] = useState<'lieu' | 'ventes'>('lieu');
+  const [plusPage, setPlusPage] = useState<'menu' | 'alertes' | 'assistant'>('menu');
+  const { nouvellesTotal } = useAlertes();
   const data = useParcelData(parcel);
 
   const showParcel = (p: Parcel) => {
@@ -48,14 +56,15 @@ function Root() {
   // Bouton retour Android : ferme d'abord les écrans ouverts par-dessus la carte.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (overlay === 'division') return setOverlay('fiche'), true;
+      if (overlay === 'division' || overlay === 'assistant') return setOverlay('fiche'), true;
+      if (tab === 'plus' && plusPage !== 'menu') return setPlusPage('menu'), true;
       if (overlay === 'fiche') return setOverlay(null), true;
       if (tab !== 'carte') return setTab('carte'), true;
       if (parcel) return setParcel(null), true;
       return false;
     });
     return () => sub.remove();
-  }, [overlay, tab, parcel]);
+  }, [overlay, tab, parcel, plusPage]);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -68,12 +77,17 @@ function Root() {
           measureRequest={measureRequest}
           onSelectParcel={setParcel}
           onOpenFiche={() => setOverlay('fiche')}
-          onOpenSearch={() => setTab('recherche')}
+          onOpenSearch={() => {
+            setSearchMode('lieu');
+            setTab('recherche');
+          }}
         />
         {tab !== 'carte' && (
           <View style={StyleSheet.absoluteFill}>
             {tab === 'recherche' && (
               <SearchScreen
+                key={searchMode}
+                initialMode={searchMode}
                 onClose={() => setTab('carte')}
                 onPickParcel={showParcel}
                 onPickPlace={(pl) => {
@@ -85,7 +99,26 @@ function Root() {
             )}
             {tab === 'estimation' && <EstimationScreen parcel={parcel} data={data} />}
             {tab === 'favoris' && <FavoritesScreen onOpen={showParcel} />}
-            {tab === 'plus' && <MoreScreen />}
+            {tab === 'plus' && plusPage === 'menu' && (
+              <MoreScreen alertesNouvelles={nouvellesTotal} onAlertes={() => setPlusPage('alertes')} onAssistant={() => setPlusPage('assistant')} />
+            )}
+            {tab === 'plus' && plusPage === 'alertes' && (
+              <AlertesScreen
+                onBack={() => setPlusPage('menu')}
+                onCreate={() => {
+                  setSearchMode('ventes');
+                  setTab('recherche');
+                }}
+                onShowOnMap={(pl) => {
+                  setTab('carte');
+                  setParcel(null);
+                  setFocus({ key: Date.now(), center: pl.center, zoom: 18 });
+                }}
+              />
+            )}
+            {tab === 'plus' && plusPage === 'assistant' && (
+              <AssistantScreen parcel={parcel} data={data} backLabel="Plus" onBack={() => setPlusPage('menu')} />
+            )}
           </View>
         )}
         {overlay && parcel && (
@@ -99,12 +132,16 @@ function Root() {
                   setCes(c);
                   setOverlay('division');
                 }}
+                onAssistant={() => setOverlay('assistant')}
                 onMeasure={() => {
                   setOverlay(null);
                   setTab('carte');
                   setMeasureRequest((n) => n + 1);
                 }}
               />
+            )}
+            {overlay === 'assistant' && (
+              <AssistantScreen parcel={parcel} data={data} backLabel="Fiche" onBack={() => setOverlay('fiche')} />
             )}
             {overlay === 'division' && (
               <DivisionScreen
@@ -119,8 +156,10 @@ function Root() {
       </View>
       <TabBar
         tab={tab}
+        badge={nouvellesTotal}
         onChange={(t) => {
           setOverlay(null);
+          if (t === 'plus' && tab === 'plus') setPlusPage('menu');
           setTab(t);
         }}
       />
@@ -136,7 +175,7 @@ const TABS: { id: Tab; label: string; icon: (c: string) => ReactNode }[] = [
   { id: 'plus', label: 'Plus', icon: (c) => <IconMore color={c} /> },
 ];
 
-function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
+function TabBar({ tab, onChange, badge }: { tab: Tab; onChange: (t: Tab) => void; badge: number }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
@@ -152,7 +191,10 @@ function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
             accessibilityState={{ selected: on }}
             accessibilityLabel={t.label}
           >
-            <View style={[styles.pill, on && { backgroundColor: colors.accentSoft }]}>{t.icon(c)}</View>
+            <View style={[styles.pill, on && { backgroundColor: colors.accentSoft }]}>
+              {t.icon(c)}
+              {t.id === 'plus' && badge > 0 && <View style={styles.dot} />}
+            </View>
             <Text style={[styles.label, { color: c }, on && { fontWeight: '700' }]}>{t.label}</Text>
           </Pressable>
         );
@@ -172,4 +214,5 @@ const styles = StyleSheet.create({
   item: { flex: 1, alignItems: 'center', gap: 2, minHeight: 52 },
   pill: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   label: { fontSize: 11, fontWeight: '600' },
+  dot: { position: 'absolute', top: 2, right: 12, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.green, borderWidth: 2, borderColor: '#FFFFFF' },
 });
