@@ -62,7 +62,7 @@ export function useParcelData(parcel: Parcel | null): ParcelData | null {
     run('address', addr);
     run('buildings', buildingsInParcel(parcel.geometry));
     run('zoning', zoningAt(center, parcel.codeInsee));
-    run('risks', risksAt(center, parcel.codeInsee));
+    run('risks', risksAt(center));
     // Les DPE sont géolocalisés à l'adresse : on cherche autour de l'adresse la plus proche.
     run('dpe', addr.then((a) => dpeNear(a?.point ?? center, a ? 25 : 60)));
 

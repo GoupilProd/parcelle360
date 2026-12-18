@@ -263,7 +263,7 @@ function UrbaTab({ data }: { data: ParcelData | null }) {
           <Text style={{ fontSize: 16, fontWeight: '700' }}>Aucune zone publiée sur le Géoportail de l'urbanisme</Text>
         )}
       </View>
-      {z.reglementUrl ? <Button variant="secondary" title="Lire le règlement (PDF)" onPress={() => Linking.openURL(z.reglementUrl!)} /> : null}
+      {z.reglementUrl ? <Button variant="secondary" title="Télécharger le règlement" onPress={() => Linking.openURL(z.reglementUrl!)} /> : null}
       <Button variant="secondary" title="Ouvrir le Géoportail de l'urbanisme" onPress={() => Linking.openURL(z.gpuUrl)} />
       <Note>Les permis de construire à proximité (base Sitadel) arriveront dans une prochaine version.</Note>
       <Source>Source : Géoportail de l'urbanisme (GPU) via API Carto IGN.</Source>
@@ -289,14 +289,11 @@ function RisquesTab({ data }: { data: ParcelData | null }) {
           <Pill label={it.level} bg={toneStyle[it.tone][0]} fg={toneStyle[it.tone][1]} />
         </View>
       ))}
-      {r.communeRisks.length > 0 && (
-        <Card style={{ gap: 8 }}>
-          <Text style={ui.h2}>Risques recensés sur la commune</Text>
-          {r.communeRisks.map((c) => (
-            <Text key={c} style={{ fontSize: 14, color: colors.textSoft }}>
-              • {c}
-            </Text>
-          ))}
+      {r.items.length === 0 && <Note>Aucun risque recensé à cette adresse.</Note>}
+      {r.absent.length > 0 && (
+        <Card style={{ gap: 6 }}>
+          <Text style={ui.h2}>Non recensés ici</Text>
+          <Text style={{ fontSize: 13, lineHeight: 19, color: colors.textSoft }}>{r.absent.join(' · ')}</Text>
         </Card>
       )}
       <Button variant="secondary" title="Rapport complet Géorisques" onPress={() => Linking.openURL(r.reportUrl)} />
@@ -369,6 +366,8 @@ function VentesTab() {
 }
 
 function formatDate(iso: string): string {
+  const m = iso.match(/^(\d{4})(\d{2})(\d{2})$/);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
   const d = new Date(iso);
   return isNaN(d.getTime()) ? iso : d.toLocaleDateString('fr-FR');
 }
