@@ -11,6 +11,7 @@ import { formatM2 } from '../geo/geometry';
 import { colors } from '../theme';
 import { Button, Card, ErrorText, Eyebrow, Kpi, Loading, Note, Pill, Row, Source, s as ui } from '../components/ui';
 import { IconBack, IconRuler, IconSplit, IconStar } from '../components/icons';
+import { Evolution, ListeVentes, PrixSecteur } from '../components/Ventes';
 
 type Tab = 'potentiel' | 'infos' | 'urba' | 'risques' | 'energie' | 'ventes';
 const TABS: { id: Tab; label: string }[] = [
@@ -95,7 +96,7 @@ export function FicheScreen({ parcel, data, onBack, onDivision, onMeasure }: Pro
         {tab === 'urba' && <UrbaTab data={data} />}
         {tab === 'risques' && <RisquesTab data={data} />}
         {tab === 'energie' && <EnergieTab data={data} />}
-        {tab === 'ventes' && <VentesTab />}
+        {tab === 'ventes' && <VentesTab data={data} idu={parcel.idu} />}
       </ScrollView>
     </View>
   );
@@ -348,19 +349,23 @@ function EnergieTab({ data }: { data: ParcelData | null }) {
   );
 }
 
-function VentesTab() {
+function VentesTab({ data, idu }: { data: ParcelData | null; idu: string }) {
+  if (!data || data.ventes.status === 'loading') return <Loading label="Recherche des ventes…" />;
+  if (data.ventes.status === 'error') return <ErrorText>Les ventes ne sont pas disponibles pour le moment. Réessayez plus tard.</ErrorText>;
+  const r = data.ventes.data;
+  const ici = r.ventes.filter((v) => v.parcelles.includes(idu));
+  const main = r.stats.maison ? 'maison' : r.stats.appartement ? 'appartement' : null;
   return (
     <>
-      <Note>
-        Les ventes immobilières (DVF) arrivent dans la prochaine version : elles demandent notre propre serveur, car la base
-        publique est fournie en gros fichiers et ne doit pas être indexée.
-      </Note>
-      <Button
-        variant="secondary"
-        title="Consulter DVF sur le site de l'État"
-        onPress={() => Linking.openURL('https://explore.data.gouv.fr/fr/immobilier')}
-      />
-      <Source>Source : Demandes de valeurs foncières (DGFiP), mise à jour semestrielle.</Source>
+      <Text style={ui.h2}>
+        Prix médian à moins de {r.rayon} m, depuis {new Date().getFullYear() - 5}
+      </Text>
+      <PrixSecteur result={r} />
+      {ici.length > 0 && <Note>{ici.length === 1 ? 'Cette parcelle a été vendue' : `Cette parcelle a été vendue ${ici.length} fois`} depuis {new Date().getFullYear() - 5} : voir en tête de liste.</Note>}
+      {main && <Evolution stat={r.stats[main]!} label={main === 'maison' ? 'maisons' : 'appartements'} />}
+      <Text style={ui.h2}>{r.nombre.toLocaleString('fr-FR')} ventes, les plus récentes d'abord</Text>
+      <ListeVentes ventes={[...ici, ...r.ventes.filter((v) => !v.parcelles.includes(idu))]} highlight={idu} />
+      <Source>Source : Demandes de valeurs foncières (DGFiP), mise à jour semestrielle. Ventes des 5 dernières années, hors Alsace-Moselle et Mayotte.</Source>
     </>
   );
 }
