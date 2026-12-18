@@ -6,15 +6,18 @@ import { parseParcelQuery, parcelLabel, searchParcel, type Parcel } from '../api
 import { colors } from '../theme';
 import { ErrorText, Loading, Note, s as ui } from '../components/ui';
 import { IconBack, IconSearch } from '../components/icons';
+import { CriteresView, Segment } from './CriteresView';
 
 type Props = {
   onPickPlace: (p: Place) => void;
   onPickParcel: (p: Parcel) => void;
   onClose?: () => void;
+  initialMode?: 'lieu' | 'ventes';
 };
 
-export function SearchScreen({ onPickPlace, onPickParcel, onClose }: Props) {
+export function SearchScreen({ onPickPlace, onPickParcel, onClose, initialMode = 'lieu' }: Props) {
   const insets = useSafeAreaInsets();
+  const [mode, setMode] = useState<'lieu' | 'ventes'>(initialMode);
   const [text, setText] = useState('');
   const [results, setResults] = useState<Place[]>([]);
   const [parcel, setParcel] = useState<Parcel | null>(null);
@@ -53,6 +56,12 @@ export function SearchScreen({ onPickPlace, onPickParcel, onClose }: Props) {
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 10 }}>
       <View style={{ paddingHorizontal: 16, gap: 12 }}>
         <Text style={ui.h1}>Recherche</Text>
+        <Segment
+          options={[['lieu', 'Adresse ou parcelle'], ['ventes', 'Ventes par critères']]}
+          value={mode}
+          onChange={(v) => setMode(v as 'lieu' | 'ventes')}
+        />
+        {mode === 'lieu' && (
         <View style={styles.inputWrap}>
           {onClose ? (
             <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Retour">
@@ -73,7 +82,11 @@ export function SearchScreen({ onPickPlace, onPickParcel, onClose }: Props) {
             accessibilityLabel="Rechercher une adresse ou une parcelle"
           />
         </View>
+        )}
       </View>
+      {mode === 'ventes' ? (
+        <CriteresView onShowOnMap={onPickPlace} />
+      ) : (
       <FlatList
         data={results}
         keyExtractor={(p) => p.id}
@@ -106,6 +119,7 @@ export function SearchScreen({ onPickPlace, onPickParcel, onClose }: Props) {
           ) : undefined
         }
       />
+      )}
     </View>
   );
 }

@@ -1,0 +1,77 @@
+// Assistant foncier : questions guidées sur la parcelle sélectionnée, réponses tirées des données publiques.
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { parcelLabel, type Parcel } from '../api/cadastre';
+import type { ParcelData } from '../state/useParcelData';
+import { QUESTIONS, repondre, type Question } from '../geo/analyse';
+import { colors } from '../theme';
+import { Card, Eyebrow, Note, Source, s as ui } from '../components/ui';
+import { IconBack } from '../components/icons';
+import { BoutonRapport } from '../components/BoutonRapport';
+
+type Props = { parcel: Parcel | null; data: ParcelData | null; onBack: () => void; backLabel: string };
+
+export function AssistantScreen({ parcel, data, onBack, backLabel }: Props) {
+  const insets = useSafeAreaInsets();
+  const [q, setQ] = useState<Question | null>(null);
+  const rep = parcel && q ? repondre(q, parcel, data) : null;
+
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 8, gap: 12, paddingBottom: 40 }}>
+      <Pressable onPress={onBack} style={styles.back} accessibilityLabel="Retour">
+        <IconBack />
+        <Text style={{ fontSize: 15, fontWeight: '600', color: colors.primary }}>{backLabel}</Text>
+      </Pressable>
+      <Eyebrow>ANALYSE GUIDÉE</Eyebrow>
+      <Text style={ui.h1}>Assistant foncier</Text>
+      <Text style={ui.sub}>Il relit les données publiques de la parcelle et vous les explique, sans rien inventer.</Text>
+      {!parcel ? (
+        <Note>Touchez d'abord un terrain sur la carte : l'assistant analyse la parcelle sélectionnée.</Note>
+      ) : (
+        <>
+          <Text style={{ fontSize: 14, fontWeight: '600', color: colors.textSoft }}>
+            Parcelle {parcelLabel(parcel)} · {parcel.communeName}
+          </Text>
+          {QUESTIONS.map((x) => (
+            <View key={x.id} style={{ gap: 8 }}>
+              <Pressable
+                onPress={() => setQ(q === x.id ? null : x.id)}
+                style={[styles.q, q === x.id && { borderColor: colors.primary, borderWidth: 2 }]}
+                accessibilityState={{ expanded: q === x.id }}
+              >
+                <Text style={{ fontSize: 15, fontWeight: '600', color: colors.text }}>{x.label}</Text>
+              </Pressable>
+              {q === x.id && rep && (
+                <Card style={{ backgroundColor: colors.accentSoft, borderWidth: 0, gap: 8 }}>
+                  {rep.alertes.map((a) => (
+                    <View key={a} style={styles.alert}>
+                      <Text style={{ fontSize: 14, lineHeight: 20, color: '#7A2E0E', fontWeight: '600' }}>{a}</Text>
+                    </View>
+                  ))}
+                  {rep.lignes.map((l) => (
+                    <Text key={l} style={{ fontSize: 14, lineHeight: 21, color: colors.text }}>
+                      {l}
+                    </Text>
+                  ))}
+                  {rep.sources.length > 0 && <Text style={{ fontSize: 12, color: colors.textSoft }}>Sources : {rep.sources.join(', ')}</Text>}
+                </Card>
+              )}
+            </View>
+          ))}
+          {data && <BoutonRapport parcel={parcel} data={data} />}
+          <Source>
+            Les réponses sont calculées sur l'appareil à partir des données chargées. Elles ne remplacent pas l'avis d'un notaire, d'un
+            géomètre ou de la mairie.
+          </Source>
+        </>
+      )}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  back: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 44 },
+  q: { minHeight: 52, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 14, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.border },
+  alert: { backgroundColor: '#FBE3D6', borderRadius: 10, padding: 10 },
+});

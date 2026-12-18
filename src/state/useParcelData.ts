@@ -7,6 +7,7 @@ import { zoningAt, type Zoning } from '../api/urbanisme';
 import { risksAt, type RiskReport } from '../api/risques';
 import { dpeNear, type Dpe } from '../api/dpe';
 import { ventesAutour, type VentesResult } from '../api/ventes';
+import { permisAutour, rueDe, type Permis } from '../api/permis';
 import { geometryAreaM2, pointOnSurface, type LngLat } from '../geo/geometry';
 
 export type Loadable<T> = { status: 'loading' } | { status: 'ok'; data: T } | { status: 'error'; message: string };
@@ -20,6 +21,7 @@ export type ParcelData = {
   risks: Loadable<RiskReport>;
   dpe: Loadable<Dpe[]>;
   ventes: Loadable<VentesResult>;
+  permis: Loadable<Permis[]>;
 };
 
 const loading = { status: 'loading' } as const;
@@ -45,9 +47,10 @@ export function useParcelData(parcel: Parcel | null): ParcelData | null {
       risks: loading,
       dpe: loading,
       ventes: loading,
+      permis: loading,
     });
 
-    const run = <K extends 'address' | 'buildings' | 'zoning' | 'risks' | 'dpe' | 'ventes'>(
+    const run = <K extends 'address' | 'buildings' | 'zoning' | 'risks' | 'dpe' | 'ventes' | 'permis'>(
       key: K,
       p: Promise<ParcelData[K] extends Loadable<infer T> ? T : never>,
     ) => {
@@ -69,6 +72,7 @@ export function useParcelData(parcel: Parcel | null): ParcelData | null {
     // Les DPE sont géolocalisés à l'adresse : on cherche autour de l'adresse la plus proche.
     run('ventes', ventesAutour(center, 500));
     run('dpe', addr.then((a) => dpeNear(a?.point ?? center, a ? 25 : 60)));
+    run('permis', addr.then((a) => permisAutour(parcel.codeInsee, parcel.section, parcel.numero, rueDe(a?.label))));
 
     return () => {
       alive = false;

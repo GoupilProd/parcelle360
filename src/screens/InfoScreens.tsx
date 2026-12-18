@@ -1,4 +1,4 @@
-import { Linking, ScrollView, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import { colors } from '../theme';
@@ -13,13 +13,34 @@ const SOURCES: [string, string, string][] = [
   ['Risques', 'Géorisques', 'https://www.georisques.gouv.fr'],
   ['Diagnostics énergétiques', 'ADEME', 'https://data.ademe.fr/datasets/dpe03existant'],
   ['Ventes immobilières', 'DVF, DGFiP', 'https://app.dvf.etalab.gouv.fr'],
+  ['Permis de construire', 'Sitadel, SDES', 'https://www.statistiques.developpement-durable.gouv.fr/donnees-des-permis-de-construire-et-autres-autorisations-durbanisme'],
+  ['Zones inondables', 'Géorisques', 'https://www.georisques.gouv.fr'],
 ];
 
-export function MoreScreen() {
+type MoreProps = { alertesNouvelles: number; onAlertes: () => void; onAssistant: () => void };
+
+export function MoreScreen({ alertesNouvelles, onAlertes, onAssistant }: MoreProps) {
   const insets = useSafeAreaInsets();
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, gap: 12 }}>
       <Text style={ui.h1}>Plus</Text>
+      <Pressable style={st.item} onPress={onAlertes} accessibilityRole="button">
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text style={st.t}>Mes alertes</Text>
+          <Text style={st.d}>Être prévenu des nouvelles ventes dans un secteur</Text>
+        </View>
+        {alertesNouvelles > 0 && (
+          <View style={st.badge}>
+            <Text style={st.badgeText}>{alertesNouvelles}</Text>
+          </View>
+        )}
+      </Pressable>
+      <Pressable style={st.item} onPress={onAssistant} accessibilityRole="button">
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text style={st.t}>Assistant foncier</Text>
+          <Text style={st.d}>Analyser la parcelle sélectionnée, relever les points de vigilance</Text>
+        </View>
+      </Pressable>
       <Card style={{ gap: 0, paddingVertical: 4 }}>
         <Text style={[ui.h2, { paddingTop: 12, paddingBottom: 6 }]}>Sources publiques</Text>
         {SOURCES.map(([k, v, url]) => (
@@ -41,9 +62,28 @@ export function MoreScreen() {
       </Card>
       <Card style={{ gap: 6 }}>
         <Text style={ui.h2}>Bientôt</Text>
-        <Text style={ui.sub}>Permis de construire à proximité, alertes, bâtiments en 3D, comparateur, assistant IA.</Text>
+        <Text style={ui.sub}>Bâtiments en 3D, comparateur de parcelles.</Text>
       </Card>
       <Text style={{ textAlign: 'center', color: colors.textMuted, fontSize: 12 }}>parcelle360 · version {Constants.expoConfig?.version ?? '1.0.0'}</Text>
     </ScrollView>
   );
 }
+
+const st = StyleSheet.create({
+  item: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E6ECEA',
+    borderRadius: 16,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    minHeight: 60,
+  },
+  t: { fontSize: 16, fontWeight: '700', color: colors.text },
+  d: { fontSize: 13, color: colors.textMuted },
+  badge: { minWidth: 26, height: 26, borderRadius: 13, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 },
+  badgeText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
+});

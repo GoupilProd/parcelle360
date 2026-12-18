@@ -12,6 +12,8 @@ import { colors } from '../theme';
 import { Button, Card, ErrorText, Eyebrow, Kpi, Loading, Note, Pill, Row, Source, s as ui } from '../components/ui';
 import { IconBack, IconRuler, IconSplit, IconStar } from '../components/icons';
 import { Evolution, ListeVentes, PrixSecteur } from '../components/Ventes';
+import { permisTitre } from '../api/permis';
+import { BoutonRapport } from '../components/BoutonRapport';
 
 type Tab = 'potentiel' | 'infos' | 'urba' | 'risques' | 'energie' | 'ventes';
 const TABS: { id: Tab; label: string }[] = [
@@ -29,9 +31,10 @@ type Props = {
   onBack: () => void;
   onDivision: (ces: number) => void;
   onMeasure: () => void;
+  onAssistant: () => void;
 };
 
-export function FicheScreen({ parcel, data, onBack, onDivision, onMeasure }: Props) {
+export function FicheScreen({ parcel, data, onBack, onDivision, onMeasure, onAssistant }: Props) {
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>('potentiel');
   const { isFavorite, toggle } = useFavorites();
@@ -91,6 +94,12 @@ export function FicheScreen({ parcel, data, onBack, onDivision, onMeasure }: Pro
             onDivision={() => onDivision(cesValue)}
             onMeasure={onMeasure}
           />
+        )}
+        {tab === 'potentiel' && data && (
+          <View style={{ gap: 10 }}>
+            <Button title="Demander à l'assistant foncier" variant="secondary" onPress={onAssistant} />
+            <BoutonRapport parcel={parcel} data={data} ces={cesValue} />
+          </View>
         )}
         {tab === 'infos' && <InfosTab parcel={parcel} data={data} terrain={terrain} />}
         {tab === 'urba' && <UrbaTab data={data} />}
@@ -266,9 +275,45 @@ function UrbaTab({ data }: { data: ParcelData | null }) {
       </View>
       {z.reglementUrl ? <Button variant="secondary" title="Télécharger le règlement" onPress={() => Linking.openURL(z.reglementUrl!)} /> : null}
       <Button variant="secondary" title="Ouvrir le Géoportail de l'urbanisme" onPress={() => Linking.openURL(z.gpuUrl)} />
-      <Note>Les permis de construire à proximité (base Sitadel) arriveront dans une prochaine version.</Note>
-      <Source>Source : Géoportail de l'urbanisme (GPU) via API Carto IGN.</Source>
+      <PermisListe data={data} />
+      <Source>Sources : Géoportail de l'urbanisme (GPU) via API Carto IGN ; permis : base Sitadel (SDES).</Source>
     </>
+  );
+}
+
+function PermisListe({ data }: { data: ParcelData }) {
+  const st = data.permis;
+  return (
+    <View style={{ gap: 10 }}>
+      <Text style={[ui.h2, { marginTop: 4 }]}>Permis à proximité</Text>
+      {st.status === 'loading' && <Loading label="Recherche des permis…" />}
+      {st.status === 'error' && <ErrorText>La base des permis (Sitadel) ne répond pas. Réessayez plus tard.</ErrorText>}
+      {st.status === 'ok' && st.data.length === 0 && (
+        <Note>Aucun permis créant des logements depuis 2013 dans cette section cadastrale ni dans cette rue.</Note>
+      )}
+      {st.status === 'ok' &&
+        st.data.map((p) => (
+          <Card key={p.id} style={[{ gap: 4 }, p.surSameParcel && { borderColor: colors.primary, borderWidth: 2 }]}>
+            {p.surSameParcel && <Eyebrow>SUR CETTE PARCELLE</Eyebrow>}
+            <Text style={{ fontSize: 15, fontWeight: '600', color: colors.text }}>{permisTitre(p)}</Text>
+            <Text style={{ fontSize: 13, color: colors.textMuted }}>
+              {[p.adresse, p.parcelle && `parcelle ${p.parcelle}`].filter(Boolean).join(' · ')}
+            </Text>
+            <Text style={{ fontSize: 13, color: colors.textSoft }}>
+              {p.etat}
+              {p.date ? ` · autorisé le ${formatDate(p.date)}` : ''}
+              {p.surface ? ` · ${p.surface.toLocaleString('fr-FR')} m² habitables créés` : ''}
+              {p.societe ? ` · ${p.societe}` : ''}
+            </Text>
+          </Card>
+        ))}
+      {st.status === 'ok' && st.data.length > 0 && (
+        <Text style={{ fontSize: 12, color: colors.textMuted }}>
+          Permis et déclarations créant au moins un logement, dans la même section cadastrale ou la même rue. Les projets sans
+          logement (garage, piscine, local d'activité) n'y figurent pas.
+        </Text>
+      )}
+    </View>
   );
 }
 
