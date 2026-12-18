@@ -6,6 +6,7 @@ cadastre, bâti, zonage du PLU, risques, diagnostics énergétiques, et estimer 
 ## Ce que fait l'appli
 
 - **Carte** IGN (plan ou photo aérienne) avec le cadastre par-dessus, bouton « Me localiser ».
+- **Calques** sur la carte : potentiel constructible de chaque parcelle, prix de vente au m² (DVF), zonage du PLU, zones inondables.
 - **Recherche** d'une adresse, d'une commune ou d'une parcelle (« Rennes AB 123 », « 35238 AB 123 »).
 - **Toucher un terrain** : surface, surface bâtie, surface libre, zone du PLU.
 - **Fiche parcelle** avec onglets Potentiel, Infos, Urbanisme, Risques, Énergie (DPE), Ventes (DVF).
@@ -25,6 +26,7 @@ cadastre, bâti, zonage du PLU, risques, diagnostics énergétiques, et estimer 
 | Bâtiments (emprise, hauteur) | BD TOPO via WFS Géoplateforme, `data.geopf.fr/wfs` |
 | Zonage PLU | API Carto IGN, `apicarto.ign.fr/api/gpu` |
 | Risques | Géorisques, `georisques.gouv.fr/api/v1` |
+| Zones inondables (calque) | Géorisques, WMS `georisques.gouv.fr/services` (EAIP, surfaces inondables TRI) |
 | DPE | ADEME, `data.ademe.fr` (jeu `dpe03existant`) |
 | Ventes (DVF) | serveur parcelle360 (`server/`, Cloudflare Worker) qui lit `app.dvf.etalab.gouv.fr` par section |
 

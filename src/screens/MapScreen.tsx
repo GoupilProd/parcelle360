@@ -6,7 +6,22 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { parcelAt, parcelLabel, type Parcel } from '../api/cadastre';
 import type { ParcelData } from '../state/useParcelData';
 import { useFavorites } from '../state/favorites';
-import { ATTRIBUTION, BASE_STYLE, TILES } from '../map/tiles';
+import { ATTRIBUTION, BASE_STYLE, INONDATION_TILES, LABEL_FONT, TILES } from '../map/tiles';
+import {
+  contains,
+  expand,
+  potentielParcelles,
+  potentielToGeoJSON,
+  prixAuM2,
+  sizeM,
+  zonesPlu,
+  zonesToGeoJSON,
+  POT_COLORS,
+  PRIX_COLORS,
+  ZONE_COLORS,
+  type Bounds,
+  type ZonePlu,
+} from '../api/calques';
 import { bbox, formatM, formatM2, pathLengthM, ringAreaM2, type LngLat } from '../geo/geometry';
 import { colors, shadow } from '../theme';
 import { Button, Eyebrow, Kpi, Loading } from '../components/ui';
@@ -26,6 +41,17 @@ type Props = {
 
 const MIN_PARCEL_ZOOM = 15;
 
+// Calques thématiques : zoom minimal pour les charger (sinon trop de données d'un coup)
+type CalqueId = 'pot' | 'prix' | 'plu' | 'inond';
+const CALQUES: { id: CalqueId; label: string; minZoom: number; hint: string }[] = [
+  { id: 'pot', label: 'Potentiel', minZoom: 16.5, hint: 'le potentiel des parcelles' },
+  { id: 'prix', label: 'Prix au m²', minZoom: 14.5, hint: 'les prix de vente' },
+  { id: 'plu', label: 'Zonage PLU', minZoom: 14, hint: 'le zonage du PLU' },
+  { id: 'inond', label: 'Inondation', minZoom: 0, hint: '' },
+];
+const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+type Loaded = { box: Bounds; fills: GeoJSON.FeatureCollection; labels: GeoJSON.FeatureCollection };
+
 export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel, onOpenFiche, onOpenSearch }: Props) {
   const insets = useSafeAreaInsets();
   const camera = useRef<CameraRef>(null);
@@ -39,6 +65,55 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
   const [measureMode, setMeasureMode] = useState<'distance' | 'surface'>('distance');
   const [points, setPoints] = useState<LngLat[]>([]);
   const { isFavorite, toggle } = useFavorites();
+  const [on, setOn] = useState<Record<CalqueId, boolean>>({ pot: false, prix: false, plu: false, inond: false });
+  const [view, setView] = useState<{ bounds: Bounds; zoom: number } | null>(null);
+  const [plu, setPlu] = useState<(Loaded & { zones: ZonePlu[] }) | null>(null);
+  const [pot, setPot] = useState<Loaded | null>(null);
+  const [prix, setPrix] = useState<Loaded | null>(null);
+  const [loadingCalques, setLoadingCalques] = useState<string[]>([]);
+  const pluRef = useRef(plu);
+  pluRef.current = plu;
+
+  // Charge les calques actifs pour la zone visible (avec une marge), après un court délai.
+  useEffect(() => {
+    if (!view) return;
+    const { bounds, zoom: z } = view;
+    let cancelled = false;
+    const run = async (id: CalqueId, loaded: Loaded | null, load: (box: Bounds) => Promise<void>) => {
+      const c = CALQUES.find((x) => x.id === id)!;
+      if (!on[id] || z < c.minZoom || contains(loaded?.box ?? null, bounds)) return;
+      const box = expand(bounds);
+      setLoadingCalques((l) => [...l, id]);
+      try {
+        await load(box);
+      } catch {
+        if (!cancelled) setToast(`${c.label} : données injoignables pour le moment`);
+      } finally {
+        setLoadingCalques((l) => l.filter((x) => x !== id));
+      }
+    };
+    const t = setTimeout(() => {
+      run('plu', plu, async (box) => {
+        const [w, h] = sizeM(box);
+        if (w * h > 16e6) return; // au-delà de ~4 × 4 km, trop lourd
+        const zones = await zonesPlu(box);
+        if (!cancelled) setPlu({ box, zones, ...zonesToGeoJSON(zones) });
+      });
+      run('prix', prix, async (box) => {
+        const fc = await prixAuM2(box);
+        if (!cancelled) setPrix({ box, fills: EMPTY, labels: fc });
+      });
+      run('pot', pot, async (box) => {
+        const known = pluRef.current && contains(pluRef.current.box, box) ? pluRef.current.zones : null;
+        const list = await potentielParcelles(box, known);
+        if (!cancelled) setPot({ box, ...potentielToGeoJSON(list) });
+      });
+    }, 450);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [view, on.plu, on.prix, on.pot]);
 
   // Recentrage demandé par un autre écran (recherche, favoris…)
   useEffect(() => {
@@ -164,6 +239,14 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
   const zoneLabel = data?.zoning.status === 'ok' && data.zoning.data.libelle ? ` · zone ${data.zoning.data.libelle}` : '';
   const title = address?.label ?? (parcel ? `Parcelle ${parcelLabel(parcel)}` : '');
 
+  const tooFar = CALQUES.filter((c) => on[c.id] && zoom < c.minZoom);
+  const calqueHint = tooFar.length ? `Zoomez pour voir ${tooFar.map((c) => c.hint).join(' et ')}` : null;
+  const legend: { title: string; items: [string, string][] }[] = [];
+  if (on.pot) legend.push({ title: 'Potentiel constructible', items: [[POT_COLORS['Élevé'], 'Élevé'], [POT_COLORS.Moyen, 'Moyen'], [POT_COLORS.Faible, 'Faible'], [POT_COLORS.Nul, 'Nul']] });
+  if (on.prix) legend.push({ title: 'Ventes DVF, prix au m² vs médiane du secteur', items: [[PRIX_COLORS.bas, 'Sous'], [PRIX_COLORS.moyen, 'Proche'], [PRIX_COLORS.haut, 'Au-dessus']] });
+  if (on.plu) legend.push({ title: 'Zonage PLU', items: [[ZONE_COLORS.U, 'Urbaine'], [ZONE_COLORS.AU, 'À urbaniser'], [ZONE_COLORS.A, 'Agricole'], [ZONE_COLORS.N, 'Naturelle']] });
+  if (on.inond) legend.push({ title: 'Zones inondables (Géorisques)', items: [['#7E95DA', 'Zone inondable connue']] });
+
   return (
     <View style={{ flex: 1 }}>
       <Map
@@ -174,7 +257,10 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
         compassPosition={{ top: insets.top + 150, left: 14 }}
         attributionPosition={{ bottom: 8, left: 8 }}
         onPress={(e) => onPress(e.nativeEvent.lngLat)}
-        onRegionDidChange={(e) => setZoom(e.nativeEvent.zoom)}
+        onRegionDidChange={(e) => {
+          setZoom(e.nativeEvent.zoom);
+          setView({ bounds: e.nativeEvent.bounds as Bounds, zoom: e.nativeEvent.zoom });
+        }}
       >
         <Camera ref={camera} initialViewState={{ center: [2.45, 46.6], zoom: 5 }} maxZoom={20} />
         <RasterSource id="plan" tiles={[TILES.plan]} tileSize={256} maxzoom={19} attribution={ATTRIBUTION}>
@@ -183,15 +269,70 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
         <RasterSource id="ortho" tiles={[TILES.ortho]} tileSize={256} maxzoom={19} attribution={ATTRIBUTION}>
           <Layer id="ortho" type="raster" layout={{ visibility: base === 'ortho' ? 'visible' : 'none' }} />
         </RasterSource>
+        <RasterSource id="inondation" tiles={[INONDATION_TILES]} tileSize={256} minzoom={10} maxzoom={18} attribution="Géorisques">
+          <Layer
+            id="inondation"
+            type="raster"
+            layout={{ visibility: on.inond ? 'visible' : 'none' }}
+            paint={{ 'raster-opacity': 0.75, 'raster-hue-rotate': 70, 'raster-saturation': 0.4 }}
+          />
+        </RasterSource>
+        <GeoJSONSource id="plu" data={on.plu && plu ? plu.fills : EMPTY}>
+          <Layer id="plu-fill" type="fill" paint={{ 'fill-color': ['get', 'color'], 'fill-opacity': 0.22 }} />
+          <Layer id="plu-line" type="line" paint={{ 'line-color': ['get', 'color'], 'line-width': 1.6, 'line-opacity': 0.9 }} />
+        </GeoJSONSource>
         <RasterSource id="cadastre" tiles={[TILES.cadastre]} tileSize={256} minzoom={13} maxzoom={19}>
           <Layer id="cadastre" type="raster" layout={{ visibility: cadastre ? 'visible' : 'none' }} />
         </RasterSource>
+        <GeoJSONSource id="potentiel" data={on.pot && pot ? pot.fills : EMPTY}>
+          <Layer id="pot-fill" type="fill" filter={['==', ['get', 'nul'], 0]} paint={{ 'fill-color': ['get', 'color'], 'fill-opacity': 0.5 }} />
+          <Layer id="pot-line" type="line" paint={{ 'line-color': ['get', 'color'], 'line-width': 1.2 }} />
+        </GeoJSONSource>
         <GeoJSONSource id="batiments" data={buildings}>
           <Layer id="batiments-fill" type="fill" paint={{ 'fill-color': colors.built, 'fill-opacity': 0.55 }} />
         </GeoJSONSource>
         <GeoJSONSource id="selection" data={selection}>
           <Layer id="selection-fill" type="fill" paint={{ 'fill-color': colors.accent, 'fill-opacity': 0.35 }} />
           <Layer id="selection-line" type="line" paint={{ 'line-color': colors.primary, 'line-width': 3 }} />
+        </GeoJSONSource>
+        <GeoJSONSource id="plu-labels" data={on.plu && plu ? plu.labels : EMPTY}>
+          <Layer
+            id="plu-label"
+            type="symbol"
+            minzoom={14.5}
+            layout={{ 'text-field': ['get', 'label'], 'text-font': LABEL_FONT, 'text-size': 13, 'text-allow-overlap': false }}
+            paint={{ 'text-color': ['get', 'color'], 'text-halo-color': '#FFFFFF', 'text-halo-width': 2 }}
+          />
+        </GeoJSONSource>
+        <GeoJSONSource id="pot-labels" data={on.pot && pot ? pot.labels : EMPTY}>
+          <Layer
+            id="pot-label"
+            type="symbol"
+            minzoom={17}
+            layout={{ 'text-field': ['get', 'label'], 'text-font': LABEL_FONT, 'text-size': 12 }}
+            paint={{ 'text-color': '#0E5E3E', 'text-halo-color': '#FFFFFF', 'text-halo-width': 2 }}
+          />
+        </GeoJSONSource>
+        <GeoJSONSource id="prix" data={on.prix && prix ? prix.labels : EMPTY}>
+          <Layer
+            id="prix-point"
+            type="circle"
+            paint={{ 'circle-radius': 6, 'circle-color': ['get', 'color'], 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 2 }}
+          />
+          <Layer
+            id="prix-label"
+            type="symbol"
+            minzoom={15.5}
+            layout={{
+              'text-field': ['format', ['get', 'label'], {}, '\n', {}, ['get', 'detail'], { 'font-scale': 0.8 }],
+              'text-font': LABEL_FONT,
+              'text-size': 12,
+              'text-offset': [0, 1.4],
+              'text-anchor': 'top',
+              'symbol-sort-key': ['-', 0, ['get', 'prix']],
+            }}
+            paint={{ 'text-color': ['get', 'color'], 'text-halo-color': '#FFFFFF', 'text-halo-width': 2 }}
+          />
         </GeoJSONSource>
         <GeoJSONSource id="mesure" data={measureGeo}>
           <Layer id="mesure-fill" type="fill" filter={['==', ['geometry-type'], 'Polygon']} paint={{ 'fill-color': colors.blue, 'fill-opacity': 0.18 }} />
@@ -230,6 +371,9 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
           <Chip label="Plan" on={base === 'plan'} onPress={() => setBase('plan')} />
           <Chip label="Satellite" on={base === 'ortho'} onPress={() => setBase('ortho')} />
           <Chip label="Cadastre" on={cadastre} onPress={() => setCadastre((v) => !v)} />
+          {CALQUES.map((c) => (
+            <Chip key={c.id} label={c.label} on={on[c.id]} onPress={() => setOn((o) => ({ ...o, [c.id]: !o[c.id] }))} />
+          ))}
         </ScrollView>
       </View>
 
@@ -251,13 +395,32 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
         </Pressable>
       </View>
 
-      {(busy || toast || (!parcel && !measuring && zoom < MIN_PARCEL_ZOOM)) && (
+      {(busy || toast || calqueHint || (!parcel && !measuring && zoom < MIN_PARCEL_ZOOM)) && (
         <View style={[styles.toast, shadow, { top: insets.top + 130 }]} pointerEvents="none">
           {busy ? (
             <Loading label="Recherche de la parcelle…" />
           ) : (
-            <Text style={styles.toastText}>{toast ?? 'Recherchez une adresse ou zoomez puis touchez un terrain'}</Text>
+            <Text style={styles.toastText}>{toast ?? calqueHint ?? 'Recherchez une adresse ou zoomez puis touchez un terrain'}</Text>
           )}
+        </View>
+      )}
+
+      {!measuring && !parcel && legend.length > 0 && (
+        <View style={[styles.legend, shadow]} pointerEvents="none">
+          {loadingCalques.length > 0 && <Loading label="Chargement des calques…" />}
+          {legend.map((g) => (
+            <View key={g.title} style={{ gap: 4 }}>
+              <Text style={styles.legendTitle}>{g.title}</Text>
+              <View style={styles.legendRow}>
+                {g.items.map(([color, label]) => (
+                  <View key={label} style={styles.legendItem}>
+                    <View style={[styles.swatch, { backgroundColor: color }]} />
+                    <Text style={styles.legendText}>{label}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          ))}
         </View>
       )}
 
@@ -404,5 +567,11 @@ const styles = StyleSheet.create({
   segBtn: { flex: 1, height: 38, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   segOn: { backgroundColor: '#FFFFFF' },
   segText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
+  legend: { position: 'absolute', left: 12, right: 12, bottom: 30, backgroundColor: '#FFFFFF', borderRadius: 14, padding: 12, gap: 8 },
+  legendTitle: { fontSize: 12, fontWeight: '700', color: colors.textSoft },
+  legendRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 4 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  swatch: { width: 12, height: 12, borderRadius: 3 },
+  legendText: { fontSize: 12, color: colors.text },
   measureValue: { fontSize: 34, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'] },
 });
