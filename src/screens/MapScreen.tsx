@@ -10,6 +10,7 @@ import { ATTRIBUTION, BASE_STYLE, INONDATION_TILES, LABEL_FONT, TILES } from '..
 import {
   contains,
   expand,
+  batiments3d,
   potentielParcelles,
   potentielToGeoJSON,
   prixAuM2,
@@ -19,6 +20,7 @@ import {
   POT_COLORS,
   PRIX_COLORS,
   ZONE_COLORS,
+  USAGE_LEGENDE,
   type Bounds,
   type ZonePlu,
 } from '../api/calques';
@@ -42,8 +44,9 @@ type Props = {
 const MIN_PARCEL_ZOOM = 15;
 
 // Calques thématiques : zoom minimal pour les charger (sinon trop de données d'un coup)
-type CalqueId = 'pot' | 'prix' | 'plu' | 'inond';
+type CalqueId = 'bat3d' | 'pot' | 'prix' | 'plu' | 'inond';
 const CALQUES: { id: CalqueId; label: string; minZoom: number; hint: string }[] = [
+  { id: 'bat3d', label: '3D', minZoom: 15.5, hint: 'les bâtiments en 3D' },
   { id: 'pot', label: 'Potentiel', minZoom: 16.5, hint: 'le potentiel des parcelles' },
   { id: 'prix', label: 'Prix au m²', minZoom: 14.5, hint: 'les prix de vente' },
   { id: 'plu', label: 'Zonage PLU', minZoom: 14, hint: 'le zonage du PLU' },
@@ -65,12 +68,14 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
   const [measureMode, setMeasureMode] = useState<'distance' | 'surface'>('distance');
   const [points, setPoints] = useState<LngLat[]>([]);
   const { isFavorite, toggle } = useFavorites();
-  const [on, setOn] = useState<Record<CalqueId, boolean>>({ pot: false, prix: false, plu: false, inond: false });
+  const [on, setOn] = useState<Record<CalqueId, boolean>>({ bat3d: false, pot: false, prix: false, plu: false, inond: false });
   const [view, setView] = useState<{ bounds: Bounds; zoom: number } | null>(null);
   const [plu, setPlu] = useState<(Loaded & { zones: ZonePlu[] }) | null>(null);
   const [pot, setPot] = useState<Loaded | null>(null);
   const [prix, setPrix] = useState<Loaded | null>(null);
+  const [bat3d, setBat3d] = useState<Loaded | null>(null);
   const [loadingCalques, setLoadingCalques] = useState<string[]>([]);
+  const centerRef = useRef<LngLat>([2.45, 46.6]);
   const pluRef = useRef(plu);
   pluRef.current = plu;
 
@@ -99,6 +104,12 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
         const zones = await zonesPlu(box);
         if (!cancelled) setPlu({ box, zones, ...zonesToGeoJSON(zones) });
       });
+      run('bat3d', bat3d, async (box) => {
+        const [w, h] = sizeM(box);
+        if (w * h > 6e6) return; // ~2,5 × 2,5 km au plus
+        const fc = await batiments3d(box);
+        if (!cancelled) setBat3d({ box, fills: fc, labels: EMPTY });
+      });
       run('prix', prix, async (box) => {
         const fc = await prixAuM2(box);
         if (!cancelled) setPrix({ box, fills: EMPTY, labels: fc });
@@ -113,7 +124,7 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
       cancelled = true;
       clearTimeout(t);
     };
-  }, [view, on.plu, on.prix, on.pot]);
+  }, [view, on.plu, on.prix, on.pot, on.bat3d]);
 
   // Recentrage demandé par un autre écran (recherche, favoris…)
   useEffect(() => {
@@ -242,6 +253,7 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
   const tooFar = CALQUES.filter((c) => on[c.id] && zoom < c.minZoom);
   const calqueHint = tooFar.length ? `Zoomez pour voir ${tooFar.map((c) => c.hint).join(' et ')}` : null;
   const legend: { title: string; items: [string, string][] }[] = [];
+  if (on.bat3d) legend.push({ title: 'Bâtiments en 3D (hauteurs IGN), deux doigts pour incliner', items: USAGE_LEGENDE });
   if (on.pot) legend.push({ title: 'Potentiel constructible', items: [[POT_COLORS['Élevé'], 'Élevé'], [POT_COLORS.Moyen, 'Moyen'], [POT_COLORS.Faible, 'Faible'], [POT_COLORS.Nul, 'Nul']] });
   if (on.prix) legend.push({ title: 'Ventes DVF, prix au m² vs médiane du secteur', items: [[PRIX_COLORS.bas, 'Sous'], [PRIX_COLORS.moyen, 'Proche'], [PRIX_COLORS.haut, 'Au-dessus']] });
   if (on.plu) legend.push({ title: 'Zonage PLU', items: [[ZONE_COLORS.U, 'Urbaine'], [ZONE_COLORS.AU, 'À urbaniser'], [ZONE_COLORS.A, 'Agricole'], [ZONE_COLORS.N, 'Naturelle']] });
@@ -260,6 +272,7 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
         onRegionDidChange={(e) => {
           setZoom(e.nativeEvent.zoom);
           setView({ bounds: e.nativeEvent.bounds as Bounds, zoom: e.nativeEvent.zoom });
+          centerRef.current = e.nativeEvent.center as LngLat;
         }}
       >
         <Camera ref={camera} initialViewState={{ center: [2.45, 46.6], zoom: 5 }} maxZoom={20} />
@@ -288,12 +301,24 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
           <Layer id="pot-fill" type="fill" filter={['==', ['get', 'nul'], 0]} paint={{ 'fill-color': ['get', 'color'], 'fill-opacity': 0.5 }} />
           <Layer id="pot-line" type="line" paint={{ 'line-color': ['get', 'color'], 'line-width': 1.2 }} />
         </GeoJSONSource>
-        <GeoJSONSource id="batiments" data={buildings}>
+        <GeoJSONSource id="batiments" data={on.bat3d ? EMPTY : buildings}>
           <Layer id="batiments-fill" type="fill" paint={{ 'fill-color': colors.built, 'fill-opacity': 0.55 }} />
         </GeoJSONSource>
         <GeoJSONSource id="selection" data={selection}>
           <Layer id="selection-fill" type="fill" paint={{ 'fill-color': colors.accent, 'fill-opacity': 0.35 }} />
           <Layer id="selection-line" type="line" paint={{ 'line-color': colors.primary, 'line-width': 3 }} />
+        </GeoJSONSource>
+        <GeoJSONSource id="bat3d" data={on.bat3d && bat3d ? bat3d.fills : EMPTY}>
+          <Layer
+            id="bat3d"
+            type="fill-extrusion"
+            paint={{
+              'fill-extrusion-color': ['get', 'color'],
+              'fill-extrusion-height': ['get', 'h'],
+              'fill-extrusion-base': 0,
+              'fill-extrusion-opacity': 0.88,
+            }}
+          />
         </GeoJSONSource>
         <GeoJSONSource id="plu-labels" data={on.plu && plu ? plu.labels : EMPTY}>
           <Layer
@@ -372,7 +397,23 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
           <Chip label="Satellite" on={base === 'ortho'} onPress={() => setBase('ortho')} />
           <Chip label="Cadastre" on={cadastre} onPress={() => setCadastre((v) => !v)} />
           {CALQUES.map((c) => (
-            <Chip key={c.id} label={c.label} on={on[c.id]} onPress={() => setOn((o) => ({ ...o, [c.id]: !o[c.id] }))} />
+            <Chip
+              key={c.id}
+              label={c.label}
+              on={on[c.id]}
+              onPress={() => {
+                const next = !on[c.id];
+                setOn((o) => ({ ...o, [c.id]: next }));
+                // La 3D incline la carte ; on la remet à plat en la coupant
+                if (c.id === 'bat3d') {
+                  try {
+                    camera.current?.easeTo({ center: centerRef.current, pitch: next ? 55 : 0, ...(next && zoom < 16.5 ? { zoom: 16.5 } : {}), duration: 800 });
+                  } catch {
+                    // carte pas prête
+                  }
+                }
+              }}
+            />
           ))}
         </ScrollView>
       </View>

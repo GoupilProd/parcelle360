@@ -20,6 +20,8 @@ cadastre, bâti, zonage du PLU, risques, diagnostics énergétiques, et estimer 
 - **Permis de construire à proximité** (même section cadastrale ou même rue) dans l'onglet Urbanisme.
 - **Assistant foncier** : résumé, points de vigilance, potentiel, prix et DPE expliqués à partir des données chargées.
 - **Rapport PDF** de la parcelle, à enregistrer ou envoyer depuis le menu de partage.
+- **Bâtiments en 3D** (bouton « 3D » de la carte) : hauteurs BD TOPO, couleur selon l'usage, carte inclinée.
+- **Comparateur** : jusqu'à 3 parcelles côte à côte (Favoris → Comparer, ou depuis la fiche).
 
 ## Sources de données (gratuites, sans clé, Licence Ouverte 2.0)
 

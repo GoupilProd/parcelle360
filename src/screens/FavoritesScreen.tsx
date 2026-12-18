@@ -4,17 +4,26 @@ import { parcelLabel, type Parcel } from '../api/cadastre';
 import { useFavorites } from '../state/favorites';
 import { formatM2, geometryAreaM2 } from '../geo/geometry';
 import { colors } from '../theme';
-import { Note, s as ui } from '../components/ui';
+import { Button, Note, s as ui } from '../components/ui';
+import { useComparateur } from '../state/comparateur';
 import { ParcelShape } from '../components/ParcelShape';
 import { IconStar } from '../components/icons';
 
-export function FavoritesScreen({ onOpen }: { onOpen: (p: Parcel) => void }) {
+export function FavoritesScreen({ onOpen, onComparer }: { onOpen: (p: Parcel) => void; onComparer: () => void }) {
   const insets = useSafeAreaInsets();
   const { favorites, toggle } = useFavorites();
+  const comp = useComparateur();
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, gap: 12 }}>
       <Text style={ui.h1}>Mes favoris</Text>
       <Text style={ui.sub}>Enregistrés sur ce téléphone, sans compte.</Text>
+      {(favorites.length >= 2 || comp.items.length > 0) && (
+        <Button
+          variant={comp.items.length ? 'primary' : 'secondary'}
+          title={comp.items.length ? `Ouvrir le comparateur (${comp.items.length})` : 'Comparer des parcelles'}
+          onPress={onComparer}
+        />
+      )}
       {favorites.length === 0 && (
         <Note>Touchez l'étoile sur une parcelle pour la retrouver ici.</Note>
       )}

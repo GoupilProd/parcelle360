@@ -132,6 +132,57 @@ function fixAxis(g: GeoJSON.Geometry): GeoJSON.Geometry {
     : { type: 'MultiPolygon', coordinates: polygonsOf(g).map(swap) };
 }
 
+// ---------- Bâtiments en 3D ----------
+
+const USAGES: Record<string, string> = {
+  Résidentiel: '#D9A27A',
+  Commercial: '#7FA7C9',
+  'Commercial et services': '#7FA7C9',
+  Industriel: '#9A9AA6',
+  Agricole: '#B8A56E',
+  Religieux: '#C9B6E0',
+  Sportif: '#8CC7A1',
+  Annexe: '#C8BFB4',
+};
+
+/** Bâtiments de la zone visible avec leur hauteur (BD TOPO), prêts pour une extrusion 3D. */
+export async function batiments3d(b: Bounds): Promise<GeoJSON.FeatureCollection> {
+  const [w, s, e, n] = b;
+  const data = await getJson<{ features: { geometry: GeoJSON.Geometry | null; properties: Record<string, any> }[] }>(
+    `https://data.geopf.fr/wfs/ows?${qs({
+      SERVICE: 'WFS',
+      VERSION: '2.0.0',
+      REQUEST: 'GetFeature',
+      TYPENAMES: 'BDTOPO_V3:batiment',
+      OUTPUTFORMAT: 'application/json',
+      SRSNAME: 'CRS:84',
+      BBOX: `${w},${s},${e},${n},CRS:84`,
+      COUNT: 4000,
+    })}`,
+    25000,
+  );
+  const features: GeoJSON.Feature[] = [];
+  for (const f of data.features ?? []) {
+    if (!f.geometry) continue;
+    const g = fixAxis(f.geometry);
+    if (g.type !== 'Polygon' && g.type !== 'MultiPolygon') continue;
+    const p = f.properties ?? {};
+    const etages = typeof p.nombre_d_etages === 'number' && p.nombre_d_etages > 0 ? p.nombre_d_etages : null;
+    // Hauteur mesurée par l'IGN, sinon estimée par le nombre d'étages, sinon 6 m par défaut
+    const h = typeof p.hauteur === 'number' && p.hauteur > 0 ? p.hauteur : etages ? etages * 3 + 2 : 6;
+    const usage = typeof p.usage_1 === 'string' ? p.usage_1 : '';
+    features.push({ type: 'Feature', properties: { h: Math.min(h, 200), color: USAGES[usage] ?? '#D9C3AE' }, geometry: g });
+  }
+  return { type: 'FeatureCollection', features };
+}
+
+export const USAGE_LEGENDE: [string, string][] = [
+  [USAGES['Résidentiel'], 'Logement'],
+  [USAGES['Commercial'], 'Commerce, services'],
+  [USAGES['Industriel'], 'Industrie'],
+  ['#D9C3AE', 'Autre'],
+];
+
 async function buildingsIn(b: Bounds): Promise<Shape[]> {
   const [w, s, e, n] = b;
   const data = await getJson<{ features: { geometry: GeoJSON.Geometry | null }[] }>(

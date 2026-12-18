@@ -4,6 +4,8 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FavoritesProvider } from './state/favorites';
 import { AlertesProvider, useAlertes } from './state/alertes';
+import { ComparateurProvider } from './state/comparateur';
+import { ComparateurScreen } from './screens/ComparateurScreen';
 import { AlertesScreen } from './screens/AlertesScreen';
 import { AssistantScreen } from './screens/AssistantScreen';
 import { useParcelData } from './state/useParcelData';
@@ -26,8 +28,10 @@ export default function App() {
     <SafeAreaProvider>
       <FavoritesProvider>
         <AlertesProvider>
-          <StatusBar style="dark" />
-          <Root />
+          <ComparateurProvider>
+            <StatusBar style="dark" />
+            <Root />
+          </ComparateurProvider>
         </AlertesProvider>
       </FavoritesProvider>
     </SafeAreaProvider>
@@ -42,6 +46,7 @@ function Root() {
   const [measureRequest, setMeasureRequest] = useState(0);
   const [ces, setCes] = useState(0.5);
   const [searchMode, setSearchMode] = useState<'lieu' | 'ventes'>('lieu');
+  const [favPage, setFavPage] = useState<'liste' | 'comparer'>('liste');
   const [plusPage, setPlusPage] = useState<'menu' | 'alertes' | 'assistant'>('menu');
   const { nouvellesTotal } = useAlertes();
   const data = useParcelData(parcel);
@@ -58,13 +63,14 @@ function Root() {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (overlay === 'division' || overlay === 'assistant') return setOverlay('fiche'), true;
       if (tab === 'plus' && plusPage !== 'menu') return setPlusPage('menu'), true;
+      if (tab === 'favoris' && favPage !== 'liste') return setFavPage('liste'), true;
       if (overlay === 'fiche') return setOverlay(null), true;
       if (tab !== 'carte') return setTab('carte'), true;
       if (parcel) return setParcel(null), true;
       return false;
     });
     return () => sub.remove();
-  }, [overlay, tab, parcel, plusPage]);
+  }, [overlay, tab, parcel, plusPage, favPage]);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -98,7 +104,10 @@ function Root() {
               />
             )}
             {tab === 'estimation' && <EstimationScreen parcel={parcel} data={data} />}
-            {tab === 'favoris' && <FavoritesScreen onOpen={showParcel} />}
+            {tab === 'favoris' && favPage === 'liste' && <FavoritesScreen onOpen={showParcel} onComparer={() => setFavPage('comparer')} />}
+            {tab === 'favoris' && favPage === 'comparer' && (
+              <ComparateurScreen onBack={() => setFavPage('liste')} onOpen={showParcel} />
+            )}
             {tab === 'plus' && plusPage === 'menu' && (
               <MoreScreen alertesNouvelles={nouvellesTotal} onAlertes={() => setPlusPage('alertes')} onAssistant={() => setPlusPage('assistant')} />
             )}
@@ -133,6 +142,11 @@ function Root() {
                   setOverlay('division');
                 }}
                 onAssistant={() => setOverlay('assistant')}
+                onComparer={() => {
+                  setOverlay(null);
+                  setFavPage('comparer');
+                  setTab('favoris');
+                }}
                 onMeasure={() => {
                   setOverlay(null);
                   setTab('carte');
@@ -160,6 +174,7 @@ function Root() {
         onChange={(t) => {
           setOverlay(null);
           if (t === 'plus' && tab === 'plus') setPlusPage('menu');
+          if (t === 'favoris' && tab === 'favoris') setFavPage('liste');
           setTab(t);
         }}
       />
