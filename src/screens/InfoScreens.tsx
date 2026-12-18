@@ -2,22 +2,7 @@ import { Linking, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import { colors } from '../theme';
-import { Button, Card, Note, Row, s as ui } from '../components/ui';
-
-export function EstimationScreen() {
-  const insets = useSafeAreaInsets();
-  return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, gap: 12 }}>
-      <Text style={ui.h1}>Estimation</Text>
-      <Text style={ui.sub}>Prix au m² et ventes récentes autour d'un bien, à partir des ventes réelles (DVF).</Text>
-      <Note>
-        Bientôt disponible. Les ventes DVF sont publiées par l'État sous forme de gros fichiers : nous préparons un petit serveur
-        pour les interroger rapidement depuis l'appli.
-      </Note>
-      <Button variant="secondary" title="Voir les ventes sur explore.data.gouv.fr" onPress={() => Linking.openURL('https://explore.data.gouv.fr/fr/immobilier')} />
-    </ScrollView>
-  );
-}
+import { Card, Note, Row, s as ui } from '../components/ui';
 
 const SOURCES: [string, string, string][] = [
   ['Plan cadastral', 'DGFiP / Etalab, via API Carto IGN', 'https://apicarto.ign.fr/api/doc/cadastre'],
@@ -27,6 +12,7 @@ const SOURCES: [string, string, string][] = [
   ['Zonage PLU', "Géoportail de l'urbanisme", 'https://www.geoportail-urbanisme.gouv.fr'],
   ['Risques', 'Géorisques', 'https://www.georisques.gouv.fr'],
   ['Diagnostics énergétiques', 'ADEME', 'https://data.ademe.fr/datasets/dpe03existant'],
+  ['Ventes immobilières', 'DVF, DGFiP', 'https://app.dvf.etalab.gouv.fr'],
 ];
 
 export function MoreScreen() {
@@ -55,7 +41,7 @@ export function MoreScreen() {
       </Card>
       <Card style={{ gap: 6 }}>
         <Text style={ui.h2}>Bientôt</Text>
-        <Text style={ui.sub}>Ventes DVF et estimation, permis de construire à proximité, alertes, bâtiments en 3D, comparateur, assistant IA.</Text>
+        <Text style={ui.sub}>Permis de construire à proximité, alertes, bâtiments en 3D, comparateur, assistant IA.</Text>
       </Card>
       <Text style={{ textAlign: 'center', color: colors.textMuted, fontSize: 12 }}>parcelle360 · version {Constants.expoConfig?.version ?? '1.0.0'}</Text>
     </ScrollView>

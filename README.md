@@ -3,12 +3,13 @@
 Application mobile (Android d'abord, iPhone ensuite) pour explorer les terrains en France à partir des données publiques :
 cadastre, bâti, zonage du PLU, risques, diagnostics énergétiques, et estimer le potentiel constructible d'une parcelle.
 
-## Ce que fait la version 0.1
+## Ce que fait l'appli
 
 - **Carte** IGN (plan ou photo aérienne) avec le cadastre par-dessus, bouton « Me localiser ».
 - **Recherche** d'une adresse, d'une commune ou d'une parcelle (« Rennes AB 123 », « 35238 AB 123 »).
 - **Toucher un terrain** : surface, surface bâtie, surface libre, zone du PLU.
-- **Fiche parcelle** avec onglets Potentiel, Infos, Urbanisme, Risques, Énergie (DPE), Ventes (bientôt).
+- **Fiche parcelle** avec onglets Potentiel, Infos, Urbanisme, Risques, Énergie (DPE), Ventes (DVF).
+- **Ventes et estimation** : prix médian au m² autour d'un bien, évolution par année, ventes récentes, fourchette d'estimation.
 - **Potentiel constructible** : emprise encore possible selon un taux d'emprise ajustable (hypothèse par type de zone).
 - **Division parcellaire** : 2 à 4 lots, orientation et taille de la limite réglables, contrôle des bâtiments coupés.
 - **Mesure** de distances et de surfaces sur la carte.
@@ -25,8 +26,9 @@ cadastre, bâti, zonage du PLU, risques, diagnostics énergétiques, et estimer 
 | Zonage PLU | API Carto IGN, `apicarto.ign.fr/api/gpu` |
 | Risques | Géorisques, `georisques.gouv.fr/api/v1` |
 | DPE | ADEME, `data.ademe.fr` (jeu `dpe03existant`) |
+| Ventes (DVF) | serveur parcelle360 (`server/`, Cloudflare Worker) qui lit `app.dvf.etalab.gouv.fr` par section |
 
-Les ventes DVF et les permis Sitadel demanderont un petit serveur (prévu plus tard).
+Les permis Sitadel viendront plus tard.
 Aucun nom de propriétaire n'est affiché.
 
 ## Tester sur un téléphone Android
@@ -53,3 +55,4 @@ Organisation du code :
 - `src/geo/` : calculs de surfaces, division de parcelle, potentiel constructible.
 - `src/screens/` : écrans (carte, fiche, division, recherche, favoris…).
 - `src/state/` : favoris et chargement des données d'une parcelle.
+- `server/` : petit serveur Cloudflare Worker pour les ventes DVF (voir son README).

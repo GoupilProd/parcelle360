@@ -10,7 +10,8 @@ import { FicheScreen } from './screens/FicheScreen';
 import { DivisionScreen } from './screens/DivisionScreen';
 import { SearchScreen } from './screens/SearchScreen';
 import { FavoritesScreen } from './screens/FavoritesScreen';
-import { EstimationScreen, MoreScreen } from './screens/InfoScreens';
+import { MoreScreen } from './screens/InfoScreens';
+import { EstimationScreen } from './screens/EstimationScreen';
 import { IconEuro, IconMap, IconMore, IconSearch, IconStar } from './components/icons';
 import { colors } from './theme';
 
@@ -82,7 +83,7 @@ function Root() {
                 }}
               />
             )}
-            {tab === 'estimation' && <EstimationScreen />}
+            {tab === 'estimation' && <EstimationScreen parcel={parcel} data={data} />}
             {tab === 'favoris' && <FavoritesScreen onOpen={showParcel} />}
             {tab === 'plus' && <MoreScreen />}
           </View>
