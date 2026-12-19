@@ -1,6 +1,6 @@
 // Aperçu des environs, et accès aux deux visionneuses externes.
 // L'image n'est pas une identification du logement annoncé.
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { photoVers, type PhotoRue as Photo } from '../api/panoramax';
 import { googleStreetViewUrl, mapillaryMapUrl, kartaViewMapUrl } from '../geo/streetView';
@@ -8,37 +8,108 @@ import type { LngLat } from '../geo/geometry';
 import { type Palette } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeProvider';
 import { Button } from './ui';
+import { GooglePanorama } from './GooglePanorama';
+import { panoramaUrl, preferredPreviewProvider } from '../api/googleStreetView';
+import type { StreetPreviewProvider } from '../geo/streetView';
 
 type Etat = { key: string; type: 'loading' | 'none' | 'error' } | { key: string; type: 'ready'; photo: Photo };
 
-export function PhotoRue({ point, adressePubliee = false }: { point: LngLat | null; adressePubliee?: boolean }) {
+type Props = { point: LngLat | null; adressePubliee?: boolean };
+
+export function PhotoRue(props: Props) {
+  // Remonter les composants si le point change : aucun ancien panorama visible.
+  return <PhotoRueContent key={props.point?.join(',') ?? 'none'} {...props} />;
+}
+
+function PhotoRueContent({ point, adressePubliee = false }: Props) {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const key = point ? point.join(',') : '';
-  const [state, setState] = useState<Etat>({ key: '', type: 'loading' });
-  const [attempt, setAttempt] = useState(0);
+  const [provider, setProvider] = useState<StreetPreviewProvider | null>(null);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [googleFailed, setGoogleFailed] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
-  const current: Etat = state.key === key ? state : { key, type: 'loading' };
   const google = point ? googleStreetViewUrl(point) : null;
+  const embed = point ? panoramaUrl(point) : null;
   const mapillary = adressePubliee && point ? mapillaryMapUrl(point) : null;
   const karta = adressePubliee && point ? kartaViewMapUrl(point) : null;
 
   useEffect(() => {
-    setLinkError(null);
-    if (!point) { setState({ key, type: 'none' }); return; }
     let alive = true;
-    setState({ key, type: 'loading' });
-    photoVers(point, attempt > 0)
-      .then(p => { if (alive) setState(p ? { key, type: 'ready', photo: p } : { key, type: 'none' }); })
-      .catch(() => { if (alive) setState({ key, type: 'error' }); });
+    if (embed) {
+      preferredPreviewProvider().then(p => {
+        if (alive) { setGoogleEnabled(p === 'google'); setProvider(p); }
+      });
+    }
     return () => { alive = false; };
-  }, [key, attempt]);
+  }, [embed]);
+
+  const googleUnavailable = useCallback(() => {
+    setGoogleFailed(true);
+    setProvider('panoramax');
+  }, []);
 
   const open = async (url: string) => {
     setLinkError(null);
     try { await Linking.openURL(url); }
     catch { setLinkError('La visionneuse ne s’est pas ouverte. Réessayez.'); }
   };
+
+  return (
+    <View style={styles.root}>
+      <Button title="Ouvrir Google Street View ↗" disabled={!google} onPress={() => { if (google) open(google); }} />
+      {!point || !embed ? <Text style={styles.caption}>Aucun point à afficher.</Text> :
+        provider === null ? (
+          <View style={styles.placeholder}>
+            <ActivityIndicator color={colors.primary} />
+            <Text style={styles.placeholderTitle}>Vérification de la vue Google…</Text>
+          </View>
+        ) : provider === 'google' && embed ? (
+          <>
+            <Text style={styles.provider}>Google Street View</Text>
+            <GooglePanorama url={embed} onUnavailable={googleUnavailable} />
+            <Text style={styles.caption}>Panorama des environs fourni par Google. Le point est transmis à Google. Si aucune image ne s’affiche, essayez Panoramax.</Text>
+            <Button title="Afficher Panoramax" variant="secondary" onPress={() => setProvider('panoramax')} />
+          </>
+        ) : (
+          <>
+            <Text style={styles.provider}>Panoramax · vue de secours</Text>
+            <Text style={styles.caption}>{googleFailed ? "L’aperçu Google n’a pas pu être chargé." :
+              googleEnabled ? "Vous consultez la vue alternative." : "Aperçu Google non activé ; le bouton ci-dessus ouvre Google Maps."}</Text>
+            <PanoramaxPhoto point={point} open={open} />
+            {googleEnabled && <Button title="Afficher Google Street View ici" variant="secondary"
+              onPress={() => { setGoogleFailed(false); setProvider('google'); }} />}
+          </>
+        )}
+      <Text style={styles.caption}>{adressePubliee ? 'Vue des environs de l’adresse publiée, pas une confirmation du bien.' : 'Vue des alentours de la parcelle, pas une preuve de localisation de l’annonce.'}</Text>
+      {adressePubliee && (
+        <>
+          <Text style={styles.caption}>Autres cartes de photos publiques (selon la couverture)</Text>
+          <View style={styles.actions}>
+            <Button title="Mapillary ↗" variant="secondary" style={styles.action} disabled={!mapillary} onPress={() => { if (mapillary) open(mapillary); }} />
+            <Button title="KartaView ↗" variant="secondary" style={styles.action} disabled={!karta} onPress={() => { if (karta) open(karta); }} />
+          </View>
+        </>
+      )}
+      {linkError ? <Text style={styles.credit}>{linkError}</Text> : null}
+    </View>
+  );
+}
+
+function PanoramaxPhoto({ point, open }: { point: LngLat; open: (url: string) => void }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const key = point.join(',');
+  const [state, setState] = useState<Etat>({ key, type: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  const current: Etat = state.key === key ? state : { key, type: 'loading' };
+
+  useEffect(() => {
+    let alive = true;
+    photoVers(point, attempt > 0)
+      .then(p => { if (alive) setState(p ? { key, type: 'ready', photo: p } : { key, type: 'none' }); })
+      .catch(() => { if (alive) setState({ key, type: 'error' }); });
+    return () => { alive = false; };
+  }, [point, key, attempt]);
 
   return (
     <View style={styles.root}>
@@ -65,35 +136,21 @@ export function PhotoRue({ point, adressePubliee = false }: { point: LngLat | nu
           <Text style={styles.placeholderTitle}>{current.type === 'loading' ? 'Recherche de photos publiques…' :
             current.type === 'error' ? 'Panoramax indisponible' : 'Pas de vue Panoramax à proximité'}</Text>
           {current.type === 'error' ? (
-            <Pressable accessibilityRole="button" onPress={() => setAttempt(n => n + 1)} style={styles.retry}>
+            <Pressable accessibilityRole="button" onPress={() => { setState({ key, type: 'loading' }); setAttempt(n => n + 1); }} style={styles.retry}>
               <Text style={styles.retryText}>Réessayer</Text>
             </Pressable>
           ) : current.type === 'none' ? <Text style={styles.caption}>Vous pouvez essayer Google Street View.</Text> : null}
         </View>
       )}
-      <Text style={styles.caption}>{adressePubliee ? 'Vue des environs de l’adresse publiée, pas une confirmation du bien.' : 'Vue des alentours de la parcelle, pas une preuve de localisation de l’annonce.'}</Text>
-      <View style={styles.actions}>
-        {current.type === 'ready' && (
-          <Button title="Panoramax ↗" variant="secondary" style={styles.action} onPress={() => open(current.photo.lien)} />
-        )}
-        <Button title="Google Street View ↗" variant="secondary" style={styles.action} disabled={!google} onPress={() => { if (google) open(google); }} />
-      </View>
-      {adressePubliee && (
-        <>
-          <Text style={styles.caption}>Autres cartes de photos publiques (selon la couverture)</Text>
-          <View style={styles.actions}>
-            <Button title="Mapillary ↗" variant="secondary" style={styles.action} disabled={!mapillary} onPress={() => { if (mapillary) open(mapillary); }} />
-            <Button title="KartaView ↗" variant="secondary" style={styles.action} disabled={!karta} onPress={() => { if (karta) open(karta); }} />
-          </View>
-        </>
-      )}
-      {linkError ? <Text style={styles.credit}>{linkError}</Text> : null}
+      {current.type === 'ready' && <Button title="Ouvrir Panoramax ↗" variant="secondary" onPress={() => open(current.photo.lien)} />}
+
     </View>
   );
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
   root: { gap: 7 },
+  provider: { fontSize: 14, fontWeight: '700', color: colors.text },
   imageWrap: { aspectRatio: 16 / 9, overflow: 'hidden', borderRadius: 12, backgroundColor: colors.surfaceAlt },
   image: { width: '100%', height: '100%' },
   overlay: { position: 'absolute', right: 8, bottom: 8, backgroundColor: 'rgba(11,39,36,0.87)', borderRadius: 8, paddingVertical: 6, paddingHorizontal: 10 },

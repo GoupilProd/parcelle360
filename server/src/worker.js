@@ -10,6 +10,7 @@
 // indexées par les moteurs de recherche (conditions de réutilisation DVF).
 
 import { analyserAnnonce } from './assistant.js';
+import { streetViewRoute } from './streetview.js';
 
 const DVF = 'https://app.dvf.etalab.gouv.fr/api/mutations3';
 const APICARTO = 'https://apicarto.ign.fr/api/cadastre/division';
@@ -32,6 +33,7 @@ export default {
       if (url.pathname === '/robots.txt') {
         return new Response('User-agent: *\nDisallow: /\n', { headers: { 'Content-Type': 'text/plain' } });
       }
+      if (url.pathname === '/v1/street-view/config' || url.pathname === '/v1/street-view') return streetViewRoute(request, env);
       if (url.pathname === '/v1/assistant/annonce') return await analyserAnnonce(request, env);
       if (url.pathname === '/v1/ventes') return await ventes(url, ctx);
       return json({ erreur: 'Route inconnue' }, 404);

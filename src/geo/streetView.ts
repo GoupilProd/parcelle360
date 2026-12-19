@@ -92,3 +92,18 @@ export function kartaViewMapUrl(point: LngLat): string | null {
   const [lon, lat] = point;
   return `https://kartaview.org/map/@${lat.toFixed(6)},${lon.toFixed(6)},17z`;
 }
+
+export type StreetPreviewProvider = 'google' | 'panoramax';
+
+// Route de la visionneuse hébergée ; pas d'URL de miniature non officielle.
+export function googlePreviewUrl(base: string, point: LngLat): string | null {
+  if (!positionValide(point)) return null;
+  try {
+    const url = new URL('/v1/street-view', base);
+    if (url.protocol !== 'https:' || url.username || url.password) return null;
+    const [lon, lat] = point;
+    url.searchParams.set('lat', lat.toFixed(6));
+    url.searchParams.set('lon', lon.toFixed(6));
+    return url.href;
+  } catch { return null; }
+}
