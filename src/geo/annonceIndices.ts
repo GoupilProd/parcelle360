@@ -16,6 +16,7 @@ export type Annonce = {
 
 const nombre = (s: string) => Number(s.replace(/[\s\u00a0\u202f]/g, '').replace(/\.(?=\d{3}(?:\D|$))/g, '').replace(',', '.'));
 const M2 = '(\\d{1,3}(?:[ .]?\\d{3})*(?:[.,]\\d+)?)\\s*(?:m²|m2|mètres? carrés)';
+const NON_HABITABLE = '(?!\\s*(?:au sol|de terrain|de garage|de terrasse|de jardin|de dépendances?|utiles?|de plancher))';
 const normaliser = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 export function memeAdresse(a: string, b: string): boolean {
@@ -42,8 +43,8 @@ export function lireAnnonce(texte: string): Annonce {
   const surfacesHabitables = surfaces([
     new RegExp(`(?:surface habitable|superficie habitable|habitable|surface du logement)\\s*:?\\s*(?:de\\s*)?${M2}`, 'g'),
     new RegExp(`${M2}\\s*habitables?`, 'g'),
-    new RegExp(`(?:^|[\\n.·])\\s*surface\\s*:?\\s*${M2}(?!\\s*(?:au sol|de terrain|de garage))`, 'g'),
-    new RegExp(`(?:maison|villa|appartement|studio|pavillon)(?:\\s+\\d{1,2}\\s+pi[eè]ces?)?\\s*(?:de\\s*|:)?\\s*${M2}`, 'g'),
+    new RegExp(`(?:^|[\\n.·])\\s*surface\\s*:?\\s*${M2}${NON_HABITABLE}`, 'g'),
+    new RegExp(`(?:maison|villa|appartement|studio|pavillon)(?:\\s+\\d{1,2}\\s+pi[eè]ces?)?\\s*(?:de\\s*|:)?\\s*${M2}${NON_HABITABLE}`, 'g'),
   ]);
   const terrain = surfacesTerrain.length === 1 ? surfacesTerrain[0] : null;
   const habitable = surfacesHabitables.length === 1 ? surfacesHabitables[0] : null;

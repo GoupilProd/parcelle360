@@ -35,7 +35,7 @@ import {
   s as ui,
 } from "../components/ui";
 import { ApercuParcelle } from "../components/ApercuParcelle";
-import { PhotoRue } from "../components/PhotoRue";
+import { VerificationVisuelle } from "../components/VerificationVisuelle";
 import { pointInGeometry } from "../api/calques";
 import { Segment } from "./CriteresView";
 
@@ -74,6 +74,7 @@ export function AnnonceView({
   const iaVersion = useRef(0);
   const rechercheVersion = useRef(0);
   const [luDepuis, setLuDepuis] = useState<string | null>(null);
+  const [sourceUrl, setSourceUrl] = useState<string | null>(null);
   const [lu, setLu] = useState<Annonce | null>(null);
   const [type, setType] = useState<"maison" | "terrain">("maison");
   const [terrain, setTerrain] = useState("");
@@ -95,6 +96,7 @@ export function AnnonceView({
     setTexte(value);
     setLu(null);
     setLuDepuis(null);
+    setSourceUrl(null);
     setAdresse("");
     setAdresseResultat(null);
     setAdresseMessage(null);
@@ -382,8 +384,9 @@ export function AnnonceView({
             <Text style={styles.label}>Adresse trouvée dans la BAN</Text>
             <Text style={ui.sub}>{adresseResultat.label}</Text>
             <Note>La BAN confirme l'existence de cette adresse, pas que le bien est effectivement à vendre à cet endroit.</Note>
-            {idAdresse ? <Text style={ui.sub}>La vue de rue est disponible dans la fiche de la parcelle correspondante ci-dessous.</Text> :
-              <PhotoRue point={adresseResultat.center} adressePubliee />}
+            <VerificationVisuelle key={adresseResultat.label + adresseResultat.center.join(',')} point={adresseResultat.center}
+              annonceDisponible={!!(sourceUrl || lien)} onOuvrirAnnonce={() => setBrowserUrl(sourceUrl || lien)} />
+            {idAdresse && <Text style={ui.sub}>Cette adresse figure aussi dans une parcelle de la liste cadastrale ci-dessous.</Text>}
             <Button title="Voir l’adresse sur la carte" onPress={() => onPickPlace(adresseResultat)} />
           </View>
         )}
@@ -505,31 +508,30 @@ export function AnnonceView({
 
       {res && !busy && (
         <>
-          <Text style={ui.h2}>
-            {res.total === 0
-              ? "Aucune parcelle de cette surface"
-              : `${res.total} parcelle${res.total > 1 ? "s" : ""} de cette surface${res.total > res.candidats.length ? `, les ${res.candidats.length} mieux classées` : ""}`}
-          </Text>
-          {res.total === 0 && (
-            <Note>
-              Essayez un écart plus large : les annonces arrondissent souvent la
-              surface. Le terrain peut aussi être fait de plusieurs parcelles,
-              ou se trouver dans une commune voisine.
-            </Note>
-          )}
-          {res.trop && (
-            <Note>
-              Beaucoup de parcelles ont cette surface : réduisez l'écart pour un
-              classement plus fiable.
-            </Note>
-          )}
+          <Card style={{ gap: 8 }}>
+            <Text style={ui.h2}>
+              {res.total === 0 && res.complete
+                ? "Aucune parcelle de cette surface"
+                : res.candidats.length === 0
+                  ? "Aucune parcelle exploitable dans les données reçues"
+                  : `${res.candidats.length} parcelle${res.candidats.length > 1 ? "s" : ""} affichée${res.candidats.length > 1 ? "s" : ""}`}
+            </Text>
+            <Text style={ui.sub}>
+              {res.total === null ? "Nombre total non communiqué par le cadastre."
+                : `${res.total} parcelle${res.total > 1 ? "s" : ""} trouvée${res.total > 1 ? "s" : ""} selon le cadastre.`}
+            </Text>
+            <Text style={ui.sub}>{res.examinees} parcelles examinées · bâti disponible pour {res.batiDisponibles}/{res.examinees}</Text>
+            {!res.complete && <Note>Analyse partielle : le service a limité les résultats ou certaines données manquent. Réduisez l’écart ou réessayez. Les parcelles affichées ne représentent pas nécessairement toutes les possibilités.</Note>}
+            {res.total === 0 && res.complete && <Note>Essayez un écart plus large : les annonces arrondissent souvent la surface et un terrain peut couvrir plusieurs parcelles.</Note>}
+            {res.candidats.length > 0 && <Text style={ui.sub}>Tri par proximité de surface cadastrale uniquement.</Text>}
+          </Card>
           {res.candidats.map((c) => {
             const niveau =
-              c.score >= 85
-                ? ["Critères proches", colors.greenDark, colors.greenSoft]
-                : c.score >= 60
-                  ? ["Concordance partielle", "#7A4700", "#FFF1DB"]
-                  : ["Peu d’indices", colors.textMuted, "#F1F5F3"];
+              c.niveau === "proche" && res.complete
+                ? ["Caractéristiques proches", colors.greenDark, colors.greenSoft]
+                : c.niveau === "insuffisant"
+                  ? ["Données insuffisantes", colors.textMuted, "#F1F5F3"]
+                  : ["À vérifier", "#7A4700", "#FFF1DB"];
             const adresseDansParcelle = idAdresse === c.parcel.idu ? adresseResultat : null;
             return (
               <View key={c.parcel.idu} style={styles.cand}>
@@ -551,8 +553,16 @@ export function AnnonceView({
                       <Text style={styles.metricLabel}>Emprise bâtie au sol</Text>
                     </View>
                   </View>
-                  {c.raisons.map((r) => (
-                    <Text key={r} style={{fontSize: 13, lineHeight: 18, color: colors.textMuted}}>• {r}</Text>
+                  {c.criteres.map((critere) => (
+                    <View key={critere.nom} style={styles.critere}>
+                      <View style={{flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6}}>
+                        <Text style={styles.label}>{critere.nom}</Text>
+                        <Text style={{fontSize: 12, fontWeight: "700", color: critere.etat === "proche" ? colors.greenDark : colors.textMuted}}>
+                          {critere.etat === "proche" ? "Compatible" : critere.etat === "inconnu" ? "Non évalué" : "À vérifier"}
+                        </Text>
+                      </View>
+                      <Text style={{fontSize: 13, lineHeight: 18, color: colors.textMuted}}>{critere.detail}</Text>
+                    </View>
                   ))}
                 </View>
                 <Button title="Voir la parcelle sur la carte" onPress={() => onPickParcel(c.parcel)} />
@@ -583,6 +593,7 @@ export function AnnonceView({
             }
             setBrowserUrl(null);
             changerTexte(a.texte);
+            setSourceUrl(browserUrl);
             appliquer(a, null, host);
           }}
         />
@@ -629,6 +640,7 @@ const styles = StyleSheet.create({
   },
   badge: { borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5 },
   candTitle: {fontSize: 17, fontWeight: "800", color: colors.text},
+  critere: {gap: 3, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 7},
   metrics: {flexDirection: "row", gap: 8, flexWrap: "wrap"},
   metric: {flex: 1, minWidth: 105, backgroundColor: colors.surfaceAlt, borderRadius: 10, padding: 10, gap: 3},
   metricValue: {fontSize: 15, fontWeight: "800", color: colors.primary},

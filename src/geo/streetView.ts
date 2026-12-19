@@ -78,3 +78,17 @@ export function choisirPhotoRue(features: unknown, point: LngLat): PhotoRue | nu
   result.sort((a, b) => a.distance - b.distance || (b.date ?? '').localeCompare(a.date ?? ''));
   return result[0] ?? null;
 }
+
+// Les nouvelles visionneuses affichent la carte autour d'une adresse publiée.
+// Elles n'effectuent aucune recherche par image et ne garantissent pas de photo.
+export function mapillaryMapUrl(point: LngLat): string | null {
+  if (!positionValide(point)) return null;
+  const [lon, lat] = point;
+  return `https://www.mapillary.com/app/?lat=${lat.toFixed(6)}&lng=${lon.toFixed(6)}&z=17`;
+}
+
+export function kartaViewMapUrl(point: LngLat): string | null {
+  if (!positionValide(point)) return null;
+  const [lon, lat] = point;
+  return `https://kartaview.org/map/@${lat.toFixed(6)},${lon.toFixed(6)},17z`;
+}
