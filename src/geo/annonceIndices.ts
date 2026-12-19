@@ -19,12 +19,28 @@ const M2 = '(\\d{1,3}(?:[ .]?\\d{3})*(?:[.,]\\d+)?)\\s*(?:m²|m2|mètres? carré
 const NON_HABITABLE = '(?!\\s*(?:au sol|de terrain|de garage|de terrasse|de jardin|de dépendances?|utiles?|de plancher))';
 const normaliser = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
+// En-têtes de listes annexes, pas les mots "proche" ou "similaire" dans
+// un descriptif. Le même motif est utilisé dans la WebView et le texte collé.
+export const TITRE_RECOMMANDATION = /^(?:(?:\d+ )?(?:annonces?|biens?|offres?|maisons?|appartements?|terrains?) (?:similaires?|a decouvrir|recommande+s?|suggere+s?|a proximite|dans le meme secteur)|(?:nos |les |d )?autres (?:annonces?|biens?|offres?|maisons?|appartements?|terrains?)|(?:des |ces |d autres )?(?:annonces?|biens?|offres?) (?:qui )?(?:pourrai(?:ent|t) vous interesser|peuvent vous interesser|susceptibles de vous interesser)|vous (?:pourriez (?:aussi |egalement )?(?:aimer|etre interesse)|aimerez (?:aussi|egalement)|pourriez etre interesse|pourraient vous interesser)|(?:a decouvrir|a voir|voir) (?:aussi|egalement|d autres annonces)|(?:nos |vos )?(?:recommandations|suggestions)(?: d annonces| de biens)?|plus d annonces|dernieres annonces)(?: |$)/;
+
+export function estTitreRecommandation(texte: string): boolean {
+  const clean = normaliser(texte);
+  return clean.length <= 180 && TITRE_RECOMMANDATION.test(clean);
+}
+
+/** Couper une copie de page dès le premier titre d'annonces annexes. */
+export function isolerTexteAnnonce(texte: string): { texte: string; suggestionsIgnorees: boolean } {
+  const lignes = texte.split(/\r?\n/);
+  const fin = lignes.findIndex(ligne => estTitreRecommandation(ligne));
+  return { texte: (fin < 0 ? texte : lignes.slice(0, fin).join('\n')).trim(), suggestionsIgnorees: fin >= 0 };
+}
+
 export function memeAdresse(a: string, b: string): boolean {
   return normaliser(a) === normaliser(b);
 }
 
 export function lireAnnonce(texte: string): Annonce {
-  const t = texte.replace(/\u00a0|\u202f/g, ' ');
+  const t = isolerTexteAnnonce(texte).texte.replace(/\u00a0|\u202f/g, ' ');
   const low = t.toLowerCase();
   const type: TypeAnnonce | null = /\bterrain à bâtir\b|^\s*terrain\b/.test(low)
     ? 'terrain'
@@ -32,17 +48,17 @@ export function lireAnnonce(texte: string): Annonce {
       ? 'maison'
       : /\bappartement\b|\bstudio\b|\bt[1-6]\b/.test(low)
         ? 'appartement' : null;
-  const surfaces = (patterns: RegExp[]) => [...new Set(patterns.flatMap(p => [...low.matchAll(p)].map(m => Math.round(nombre(m[1])))).filter(n => Number.isFinite(n) && n > 0))];
+  const surfaces = (patterns: RegExp[]) => [...new Set(patterns.flatMap(p => [...low.matchAll(p)].map(m => Math.round(nombre(m[1]) * 100) / 100)).filter(n => Number.isFinite(n) && n > 0))];
   const surfacesTerrain = surfaces([
     new RegExp(`(?:surface (?:du )?terrain|terrain|parcelle)\\s*(?:(?:clos|arboré|constructible)(?:\\s+et\\s+arboré)?)?\\s*:?\\s*(?:de\\s*|d['’]environ\\s*)?${M2}`, 'g'),
-    new RegExp(`${M2}\\s*(?:de |d'un )?(?:terrain|parcelle)`, 'g'),
+    new RegExp(`${M2}[ \\t]*(?:de |d'un )?(?:terrain|parcelle)\\b(?![ \\t]*[:\\d])`, 'g'),
   ]);
   if (type === 'terrain' && !surfacesTerrain.length) {
     surfacesTerrain.push(...surfaces([new RegExp(`^\\s*terrain(?: à bâtir)?\\s*${M2}`, 'g')]));
   }
   const surfacesHabitables = surfaces([
     new RegExp(`(?:surface habitable|superficie habitable|habitable|surface du logement)\\s*:?\\s*(?:de\\s*)?${M2}`, 'g'),
-    new RegExp(`${M2}\\s*habitables?`, 'g'),
+    new RegExp(`${M2}[ \\t]*habitables?`, 'g'),
     new RegExp(`(?:^|[\\n.·])\\s*surface\\s*:?\\s*${M2}${NON_HABITABLE}`, 'g'),
     new RegExp(`(?:maison|villa|appartement|studio|pavillon)(?:\\s+\\d{1,2}\\s+pi[eè]ces?)?\\s*(?:de\\s*|:)?\\s*${M2}${NON_HABITABLE}`, 'g'),
   ]);
@@ -83,7 +99,7 @@ export function adresseComplete(s: string): boolean {
 }
 
 export function nettoyerTexte(s: string): string {
-  return s.replace(/\b[\w.%+-]+@[\w.-]+\.[a-z]{2,}\b/gi, '[email retiré]')
+  return isolerTexteAnnonce(s).texte.replace(/\b[\w.%+-]+@[\w.-]+\.[a-z]{2,}\b/gi, '[email retiré]')
     .replace(/(?<!\d)(?:(?:\+33|0033)\s*|0)[1-9](?:[ .-]?\d{2}){4}(?!\d)/g, '[téléphone retiré]')
     .replace(/https?:\/\/[^\s]+/gi, '[lien retiré]').slice(0, 6000);
 }

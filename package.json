@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
+    "linkedom": "^0.18.15",
     "typescript": "~6.0.3"
   },
   "scripts": {
