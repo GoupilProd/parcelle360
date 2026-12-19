@@ -44,7 +44,7 @@ function Root() {
   const [parcel, setParcel] = useState<Parcel | null>(null);
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const [measureRequest, setMeasureRequest] = useState(0);
-  const [ces, setCes] = useState(0.5);
+  const [ces, setCes] = useState<number | null>(null);
   const [searchMode, setSearchMode] = useState<'lieu' | 'ventes'>('lieu');
   const [favPage, setFavPage] = useState<'liste' | 'comparer'>('liste');
   const [plusPage, setPlusPage] = useState<'menu' | 'alertes' | 'assistant'>('menu');

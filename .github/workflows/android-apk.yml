@@ -34,6 +34,9 @@ jobs:
       - name: Installer les dépendances
         run: npm ci
 
+      - name: Tester les règles de données
+        run: node --experimental-strip-types --test tests/*.test.mjs
+
       - name: Vérifier le code (TypeScript)
         run: npx tsc --noEmit
 

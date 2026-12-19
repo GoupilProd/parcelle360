@@ -20,7 +20,7 @@ const LOT_COLORS = [
 const LETTERS = ['A', 'B', 'C', 'D'];
 const MIN_LOT_M2 = 150;
 
-type Props = { parcel: Parcel; buildings: Building[]; ces: number; onBack: () => void };
+type Props = { parcel: Parcel; buildings: Building[]; ces: number | null; onBack: () => void };
 
 export function DivisionScreen({ parcel, buildings, ces, onBack }: Props) {
   const insets = useSafeAreaInsets();
@@ -155,7 +155,7 @@ export function DivisionScreen({ parcel, buildings, ces, onBack }: Props) {
                 </Text>
                 <Text style={{ fontSize: 24, fontWeight: '800', color: colors.text }}>{formatM2(l.area)}</Text>
                 <Text style={{ fontSize: 13, color: colors.textSoft }}>
-                  {free ? `Emprise possible ≈ ${formatM2(l.area * ces)}` : `Bâti ${formatM2(l.built)}`}
+                  {free ? ces == null ? "Emprise non déterminée" : `Emprise simulée ≈ ${formatM2(l.area * ces)}` : `Bâti ${formatM2(l.built)}`}
                 </Text>
               </Card>
             );

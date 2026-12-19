@@ -44,8 +44,9 @@ export function EstimationScreen({ parcel, data }: Props) {
       setSuggestions([]);
       return;
     }
-    const t = setTimeout(() => searchPlaces(q, 5).then(setSuggestions).catch(() => setSuggestions([])), 350);
-    return () => clearTimeout(t);
+    let alive = true;
+    const t = setTimeout(() => searchPlaces(q, 5).then(v => { if (alive) setSuggestions(v); }).catch(() => { if (alive) setSuggestions([]); }), 350);
+    return () => { alive = false; clearTimeout(t); };
   }, [query]);
 
   // Ventes autour du lieu : 500 m, élargi à 1 km puis 1,5 km s'il y a trop peu de ventes du type choisi.
@@ -53,11 +54,13 @@ export function EstimationScreen({ parcel, data }: Props) {
     if (!place) return;
     let alive = true;
     setBusy(true);
+    setResult(null);
     setError(null);
     (async () => {
       try {
         let last: { r: VentesResult; rayon: number } | null = null;
         for (const rayon of [500, 1000, 1500]) {
+          if (!alive) return;
           const r = await ventesAutour(place.center, rayon);
           last = { r, rayon };
           if ((r.stats[type]?.nombre ?? 0) >= 8) break;
@@ -77,9 +80,9 @@ export function EstimationScreen({ parcel, data }: Props) {
   const surface = Number(surfaceText.replace(',', '.'));
   const stat = result?.r.stats[type];
   const estimate = useMemo(() => {
-    if (!stat || !surface || surface <= 0) return null;
+    if (busy || error || !stat || stat.nombre < 5 || result?.r.couverture?.complete === false || !Number.isFinite(surface) || surface <= 0) return null;
     return { mid: stat.medianeM2 * surface, low: stat.bas * surface, high: stat.haut * surface };
-  }, [stat, surface]);
+  }, [stat, surface, busy, error, result]);
 
   return (
     <ScrollView
@@ -176,7 +179,7 @@ export function EstimationScreen({ parcel, data }: Props) {
                   </Text>
                 </>
               ) : (
-                <Text style={{ color: '#FFFFFF', fontSize: 16 }}>Indiquez la surface pour obtenir un prix.</Text>
+                <Text style={{ color: '#FFFFFF', fontSize: 16 }}>{result.r.couverture?.complete === false ? 'Données partielles : estimation non disponible.' : stat.nombre < 5 ? 'Moins de 5 ventes comparables : estimation insuffisamment fiable.' : 'Indiquez une surface valide pour obtenir un prix.'}</Text>
               )}
               <Text style={{ color: colors.accentSoft, fontSize: 13, lineHeight: 19 }}>
                 Prix médian {stat.medianeM2.toLocaleString('fr-FR')} €/m² (de {stat.bas.toLocaleString('fr-FR')} à{' '}

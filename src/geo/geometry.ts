@@ -254,7 +254,8 @@ export function divideParcel(geometry: GeoJSON.Geometry, angleDeg: number, share
   return { lots, cuts, cutLengthM };
 }
 
-export function formatM2(v: number): string {
+export function formatM2(v: number | null | undefined): string {
+  if (v == null || !Number.isFinite(v)) return "Non déterminé";
   return `${Math.round(v).toLocaleString('fr-FR')} m²`;
 }
 

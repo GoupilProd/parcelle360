@@ -31,7 +31,7 @@ function bullets(list: string[], cls = '') {
   return list.length ? `<ul class="${cls}">${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
 }
 
-export function rapportHtml(parcel: Parcel, data: ParcelData, ces?: number): string {
+export function rapportHtml(parcel: Parcel, data: ParcelData, ces?: number | null): string {
   const adr = data.address.status === 'ok' && data.address.data ? data.address.data.label : null;
   const titre = adr ? `${adr}, ${parcel.communeName}` : `${parcel.communeName}`;
   const terrain = parcel.contenance ?? data.computedAreaM2;
@@ -57,12 +57,12 @@ export function rapportHtml(parcel: Parcel, data: ParcelData, ces?: number): str
     const pct = Math.round(pot.batiPct * 100);
     parts.push(
       section(
-        'Potentiel constructible (estimation)',
+        'Simulation d’emprise au sol',
         `<div class="kpis">
           <div><span>Terrain</span><b>${esc(formatM2(terrain))}</b></div>
           <div><span>Bâti</span><b>${esc(formatM2(pot.batiM2))} · ${pct} %</b></div>
           <div class="g"><span>Libre</span><b>${esc(formatM2(pot.libreM2))}</b></div>
-          <div class="g"><span>Encore constructible</span><b>≈ ${esc(formatM2(pot.empriseRestanteM2))}</b></div>
+          <div class="g"><span>Emprise simulée</span><b>${pot.empriseRestanteM2 == null ? 'Non déterminée' : '≈ ' + esc(formatM2(pot.empriseRestanteM2))}</b></div>
         </div>
         <div class="bar"><i style="width:${pct}%"></i></div>
         <p>Potentiel <b>${esc(pot.level.toLowerCase())}</b>. ${esc(pot.explication)}</p>`,
@@ -113,7 +113,7 @@ export function rapportHtml(parcel: Parcel, data: ParcelData, ces?: number): str
   if (data.dpe.status === 'ok' && data.dpe.data.length) {
     parts.push(
       section(
-        'Diagnostics de performance énergétique',
+        'DPE à proximité (rattachement non confirmé)',
         `<table class="list">${data.dpe.data
           .slice(0, 6)
           .map(
@@ -147,7 +147,7 @@ export function rapportHtml(parcel: Parcel, data: ParcelData, ces?: number): str
     parts.push(
       section(
         `Ventes à moins de ${v.rayon} m (5 dernières années)`,
-        `${stats ? `<div class="kpis">${stats}</div>` : ''}${liste ? `<table class="list">${liste}</table>` : ''}`,
+        `${v.couverture?.complete === false ? '<p>Couverture partielle du secteur.</p>' : ''}${stats ? `<div class="kpis">${stats}</div>` : ''}${liste ? `<table class="list">${liste}</table>` : ''}`,
       ),
     );
   }
@@ -196,7 +196,7 @@ Document indicatif : il ne remplace ni le certificat d'urbanisme, ni l'état des
 }
 
 /** Crée le PDF et ouvre le menu de partage du téléphone (enregistrer, envoyer par mail…). */
-export async function partagerRapport(parcel: Parcel, data: ParcelData, ces?: number): Promise<void> {
+export async function partagerRapport(parcel: Parcel, data: ParcelData, ces?: number | null): Promise<void> {
   const { uri } = await Print.printToFileAsync({ html: rapportHtml(parcel, data, ces), width: 595, height: 842 });
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: `Rapport parcelle ${parcelLabel(parcel)}` });

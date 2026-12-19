@@ -39,11 +39,11 @@ const LIGNES: Ligne[] = [
   },
   { label: 'Surface libre', best: 'max', cell: (p, d) => { const pot = potentielDe(p, d); return pot ? { text: formatM2(pot.libreM2), score: pot.libreM2 } : pending; } },
   {
-    label: 'Encore constructible',
+    label: 'Emprise simulée',
     best: 'max',
     cell: (p, d) => {
       const pot = potentielDe(p, d);
-      return pot ? { text: `≈ ${formatM2(pot.empriseRestanteM2)} (${pot.level.toLowerCase()})`, score: pot.empriseRestanteM2 } : pending;
+      return pot ? pot.empriseRestanteM2 == null ? { text: 'Non déterminée' } : { text: `≈ ${formatM2(pot.empriseRestanteM2)}`, score: pot.empriseRestanteM2 } : pending;
     },
   },
   {
@@ -66,7 +66,7 @@ const LIGNES: Ligne[] = [
     },
   },
   {
-    label: 'DPE le plus récent',
+    label: 'DPE proche (non confirmé)',
     cell: (_, d) => {
       if (!d || d.dpe.status === 'loading') return pending;
       return d.dpe.status === 'ok' && d.dpe.data[0] ? { text: `Classe ${d.dpe.data[0].energy}` } : { text: '—' };
@@ -89,11 +89,11 @@ const LIGNES: Ligne[] = [
     },
   },
   {
-    label: 'Dernière vente',
+    label: 'Vente récente recensée',
     cell: (p, d) => {
       if (!d || d.ventes.status === 'loading') return pending;
       const v = d.ventes.status === 'ok' ? d.ventes.data.ventes.filter((x) => x.parcelles.includes(p.idu)).sort((a, b) => b.date.localeCompare(a.date))[0] : undefined;
-      return v ? { text: `${formatEuros(v.valeur)} (${v.date.slice(0, 4)})` } : { text: 'Aucune depuis 5 ans' };
+      return v ? { text: `${formatEuros(v.valeur)} (${v.date.slice(0, 4)})` } : { text: 'Aucune dans la liste chargée' };
     },
   },
   {

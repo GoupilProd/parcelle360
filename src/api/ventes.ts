@@ -39,12 +39,14 @@ export type VentesResult = {
   nombre: number;
   stats: Partial<Record<'maison' | 'appartement' | 'terrain', StatType>>;
   ventes: Vente[];
+  page?: { offset: number; limit: number; total: number; nextOffset: number | null };
+  couverture?: { sectionsTrouvees: number; sectionsConsultees: number; sectionsEchec: number; complete: boolean };
 };
 
-export async function ventesAutour(point: LngLat, rayon = 500, depuis?: number): Promise<VentesResult> {
+export async function ventesAutour(point: LngLat, rayon = 500, depuis?: number, filtres?: { type?: TypeBien; surfaceMin?: number; surfaceMax?: number; terrainMin?: number; piecesMin?: number; prixMax?: number; parcelle?: string; offset?: number }): Promise<VentesResult> {
   const annee = depuis ?? new Date().getFullYear() - 5;
   return getJson<VentesResult>(
-    `${SERVER_URL}/v1/ventes?${qs({ lon: point[0].toFixed(6), lat: point[1].toFixed(6), rayon, depuis: annee })}`,
+    `${SERVER_URL}/v1/ventes?${qs({ lon: point[0].toFixed(6), lat: point[1].toFixed(6), rayon, depuis: annee, ...filtres })}`,
     25000,
   );
 }

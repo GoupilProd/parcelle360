@@ -18,8 +18,8 @@ import { useComparateur } from '../state/comparateur';
 
 type Tab = 'potentiel' | 'infos' | 'urba' | 'risques' | 'energie' | 'ventes';
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'potentiel', label: 'Potentiel' },
-  { id: 'infos', label: 'Infos' },
+  { id: 'potentiel', label: 'En bref' },
+  { id: 'infos', label: 'Cadastre' },
   { id: 'urba', label: 'Urbanisme' },
   { id: 'risques', label: 'Risques' },
   { id: 'energie', label: 'Énergie' },
@@ -30,7 +30,7 @@ type Props = {
   parcel: Parcel;
   data: ParcelData | null;
   onBack: () => void;
-  onDivision: (ces: number) => void;
+  onDivision: (ces: number | null) => void;
   onMeasure: () => void;
   onAssistant: () => void;
   onComparer: () => void;
@@ -71,6 +71,16 @@ export function FicheScreen({ parcel, data, onBack, onDivision, onMeasure, onAss
           <IconStar size={22} filled={isFavorite(parcel.idu)} />
         </Pressable>
       </View>
+      <View style={styles.summary}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.summaryLabel}>Surface du terrain</Text>
+          <Text style={styles.summaryValue}>{terrain > 0 ? formatM2(terrain) : 'Non renseignée'}</Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.summaryLabel}>Urbanisme</Text>
+          <Text style={styles.summaryZone} numberOfLines={2}>{data?.zoning.status === 'loading' ? 'Recherche…' : zoning?.status === 'zone' ? zoning.libelle || 'Zone publiée' : zoning?.status === 'rnu' ? 'Sans PLU' : 'À vérifier'}</Text>
+        </View>
+      </View>
       <View style={styles.tabsWrap}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 10 }}>
           {TABS.map((t) => (
@@ -86,9 +96,10 @@ export function FicheScreen({ parcel, data, onBack, onDivision, onMeasure, onAss
           ))}
         </ScrollView>
       </View>
-      <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
+      <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: Math.max(40, insets.bottom + 16) }}>
         {tab === 'potentiel' && (
           <PotentielTab
+            key={parcel.idu}
             data={data}
             terrain={terrain}
             builtM2={builtM2}
@@ -137,12 +148,13 @@ function PotentielTab({
   data: ParcelData | null;
   terrain: number;
   builtM2: number | null;
-  ces: number;
+  ces: number | null;
   setCes: (v: number) => void;
   onDivision: () => void;
   onMeasure: () => void;
 }) {
   const zoning = data?.zoning.status === 'ok' ? data.zoning.data : null;
+  const [showSimulation, setShowSimulation] = useState(false);
   if (!data || builtM2 === null) {
     if (data?.buildings.status === 'error') return <ErrorText>Impossible de charger les bâtiments ({data.buildings.message}).</ErrorText>;
     return <Loading label="Analyse du terrain…" />;
@@ -153,6 +165,7 @@ function PotentielTab({
     Moyen: ['#F5D9A8', '#6B3E00'],
     Faible: ['#F3C9B5', '#7A2E0E'],
     Nul: ['#D6DCDA', colors.text],
+    Indéterminé: ['#E8ECEF', colors.text],
   };
   const [bg, fg] = levelColors[p.level];
   const builtPct = Math.round(p.batiPct * 100);
@@ -184,16 +197,21 @@ function PotentielTab({
 
       <Card style={{ backgroundColor: colors.primary, borderWidth: 0 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Eyebrow color="#C4DDD5">POTENTIEL CONSTRUCTIBLE</Eyebrow>
-          <Pill label={p.level} bg={bg} fg={fg} />
+          <Eyebrow color="#C4DDD5">SIMULATION</Eyebrow>
+          <Pill label={p.empriseRestanteM2 == null ? 'À vérifier' : 'Indicative'} bg={bg} fg={fg} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-          <Text style={{ color: '#FFFFFF', fontSize: 34, fontWeight: '800' }}>≈ {formatM2(p.empriseRestanteM2)}</Text>
-          <Text style={{ color: '#C4DDD5', fontSize: 14 }}>d'emprise encore possible</Text>
+          <Text style={{ color: '#FFFFFF', fontSize: 34, fontWeight: '800' }}>{p.empriseRestanteM2 == null ? 'Non déterminée' : '≈ ' + formatM2(p.empriseRestanteM2)}</Text>
+          {p.empriseRestanteM2 != null && <Text style={{ color: '#C4DDD5', fontSize: 14 }}>de surface au sol supplémentaire</Text>}
         </View>
         <Text style={{ color: colors.accentSoft, fontSize: 13, lineHeight: 19 }}>{p.explication}</Text>
-        <View style={styles.cesRow}>
-          <Text style={{ color: '#FFFFFF', fontSize: 13, flex: 1 }}>Emprise au sol maximale (hypothèse)</Text>
+        <Pressable style={styles.simToggle} accessibilityRole="button" accessibilityState={{ expanded: showSimulation }} onPress={() => setShowSimulation(v => !v)}>
+          <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700' }}>{showSimulation ? 'Masquer les réglages −' : 'Modifier mon hypothèse +'}</Text>
+        </Pressable>
+        {showSimulation && (ces == null ? (
+          <Button title="Essayer avec 40 %" variant="secondary" onPress={() => setCes(0.4)} />
+        ) : <View style={styles.cesRow}>
+          <Text style={{ color: '#FFFFFF', fontSize: 13, flex: 1 }}>Part du terrain occupable par des bâtiments</Text>
           <Pressable style={styles.cesBtn} onPress={() => setCes(Math.max(0, Math.round((ces - 0.05) * 100) / 100))} accessibilityLabel="Diminuer l'emprise">
             <Text style={styles.cesBtnText}>−</Text>
           </Pressable>
@@ -201,7 +219,7 @@ function PotentielTab({
           <Pressable style={styles.cesBtn} onPress={() => setCes(Math.min(1, Math.round((ces + 0.05) * 100) / 100))} accessibilityLabel="Augmenter l'emprise">
             <Text style={styles.cesBtnText}>+</Text>
           </Pressable>
-        </View>
+        </View>)}
       </Card>
 
       <Card style={{ gap: 0, paddingVertical: 4 }}>
@@ -221,7 +239,7 @@ function PotentielTab({
               }
             />
             {zoning.libelleLong ? <Row k="Description" v={zoning.libelleLong} /> : null}
-            <Row k="Emprise retenue" v={`${Math.round(ces * 100)} % (à vérifier)`} />
+            <Row k="Emprise retenue" v={ces == null ? 'Non déterminée' : `${Math.round(ces * 100)} % (hypothèse)`} />
           </>
         )}
       </Card>
@@ -287,6 +305,7 @@ function UrbaTab({ data }: { data: ParcelData | null }) {
           <Text style={{ fontSize: 16, fontWeight: '700' }}>Aucune zone publiée sur le Géoportail de l'urbanisme</Text>
         )}
       </View>
+      {z.multi || (z.coverage != null && z.coverage < 0.98) ? <Note>La parcelle relève de plusieurs zones ou le zonage est incomplet. Vérifiez le plan et les règlements.</Note> : null}
       {z.reglementUrl ? <Button variant="secondary" title="Télécharger le règlement" onPress={() => Linking.openURL(z.reglementUrl!)} /> : null}
       <Button variant="secondary" title="Ouvrir le Géoportail de l'urbanisme" onPress={() => Linking.openURL(z.gpuUrl)} />
       <PermisListe data={data} />
@@ -369,7 +388,7 @@ function EnergieTab({ data }: { data: ParcelData | null }) {
   if (!list.length) {
     return (
       <>
-        <Note>Aucun DPE récent (depuis juillet 2021) trouvé à cette adresse.</Note>
+        <Note>Aucun DPE récent trouvé à proximité. Cela ne signifie pas que le bien ne possède pas de DPE.</Note>
         <Source>Source : ADEME, base DPE logements existants.</Source>
       </>
     );
@@ -379,6 +398,7 @@ function EnergieTab({ data }: { data: ParcelData | null }) {
       <Text style={ui.h2}>
         {list.length} DPE à proximité de l'adresse
       </Text>
+      <Note>Ces diagnostics sont proches de l’adresse mais ne sont pas forcément ceux du bien. Vérifiez l’adresse, la surface et le diagnostic officiel.</Note>
       {list.map((d) => (
         <Card key={d.id} style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -419,10 +439,11 @@ function VentesTab({ data, idu }: { data: ParcelData | null; idu: string }) {
       <Text style={ui.h2}>
         Prix médian à moins de {r.rayon} m, depuis {new Date().getFullYear() - 5}
       </Text>
+      {r.couverture?.complete === false && <Note>Données de ventes partielles : certains secteurs n’ont pas pu être consultés. Les prix sont à interpréter avec prudence.</Note>}
       <PrixSecteur result={r} />
-      {ici.length > 0 && <Note>{ici.length === 1 ? 'Cette parcelle a été vendue' : `Cette parcelle a été vendue ${ici.length} fois`} depuis {new Date().getFullYear() - 5} : voir en tête de liste.</Note>}
+      {ici.length > 0 ? <Note>{ici.length} vente(s) recensée(s) pour cette parcelle dans la liste chargée.</Note> : <Note>Aucune vente de cette parcelle dans la liste chargée. Son historique peut être incomplet.</Note>}
       {main && <Evolution stat={r.stats[main]!} label={main === 'maison' ? 'maisons' : 'appartements'} />}
-      <Text style={ui.h2}>{r.nombre.toLocaleString('fr-FR')} ventes, les plus récentes d'abord</Text>
+      <Text style={ui.h2}>{r.ventes.length.toLocaleString('fr-FR')} ventes affichées sur {r.nombre.toLocaleString('fr-FR')} recensées</Text>
       <ListeVentes ventes={[...ici, ...r.ventes.filter((v) => !v.parcelles.includes(idu))]} highlight={idu} />
       <Source>Source : Demandes de valeurs foncières (DGFiP), mise à jour semestrielle. Ventes des 5 dernières années, hors Alsace-Moselle et Mayotte.</Source>
     </>
@@ -444,6 +465,11 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingTop: 10, paddingBottom: 6 },
   hBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 18, fontWeight: '700', color: colors.text },
+  summary: { marginHorizontal: 16, marginTop: 8, marginBottom: 8, padding: 14, flexDirection: 'row', gap: 16, backgroundColor: colors.accentSoft, borderRadius: 16 },
+  summaryLabel: { fontSize: 13, color: colors.textMuted, marginBottom: 4 },
+  summaryValue: { fontSize: 22, fontWeight: '800', color: colors.primary },
+  summaryZone: { fontSize: 17, fontWeight: '700', color: colors.primary },
+  simToggle: { minHeight: 44, justifyContent: 'center', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.2)' },
   tabsWrap: { borderBottomWidth: 1, borderBottomColor: colors.border },
   tab: { paddingHorizontal: 12, height: 44, justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
   tabOn: { borderBottomColor: colors.primary },

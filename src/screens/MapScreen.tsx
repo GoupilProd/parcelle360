@@ -46,10 +46,10 @@ const MIN_PARCEL_ZOOM = 15;
 // Calques thématiques : zoom minimal pour les charger (sinon trop de données d'un coup)
 type CalqueId = 'bat3d' | 'pot' | 'prix' | 'plu' | 'inond';
 const CALQUES: { id: CalqueId; label: string; minZoom: number; hint: string }[] = [
-  { id: 'bat3d', label: '3D', minZoom: 15.5, hint: 'les bâtiments en 3D' },
-  { id: 'pot', label: 'Potentiel', minZoom: 16.5, hint: 'le potentiel des parcelles' },
+  { id: 'bat3d', label: 'Bâtiments 3D', minZoom: 15.5, hint: 'les bâtiments en 3D' },
+  { id: 'pot', label: 'Simulation', minZoom: 16.5, hint: 'le potentiel des parcelles' },
   { id: 'prix', label: 'Prix au m²', minZoom: 14.5, hint: 'les prix de vente' },
-  { id: 'plu', label: 'Zonage PLU', minZoom: 14, hint: 'le zonage du PLU' },
+  { id: 'plu', label: 'Urbanisme', minZoom: 14, hint: 'le zonage du PLU' },
   { id: 'inond', label: 'Inondation', minZoom: 0, hint: '' },
 ];
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -60,6 +60,8 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
   const camera = useRef<CameraRef>(null);
   const [base, setBase] = useState<'plan' | 'ortho'>('plan');
   const [cadastre, setCadastre] = useState(true);
+  const [showLayers, setShowLayers] = useState(false);
+  const tapRequest = useRef(0);
   const [zoom, setZoom] = useState(5);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -159,26 +161,30 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
   }, [toast]);
 
   const onPress = async (lngLat: LngLat) => {
+    const request = ++tapRequest.current;
     if (measuring) {
+      setBusy(false);
       setPoints((p) => [...p, lngLat]);
       return;
     }
     if (zoom < MIN_PARCEL_ZOOM) {
+      setBusy(false);
       setToast('Zoomez davantage pour sélectionner une parcelle');
       return;
     }
     setBusy(true);
     try {
       const p = await parcelAt(lngLat);
+      if (request !== tapRequest.current) return;
       if (p) onSelectParcel(p);
       else {
         onSelectParcel(null);
         setToast('Aucune parcelle cadastrée à cet endroit');
       }
     } catch {
-      setToast('Cadastre injoignable. Vérifiez la connexion.');
+      if (request === tapRequest.current) setToast('Cadastre injoignable. Vérifiez la connexion.');
     } finally {
-      setBusy(false);
+      if (request === tapRequest.current) setBusy(false);
     }
   };
 
@@ -254,7 +260,7 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
   const calqueHint = tooFar.length ? `Zoomez pour voir ${tooFar.map((c) => c.hint).join(' et ')}` : null;
   const legend: { title: string; items: [string, string][] }[] = [];
   if (on.bat3d) legend.push({ title: 'Bâtiments en 3D (hauteurs IGN), deux doigts pour incliner', items: USAGE_LEGENDE });
-  if (on.pot) legend.push({ title: 'Potentiel constructible', items: [[POT_COLORS['Élevé'], 'Élevé'], [POT_COLORS.Moyen, 'Moyen'], [POT_COLORS.Faible, 'Faible'], [POT_COLORS.Nul, 'Nul']] });
+  if (on.pot) legend.push({ title: 'Emprise simulée', items: [[POT_COLORS['Élevé'], 'Élevé'], [POT_COLORS.Moyen, 'Moyen'], [POT_COLORS.Faible, 'Faible'], [POT_COLORS.Nul, 'Très faible'], [POT_COLORS['Indéterminé'], 'Non déterminé']] });
   if (on.prix) legend.push({ title: 'Ventes DVF, prix au m² vs médiane du secteur', items: [[PRIX_COLORS.bas, 'Sous'], [PRIX_COLORS.moyen, 'Proche'], [PRIX_COLORS.haut, 'Au-dessus']] });
   if (on.plu) legend.push({ title: 'Zonage PLU', items: [[ZONE_COLORS.U, 'Urbaine'], [ZONE_COLORS.AU, 'À urbaniser'], [ZONE_COLORS.A, 'Agricole'], [ZONE_COLORS.N, 'Naturelle']] });
   if (on.inond) legend.push({ title: 'Zones inondables (Géorisques)', items: [['#7E95DA', 'Zone inondable connue']] });
@@ -392,10 +398,19 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
             <IconSearch />
           </View>
         </Pressable>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
+        <View style={styles.layerRow}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingRight: 4 }} style={{ flex: 1 }}>
           <Chip label="Plan" on={base === 'plan'} onPress={() => setBase('plan')} />
           <Chip label="Satellite" on={base === 'ortho'} onPress={() => setBase('ortho')} />
           <Chip label="Cadastre" on={cadastre} onPress={() => setCadastre((v) => !v)} />
+          </ScrollView>
+          <Pressable onPress={() => setShowLayers(v => !v)} accessibilityRole="button" accessibilityState={{ expanded: showLayers }} style={[styles.chip, { backgroundColor: colors.primary, borderColor: colors.primary }]}>
+            <Text style={[styles.chipText, { color: '#FFFFFF' }]}>Calques {showLayers ? '−' : '+'}{Object.values(on).filter(Boolean).length ? ` (${Object.values(on).filter(Boolean).length})` : ''}</Text>
+          </Pressable>
+        </View>
+        {showLayers && <View style={styles.layerPanel}>
+          <Text style={styles.layerTitle}>Afficher sur la carte</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {CALQUES.map((c) => (
             <Chip
               key={c.id}
@@ -415,11 +430,12 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
               }}
             />
           ))}
-        </ScrollView>
+          </View>
+        </View>}
       </View>
 
       {/* Outils */}
-      <View style={[styles.tools, shadow, { top: insets.top + 130 }]}>
+      {!showLayers && <View style={[styles.tools, shadow, { top: insets.top + 130 }]}>
         <Pressable
           style={[styles.toolBtn, measuring && { backgroundColor: colors.blue }]}
           onPress={() => {
@@ -434,9 +450,9 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
         <Pressable style={[styles.toolBtn, styles.toolSep]} onPress={locate} accessibilityLabel="Me localiser">
           <IconLocate />
         </Pressable>
-      </View>
+      </View>}
 
-      {(busy || toast || calqueHint || (!parcel && !measuring && zoom < MIN_PARCEL_ZOOM)) && (
+      {!showLayers && (busy || toast || calqueHint || (!parcel && !measuring && zoom < MIN_PARCEL_ZOOM)) && (
         <View style={[styles.toast, shadow, { top: insets.top + 130 }]} pointerEvents="none">
           {busy ? (
             <Loading label="Recherche de la parcelle…" />
@@ -526,7 +542,7 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
             <Kpi label="Bâti" value={built === null ? '…' : formatM2(built)} tone="built" />
             <Kpi label="Libre" value={built === null ? '…' : formatM2(Math.max(0, terrain - built))} tone="green" />
           </View>
-          <Button title="Voir le potentiel et la fiche" onPress={onOpenFiche} />
+          <Button title="Ouvrir la fiche du terrain" onPress={onOpenFiche} />
         </View>
       ) : null}
     </View>
@@ -560,9 +576,13 @@ const styles = StyleSheet.create({
   },
   searchText: { flex: 1, color: colors.textMuted, fontSize: 15 },
   searchIcon: { width: 38, height: 38, borderRadius: 10, backgroundColor: '#F1F5F3', alignItems: 'center', justifyContent: 'center' },
+  layerRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  layerPanel: { backgroundColor: colors.surface, borderRadius: 16, padding: 12, gap: 10, borderColor: colors.border, borderWidth: 1 },
+  layerTitle: { color: colors.text, fontSize: 14, fontWeight: '700' },
   chip: {
-    height: 36,
-    paddingHorizontal: 14,
+    minHeight: 40,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
     borderRadius: 999,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
