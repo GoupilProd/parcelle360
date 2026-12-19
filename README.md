@@ -37,6 +37,7 @@ cadastre, bâti, zonage du PLU, risques, diagnostics énergétiques, et estimer 
 | Zones inondables (calque) | Géorisques, WMS `georisques.gouv.fr/services` (EAIP, surfaces inondables TRI) |
 | DPE | ADEME, `data.ademe.fr` (jeu `dpe03existant`) |
 | Permis de construire | Sitadel (SDES), API DiDo `data.statistiques.developpement-durable.gouv.fr` |
+| Photos de rue (annonce) | Panoramax, `api.panoramax.xyz` (photos sous licences libres, auteur affiché) |
 | Ventes (DVF) | serveur parcelle360 (`server/`, Cloudflare Worker) qui lit `app.dvf.etalab.gouv.fr` par section |
 
 Aucun nom de propriétaire n'est affiché.
