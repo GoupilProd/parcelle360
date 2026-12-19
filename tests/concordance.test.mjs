@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { concordance, nombreResultats, pageComplete } from '../src/geo/concordance.ts';
-import { lireAnnonce } from '../src/geo/annonceIndices.ts';
+import { lireAnnonce, dateDpeISO } from '../src/geo/annonceIndices.ts';
+
+import { comparerDiagnostic, lireDiagnostic, pistesEnergie, rechercheEnergie } from '../src/geo/diagnosticAnnonce.ts';
+
 
 const entree = {
   terrain: 500, terrainAnnonce: 500, tolerance: .05,
@@ -63,9 +66,6 @@ test('surface au sol, annexes et dépendances ne sont pas habitables', () => {
   assert.equal(lireAnnonce('Maison 110 m² habitables, 140 m² au sol.').habitable,110);
   assert.equal(lireAnnonce('Maison 3 pièces 85 m².').habitable,85);
 });
-
-import { comparerDiagnostic, lireDiagnostic } from '../src/geo/diagnosticAnnonce.ts';
-import { dateDpeISO } from '../src/geo/annonceIndices.ts';
 test('lecture des mesures et des dates françaises, sans contamination des recommandations', () => {
   const a = lireAnnonce('Maison 120 m². Emprise au sol : 80 m². Terrain 500 m². DPE : D / GES : B\nÉnergie primaire : 219,1 kWhEP/m²/an\nÉnergie finale : 110 kWh/m2/an\n8 kgCO2/m2/an\nDate de réalisation du diagnostic énergétique : 20/06/2024\nAnnonces similaires\nDPE A 45 kWh/m²/an');
   assert.deepEqual([a.habitable,a.emprise,a.dpe,a.ges,a.kwh,a.co2,a.dateDpe],[120,80,'D','B',219.1,8,'2024-06-20']);
@@ -91,8 +91,6 @@ test('surface habitable, mesures et date priment sur terrain exact et lettres se
   assert.ok(comparerDiagnostic(a,d).points>comparerDiagnostic({...a,kwh:310,co2:70},d).points);
   assert.ok(concordance({...entree,principale:90,emprise:90}).score>concordance({...entree,principale:45,emprise:90}).score);
 });
-
-import { pistesEnergie, rechercheEnergie } from '../src/geo/diagnosticAnnonce.ts';
 test('sans terrain, deux critères précis concordants sur le même diagnostic', () => {
   const annonce = {type:'maison',habitable:100,dpe:'A',ges:'A',kwh:80};
   assert.equal(rechercheEnergie({...annonce,kwh:null}),false);

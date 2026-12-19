@@ -2,7 +2,7 @@
 // Doc : https://apicarto.ign.fr/api/doc/gpu
 import { getJson, qs } from './http';
 import { feature, featureCollection } from '@turf/helpers';
-import intersect from '@turf/intersect';
+import { intersect } from '@turf/intersect';
 import { bbox, geometryAreaM2 } from '../geo/geometry';
 import type { LngLat } from '../geo/geometry';
 

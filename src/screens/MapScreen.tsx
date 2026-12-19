@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Camera, GeoJSONSource, Layer, Map, RasterSource, type CameraRef } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
@@ -68,7 +68,7 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
   const [cadastre, setCadastre] = useState(true);
   const [showLayers, setShowLayers] = useState(false);
   const tapRequest = useRef(0);
-  const [zoom, setZoom] = useState(5);
+
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [me, setMe] = useState<LngLat | null>(null);
@@ -83,40 +83,52 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
   const [pot, setPot] = useState<Loaded | null>(null);
   const [prix, setPrix] = useState<Loaded | null>(null);
   const [bat3d, setBat3d] = useState<Loaded | null>(null);
-  const [loadingCalques, setLoadingCalques] = useState<string[]>([]);
+  const zoom = view?.zoom ?? 5;
+  const [loadingCalques, setLoadingCalques] = useState<Set<symbol>>(() => new Set());
   const centerRef = useRef<LngLat>([2.45, 46.6]);
-  const pluRef = useRef(plu);
-  pluRef.current = plu;
+  // Lire le cache au départ des requêtes. La réponse d’un calque ne doit
+  // pas relancer les autres requêtes encore en cours.
+  const readLayers = useEffectEvent(() => ({ plu, pot, prix, bat3d }));
 
   // Charge les calques actifs pour la zone visible (avec une marge), après un court délai.
   useEffect(() => {
     if (!view) return;
     const { bounds, zoom: z } = view;
+    const controller = new AbortController();
+    const { signal } = controller;
     let cancelled = false;
     const run = async (id: CalqueId, loaded: Loaded | null, load: (box: Bounds) => Promise<void>) => {
       const c = CALQUES.find((x) => x.id === id)!;
       if (!on[id] || z < c.minZoom || contains(loaded?.box ?? null, bounds)) return;
       const box = expand(bounds);
-      setLoadingCalques((l) => [...l, id]);
+      const token = Symbol(id);
+      setLoadingCalques(previous => new Set(previous).add(token));
       try {
         await load(box);
       } catch {
         if (!cancelled) setToast(`${c.label} : données injoignables pour le moment`);
       } finally {
-        setLoadingCalques((l) => l.filter((x) => x !== id));
+        setLoadingCalques(previous => {
+          const next = new Set(previous);
+          next.delete(token);
+          return next;
+        });
       }
     };
     const t = setTimeout(() => {
+      const { plu, pot, prix, bat3d } = readLayers();
+      let pendingZones: Promise<ZonePlu[]> | null = null;
       run('plu', plu, async (box) => {
         const [w, h] = sizeM(box);
         if (w * h > 16e6) return; // au-delà de ~4 × 4 km, trop lourd
-        const zones = await zonesPlu(box);
+        pendingZones = zonesPlu(box, signal);
+        const zones = await pendingZones;
         if (!cancelled) setPlu({ box, zones, ...zonesToGeoJSON(zones) });
       });
       run('bat3d', bat3d, async (box) => {
         const [w, h] = sizeM(box);
         if (w * h > 6e6) return; // ~2,5 × 2,5 km au plus
-        const fc = await batiments3d(box);
+        const fc = await batiments3d(box, signal);
         if (!cancelled) setBat3d({ box, fills: fc, labels: EMPTY });
       });
       run('prix', prix, async (box) => {
@@ -124,16 +136,17 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
         if (!cancelled) setPrix({ box, fills: EMPTY, labels: fc });
       });
       run('pot', pot, async (box) => {
-        const known = pluRef.current && contains(pluRef.current.box, box) ? pluRef.current.zones : null;
-        const list = await potentielParcelles(box, known);
+        const known = plu && contains(plu.box, box) ? plu.zones : pendingZones;
+        const list = await potentielParcelles(box, known, signal);
         if (!cancelled) setPot({ box, ...potentielToGeoJSON(list) });
       });
     }, 450);
     return () => {
       cancelled = true;
+      controller.abort();
       clearTimeout(t);
     };
-  }, [view, on.plu, on.prix, on.pot, on.bat3d]);
+  }, [view, on]);
 
   // Recentrage demandé par un autre écran (recherche, favoris…)
   useEffect(() => {
@@ -151,15 +164,15 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
       }
     }, 50);
     return () => clearTimeout(t);
-  }, [focus?.key]);
+  }, [focus]);
 
-  useEffect(() => {
-    if (measureRequest > 0) {
-      setMeasuring(true);
-      setMeasureMode('distance');
-      setPoints([]);
-    }
-  }, [measureRequest]);
+  const [handledMeasure, setHandledMeasure] = useState(0);
+  if (handledMeasure !== measureRequest) {
+    setHandledMeasure(measureRequest);
+    setMeasuring(true);
+    setMeasureMode('distance');
+    setPoints([]);
+  }
 
   useEffect(() => {
     if (!toast) return;
@@ -216,15 +229,16 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
     [parcel],
   );
 
+  const buildingData = data?.buildings;
   const buildings = useMemo<GeoJSON.FeatureCollection>(
     () => ({
       type: 'FeatureCollection',
       features:
-        data?.buildings.status === 'ok'
-          ? data.buildings.data.map((b) => ({ type: 'Feature', properties: {}, geometry: b.geometry }))
+        buildingData?.status === 'ok'
+          ? buildingData.data.map((b) => ({ type: 'Feature', properties: {}, geometry: b.geometry }))
           : [],
     }),
-    [data?.buildings],
+    [buildingData],
   );
 
   const measureGeo = useMemo<GeoJSON.FeatureCollection>(() => {
@@ -284,8 +298,10 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
         attributionPosition={{ bottom: 8, left: 8 }}
         onPress={(e) => onPress(e.nativeEvent.lngLat)}
         onRegionDidChange={(e) => {
-          setZoom(e.nativeEvent.zoom);
-          setView({ bounds: e.nativeEvent.bounds as Bounds, zoom: e.nativeEvent.zoom });
+          const bounds = e.nativeEvent.bounds as Bounds;
+          const nextZoom = e.nativeEvent.zoom;
+          setView(prev => prev && prev.zoom === nextZoom && bounds.every((v,i) => v === prev.bounds[i])
+            ? prev : { bounds, zoom: nextZoom });
           centerRef.current = e.nativeEvent.center as LngLat;
         }}
       >
@@ -483,7 +499,7 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
 
       {!measuring && !parcel && legend.length > 0 && (
         <View style={[styles.legend, shadow]} pointerEvents="none">
-          {loadingCalques.length > 0 && <Loading label="Chargement des calques…" />}
+          {loadingCalques.size > 0 && <Loading label="Chargement des calques…" />}
           {legend.map((g) => (
             <View key={g.title} style={{ gap: 4 }}>
               <Text style={styles.legendTitle}>{g.title}</Text>

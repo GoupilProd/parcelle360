@@ -3,7 +3,7 @@ import { useBottomScroll } from '../components/BottomScroll';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { searchPlaces, type Place } from '../api/geocode';
+import { useSuggestions } from '../state/useSuggestions';
 import { parcelLabel, type Parcel } from '../api/cadastre';
 import { ventesAutour, formatEuros, type VentesResult } from '../api/ventes';
 import type { ParcelData } from '../state/useParcelData';
@@ -24,64 +24,47 @@ export function EstimationScreen({ parcel, data }: Props) {
   const ui = useUI();
   const insets = useSafeAreaInsets();
   const parcelAddress = data?.address.status === 'ok' && data.address.data ? data.address.data.label : null;
-  const [place, setPlace] = useState<{ label: string; center: LngLat } | null>(null);
+  const [chosen, setPlace] = useState<{ label: string; center: LngLat } | null>();
+  const place = chosen === undefined && parcel && data
+    ? { label: parcelAddress ?? `Parcelle ${parcelLabel(parcel)}, ${parcel.communeName}`, center: data.center }
+    : chosen;
+  const center = place?.center;
   const [query, setQuery] = useState('');
-  const [suggestions, setSuggestions] = useState<Place[]>([]);
+  const suggestions = useSuggestions(query);
   const [type, setType] = useState<TypeEstim>('maison');
-  const [surfaceText, setSurfaceText] = useState('');
-  const [result, setResult] = useState<{ r: VentesResult; rayon: number } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  // Par défaut : la parcelle sélectionnée sur la carte
-  useEffect(() => {
-    if (parcel && data && !place) {
-      setPlace({ label: parcelAddress ?? `Parcelle ${parcelLabel(parcel)}, ${parcel.communeName}`, center: data.center });
-    }
-  }, [parcel?.idu, data?.center, parcelAddress]);
-
-  useEffect(() => {
-    if (type === 'terrain' && parcel && !surfaceText) setSurfaceText(String(Math.round(parcel.contenance ?? 0) || ''));
-  }, [type]);
-
-  useEffect(() => {
-    const q = query.trim();
-    if (q.length < 3) {
-      setSuggestions([]);
-      return;
-    }
-    let alive = true;
-    const t = setTimeout(() => searchPlaces(q, 5).then(v => { if (alive) setSuggestions(v); }).catch(() => { if (alive) setSuggestions([]); }), 350);
-    return () => { alive = false; clearTimeout(t); };
-  }, [query]);
+  const [surfaces, setSurfaces] = useState<Partial<Record<TypeEstim, string>>>({});
+  const surfaceText = surfaces[type] ?? (type === 'terrain' && parcel && center === data?.center
+    ? String(Math.round(parcel.contenance ?? 0) || '') : '');
+  const [response, setResponse] = useState<{
+    center: LngLat; type: TypeEstim; result: {r: VentesResult; rayon: number} | null; error: string | null;
+  } | null>(null);
+  const current = response && response.center === center && response.type === type ? response : null;
+  const busy = !!center && !current;
+  const result = current?.result;
+  const error = current?.error;
 
   // Ventes autour du lieu : 500 m, élargi à 1 km puis 1,5 km s'il y a trop peu de ventes du type choisi.
   useEffect(() => {
-    if (!place) return;
+    if (!center) return;
     let alive = true;
-    setBusy(true);
-    setResult(null);
-    setError(null);
     (async () => {
       try {
         let last: { r: VentesResult; rayon: number } | null = null;
         for (const rayon of [500, 1000, 1500]) {
           if (!alive) return;
-          const r = await ventesAutour(place.center, rayon);
+          const r = await ventesAutour(center, rayon);
           last = { r, rayon };
           if ((r.stats[type]?.nombre ?? 0) >= 8) break;
         }
-        if (alive) setResult(last);
+        if (alive) setResponse({ center, type, result: last, error: null });
       } catch {
-        if (alive) setError('Les ventes ne sont pas disponibles pour le moment. Réessayez plus tard.');
-      } finally {
-        if (alive) setBusy(false);
+        if (alive) setResponse({ center, type, result: null, error: 'Les ventes ne sont pas disponibles pour le moment. Réessayez plus tard.' });
       }
     })();
     return () => {
       alive = false;
     };
-  }, [place?.center[0], place?.center[1], type]);
+  }, [center, type]);
 
   const surface = Number(surfaceText.replace(',', '.'));
   const stat = result?.r.stats[type];
@@ -104,7 +87,7 @@ export function EstimationScreen({ parcel, data }: Props) {
         {place ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: colors.text }}>{place.label}</Text>
-            <Pressable onPress={() => { setPlace(null); setResult(null); }} hitSlop={10}>
+            <Pressable onPress={() => { setPlace(null); setResponse(null); setSurfaces({}); }} hitSlop={10}>
               <Text style={{ color: colors.primary, fontWeight: '700' }}>Changer</Text>
             </Pressable>
           </View>
@@ -125,7 +108,7 @@ export function EstimationScreen({ parcel, data }: Props) {
                 onPress={() => {
                   setPlace({ label: s.label, center: s.center });
                   setQuery('');
-                  setSuggestions([]);
+
                 }}
               >
                 <Text style={{ fontSize: 15, color: colors.text }}>{s.label}</Text>
@@ -157,7 +140,7 @@ export function EstimationScreen({ parcel, data }: Props) {
           </Text>
           <TextInput
             value={surfaceText}
-            onChangeText={setSurfaceText}
+            onChangeText={value => setSurfaces(prev => ({ ...prev, [type]: value }))}
             keyboardType="numeric"
             placeholder="m²"
             placeholderTextColor={colors.textMuted}

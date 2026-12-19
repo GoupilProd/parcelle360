@@ -49,6 +49,13 @@ export function useBarGestures(slot: Slot) {
 function barHandlers(slot: Slot) {
     let drag: Target | null = null;
     let start = 0;
+    let pending: number | null = null;
+    let latest = 0;
+    const stop = () => {
+      if (pending !== null) cancelAnimationFrame(pending);
+      pending = null;
+      drag = null;
+    };
     const move = (dy: number, velocity = 0) => {
       if (!drag || drag !== slot.current) return;
       const limit = drag.content - drag.height;
@@ -60,9 +67,16 @@ function barHandlers(slot: Slot) {
         return !!list && list.height > 0 && list.content > list.height &&
           verticalDrag(g.dx,g.dy,g.numberActiveTouches);
       },
-      onPanResponderGrant: () => { drag = slot.current; start = drag?.offset ?? 0; },
-      onPanResponderMove: (_, g) => { if (g.numberActiveTouches === 1) move(g.dy); },
-      onPanResponderRelease: (_, g) => { move(g.dy, g.vy); drag = null; },
-      onPanResponderTerminate: () => { drag = null; },
+      onPanResponderGrant: () => { stop(); drag = slot.current; start = drag?.offset ?? 0; },
+      onPanResponderMove: (_, g) => {
+        if (g.numberActiveTouches !== 1) { stop(); return; }
+        latest = g.dy;
+        if (pending === null) pending = requestAnimationFrame(() => {
+          pending = null;
+          move(latest);
+        });
+      },
+      onPanResponderRelease: (_, g) => { move(g.dy, g.vy); stop(); },
+      onPanResponderTerminate: stop,
     }).panHandlers;
 }

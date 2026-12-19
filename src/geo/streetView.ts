@@ -49,7 +49,7 @@ type StacImage = {
   id?: unknown;
   geometry?: { type?: string; coordinates?: unknown };
   assets?: { thumb?: { href?: unknown }; thumbnail?: { href?: unknown } };
-  providers?: Array<{ name?: unknown; roles?: string[] }>;
+  providers?: { name?: unknown; roles?: string[] }[];
   properties?: Record<string, unknown>;
 };
 

@@ -3,16 +3,16 @@
 import { useEffect, useRef, useState, type ComponentType, type Ref } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { WebView as RNWebView, type WebViewMessageEvent, type WebViewNavigation, type WebViewProps } from 'react-native-webview';
-
-// Les types du paquet donnent « never » comme props avec TypeScript strict : on les précise ici.
-type WebHandle = { injectJavaScript: (js: string) => void };
-const WebView = RNWebView as unknown as ComponentType<WebViewProps & { ref?: Ref<WebHandle> }>;
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { interpreterPage, scriptLecture, type AnnonceLue, type PageLue } from '../api/annoncePage';
 import { type Palette } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeProvider';
 import { Button } from './ui';
 import { IconClose } from './icons';
+
+// Les types du paquet donnent « never » comme props avec TypeScript strict : on les précise ici.
+type WebHandle = { injectJavaScript: (js: string) => void };
+const WebView = RNWebView as unknown as ComponentType<WebViewProps & { ref?: Ref<WebHandle> }>;
 
 type Props = { url: string; onClose: () => void; onRead: (a: AnnonceLue) => void };
 

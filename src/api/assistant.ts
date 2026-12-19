@@ -1,7 +1,6 @@
-const AI_SERVER_URL = 'https://parcelle360-ia-beta.digidix44600.workers.dev';
-import { nettoyerTexte } from '../geo/annonceIndices';
+import { nettoyerTexte, adresseComplete, memeAdresse } from '../geo/annonceIndices';
 import { searchPlaces, type Place } from './geocode';
-import { adresseComplete, memeAdresse } from '../geo/annonceIndices';
+const AI_SERVER_URL = 'https://parcelle360-ia-beta.digidix44600.workers.dev';
 
 /** Seul le texte choisi par l'utilisateur est envoyé, jamais la page ou ses images. */
 export class AssistantError extends Error {

@@ -1,8 +1,9 @@
 import { useBottomScroll } from '../components/BottomScroll';
 // Recherche de ventes par caractéristiques (type, surface, pièces, prix), autour d'une commune ou d'une adresse.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { searchPlaces, type Place } from '../api/geocode';
+import type { Place } from '../api/geocode';
+import { useSuggestions } from '../state/useSuggestions';
 import { rechercherVentes, resumeCriteres, type Criteres, type Lieu, type TypeRecherche } from '../api/criteres';
 import { formatEuros, TYPE_LABEL, type Vente } from '../api/ventes';
 import { useAlertes } from '../state/alertes';
@@ -22,7 +23,7 @@ export function CriteresView({ onShowOnMap }: Props) {
   const { creer } = useAlertes();
   const [lieu, setLieu] = useState<Lieu | null>(null);
   const [query, setQuery] = useState('');
-  const [suggestions, setSuggestions] = useState<Place[]>([]);
+  const suggestions = useSuggestions(query);
   const [rayon, setRayon] = useState(1000);
   const [type, setType] = useState<TypeRecherche>('maison');
   const [annees, setAnnees] = useState<3 | 5>(5);
@@ -33,15 +34,6 @@ export function CriteresView({ onShowOnMap }: Props) {
   const [alerteCreee, setAlerteCreee] = useState(false);
   const [n, setN] = useState(20);
 
-  useEffect(() => {
-    const q = query.trim();
-    if (q.length < 3) {
-      setSuggestions([]);
-      return;
-    }
-    const t = setTimeout(() => searchPlaces(q, 5).then(setSuggestions).catch(() => setSuggestions([])), 350);
-    return () => clearTimeout(t);
-  }, [query]);
 
   const num = (v: string) => {
     const x = Number(v.replace(/\s/g, '').replace(',', '.'));
@@ -119,7 +111,7 @@ export function CriteresView({ onShowOnMap }: Props) {
                 onPress={() => {
                   setLieu({ label: s.label, center: s.center });
                   setQuery('');
-                  setSuggestions([]);
+
                 }}
               >
                 <Text style={{ fontSize: 15, color: colors.text }}>{s.label}</Text>

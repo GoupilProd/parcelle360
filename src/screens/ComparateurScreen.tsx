@@ -21,7 +21,7 @@ type Props = { onBack: () => void; onOpen: (p: Parcel) => void };
 /** Charge les données d'une parcelle et les remonte au comparateur. */
 function Loader({ parcel, onData }: { parcel: Parcel; onData: (idu: string, d: ParcelData | null) => void }) {
   const data = useParcelData(parcel);
-  useEffect(() => onData(parcel.idu, data), [data]);
+  useEffect(() => onData(parcel.idu, data), [data, onData, parcel.idu]);
   return null;
 }
 

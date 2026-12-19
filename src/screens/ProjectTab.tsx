@@ -94,14 +94,14 @@ function RoadCard({parcel}:{parcel:Parcel}){
   const [error,setError]=useState(false);
   const [attempt,setAttempt]=useState(0);
   useEffect(()=>{
-    let active=true;setState(null);setError(false);
+    let active=true;
     roadsNear(parcel.geometry).then(v=>{if(active)setState(v)}).catch(()=>{if(active)setError(true)});
     return()=>{active=false};
   },[parcel.idu,parcel.geometry,attempt]);
   return <Card>
     <Text style={ui.h2}>Voies à proximité</Text>
     {!state&&!error&&<Loading label="Recherche de la voirie…"/>}
-    {error&&<><Note>Voirie indisponible pour le moment.</Note><Button title="Réessayer" variant="secondary" onPress={()=>setAttempt(n=>n+1)}/></>}
+    {error&&<><Note>Voirie indisponible pour le moment.</Note><Button title="Réessayer" variant="secondary" onPress={()=>{setError(false);setState(null);setAttempt(n=>n+1)}}/></>}
     {state&&<>
       {state.roads.length?state.roads.map((r,i)=><View key={i} style={{gap:4,borderTopWidth:1,borderTopColor:colors.border,paddingTop:10}}>
         <Text style={{fontWeight:'700',fontSize:15,color:colors.text}}>{r.name} · {r.distanceM<1?'À la limite ou sur la parcelle':`≈ ${fmt(r.distanceM,0)} m`}</Text>
@@ -139,10 +139,10 @@ function PlacementCard({parcel,data}:{parcel:Parcel;data:ParcelData|null}){
   const {width:screenWidth}=useWindowDimensions();
   const [width,setWidth]=useState(8),[depth,setDepth]=useState(10),[angle,setAngle]=useState(0);
   const [east,setEast]=useState(0),[north,setNorth]=useState(0);
-  const origin=pointOnSurface(parcel.geometry);
+  const origin=useMemo(()=>pointOnSurface(parcel.geometry),[parcel.geometry]);
   const buildings=data?.buildings.status==='ok'?data.buildings.data:null;
   const placement=useMemo(()=>origin?simulatePlacement(parcel.geometry,origin,east,north,width,depth,angle,buildings?.map(b=>b.geometry)??null):null,
-    [parcel.geometry,origin?.[0],origin?.[1],east,north,width,depth,angle,buildings]);
+    [parcel.geometry,origin,east,north,width,depth,angle,buildings]);
   if(!placement)return <Note>Simulation indisponible pour cette géométrie.</Note>;
   const conflict=!placement.inside||placement.buildingConflict===true;
   const chartWidth=Math.max(140,Math.min(520,screenWidth-68));

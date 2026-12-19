@@ -1,6 +1,6 @@
 // Données des calques de la carte, chargées pour la zone visible :
 // zonage du PLU, potentiel des parcelles, prix de vente au m².
-import intersect from '@turf/intersect';
+import { intersect } from '@turf/intersect';
 import { feature, featureCollection } from '@turf/helpers';
 import { getJson, qs } from './http';
 import { ventesAutour, type TypeBien } from './ventes';
@@ -47,10 +47,10 @@ function zoneType(t: string | undefined): ZoneType {
 
 export type ZonePlu = { libelle: string; type: ZoneType; partition?: string; geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon };
 
-export async function zonesPlu(b: Bounds): Promise<ZonePlu[]> {
+export async function zonesPlu(b: Bounds, signal?: AbortSignal): Promise<ZonePlu[]> {
   const data = await getJson<{ features: { geometry: GeoJSON.Geometry | null; properties: Record<string, any> }[] }>(
     `https://apicarto.ign.fr/api/gpu/zone-urba?${qs({ geom: bboxPolygon(b) })}`,
-    25000,
+    25000, signal,
   );
   const out: ZonePlu[] = [];
   for (const f of data.features ?? []) {
@@ -112,10 +112,10 @@ function boxOf(g: GeoJSON.Geometry): Bounds {
 
 const overlaps = (a: Bounds, b: Bounds) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
 
-async function parcelsIn(b: Bounds) {
+async function parcelsIn(b: Bounds, signal?: AbortSignal) {
   const data = await getJson<{ features: { geometry: GeoJSON.Geometry | null; properties: Record<string, any> }[] }>(
     `https://apicarto.ign.fr/api/cadastre/parcelle?${qs({ geom: bboxPolygon(b), _limit: 1000 })}`,
-    25000,
+    25000, signal,
   );
   return (data.features ?? []).filter(
     (f): f is { geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon; properties: Record<string, any> } =>
@@ -147,7 +147,7 @@ const USAGES: Record<string, string> = {
 };
 
 /** Bâtiments de la zone visible avec leur hauteur (BD TOPO), prêts pour une extrusion 3D. */
-export async function batiments3d(b: Bounds): Promise<GeoJSON.FeatureCollection> {
+export async function batiments3d(b: Bounds, signal?: AbortSignal): Promise<GeoJSON.FeatureCollection> {
   const [w, s, e, n] = b;
   const data = await getJson<{ features: { geometry: GeoJSON.Geometry | null; properties: Record<string, any> }[] }>(
     `https://data.geopf.fr/wfs/ows?${qs({
@@ -160,7 +160,7 @@ export async function batiments3d(b: Bounds): Promise<GeoJSON.FeatureCollection>
       BBOX: `${w},${s},${e},${n},CRS:84`,
       COUNT: 4000,
     })}`,
-    25000,
+    25000, signal,
   );
   const features: GeoJSON.Feature[] = [];
   for (const f of data.features ?? []) {
@@ -184,7 +184,7 @@ export const USAGE_LEGENDE: [string, string][] = [
   ['#D9C3AE', 'Autre'],
 ];
 
-async function buildingsIn(b: Bounds): Promise<Shape[]> {
+async function buildingsIn(b: Bounds, signal?: AbortSignal): Promise<Shape[]> {
   const [w, s, e, n] = b;
   const data = await getJson<{ features: { geometry: GeoJSON.Geometry | null }[] }>(
     `https://data.geopf.fr/wfs/ows?${qs({
@@ -197,7 +197,7 @@ async function buildingsIn(b: Bounds): Promise<Shape[]> {
       BBOX: `${w},${s},${e},${n},CRS:84`,
       COUNT: 3000,
     })}`,
-    25000,
+    25000, signal,
   );
   const out: Shape[] = [];
   for (const f of data.features ?? []) {
@@ -216,11 +216,11 @@ export type ParcellePotentiel = {
   pot: Potentiel;
 };
 
-export async function potentielParcelles(b: Bounds, zones: ZonePlu[] | null): Promise<ParcellePotentiel[]> {
+export async function potentielParcelles(b: Bounds, zones: ZonePlu[] | Promise<ZonePlu[]> | null, signal?: AbortSignal): Promise<ParcellePotentiel[]> {
   const [parcels, buildings, zs] = await Promise.all([
-    parcelsIn(b),
-    buildingsIn(b),
-    zones ? Promise.resolve(zones) : zonesPlu(b).catch(() => [] as ZonePlu[]),
+    parcelsIn(b, signal),
+    buildingsIn(b, signal),
+    (zones ? Promise.resolve(zones) : zonesPlu(b, signal)).catch(() => [] as ZonePlu[]),
   ]);
   const zoneFeatures = zs.map(z => ({ geometry: z.geometry, bounds: boxOf(z.geometry), properties: { libelle: z.libelle, typezone: z.type, partition: z.partition } }));
   const out: ParcellePotentiel[] = [];

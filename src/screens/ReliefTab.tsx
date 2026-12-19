@@ -24,7 +24,6 @@ export function ReliefTab({ parcel }: { parcel: Parcel }) {
     if (!plan) return;
     let active = true;
     const controller = new AbortController();
-    setState({ status: 'loading' });
     fetchRelief(plan, controller.signal).then(
       relief => { if (active) setState({ status: 'ok', relief }); },
       () => { if (active) setState({ status: 'error' }); },
@@ -44,7 +43,7 @@ export function ReliefTab({ parcel }: { parcel: Parcel }) {
         <Card>
           <Text style={ui.h2}>Relief momentanément indisponible</Text>
           <Text style={ui.sub}>Les dimensions cadastrales restent consultables. Réessayez lorsque la connexion sera disponible.</Text>
-          <Button title="Réessayer" variant="secondary" onPress={() => setAttempt(n => n + 1)} />
+          <Button title="Réessayer" variant="secondary" onPress={() => {setState({status:'loading'}); setAttempt(n => n + 1);}} />
         </Card>
       )}
       {relief && (

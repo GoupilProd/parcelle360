@@ -79,7 +79,7 @@ export function AlertesProvider({ children }: { children: ReactNode }) {
         return verifier();
       })
       .catch(() => {});
-  }, []);
+  }, [verifier]);
 
   const creer = useCallback((lieu: Lieu, rayon: number, criteres: Criteres, ventesActuelles: Vente[]) => {
     const now = new Date().toISOString();
@@ -110,7 +110,7 @@ export function AlertesProvider({ children }: { children: ReactNode }) {
   const nouvellesTotal = alertes.reduce((n, a) => n + (a.actif ? a.nouvelles.length : 0), 0);
   const value = useMemo(
     () => ({ alertes, nouvellesTotal, verification, creer, supprimer, basculer, marquerVues, verifier }),
-    [alertes, nouvellesTotal, verification],
+    [alertes, nouvellesTotal, verification, creer, supprimer, basculer, marquerVues, verifier],
   );
   return <AlertesContext.Provider value={value}>{children}</AlertesContext.Provider>;
 }
