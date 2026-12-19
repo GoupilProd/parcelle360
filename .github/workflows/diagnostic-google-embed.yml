@@ -50,6 +50,26 @@ jobs:
                       sys.exit(1)
           except urllib.error.HTTPError as error:
               print("Google a renvoyé HTTP " + str(error.code))
+              # Examiner uniquement des motifs connus. Ne jamais journaliser le
+              # corps, URL, en-têtes ou exception bruts (la clé pourrait y figurer).
+              try:
+                  msg = error.read(32768).decode("utf-8", "ignore").lower()
+                  if any(s in msg for s in ("api key not valid", "invalid api key", "api key is invalid", "api_key_invalid", "provided api key is invalid")):
+                      print("Diagnostic : clé non valide.")
+                  elif any(s in msg for s in ("referer is not allowed", "referrer is not allowed", "api_key_http_referrer_blocked", "referer restriction", "referrer restriction", "http referrer is restricted", "referer not allowed")):
+                      print("Diagnostic : restriction du site web.")
+                  elif any(s in msg for s in ("api_key_service_blocked", "not authorized to use this api", "not authorized to use maps", "api keys with referer restrictions", "api not activated")):
+                      print("Diagnostic : autorisation API insuffisante.")
+                  elif any(s in msg for s in ("service_disabled", "has not been used in project", "api is not enabled", "maps embed api is not activated", "api is disabled")):
+                      print("Diagnostic : API non activée.")
+                  elif any(s in msg for s in ("billing_not_enabled", "billing has not been enabled", "billing is disabled", "billing account")):
+                      print("Diagnostic : configuration de facturation à vérifier.")
+                  elif "google maps platform rejected your request" in msg:
+                      print("Diagnostic : Google Maps a refusé la requête, motif non identifié.")
+                  else:
+                      print("Diagnostic : réponse HTTP sans motif Google reconnu.")
+              except Exception:
+                  print("Diagnostic : motif non disponible.")
               sys.exit(1)
           except Exception:
               print("Test réseau non concluant.")
