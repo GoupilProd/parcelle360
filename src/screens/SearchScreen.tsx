@@ -7,17 +7,18 @@ import { colors } from '../theme';
 import { ErrorText, Loading, Note, s as ui } from '../components/ui';
 import { IconBack, IconSearch } from '../components/icons';
 import { CriteresView, Segment } from './CriteresView';
+import { AnnonceView } from './AnnonceView';
 
 type Props = {
   onPickPlace: (p: Place) => void;
   onPickParcel: (p: Parcel) => void;
   onClose?: () => void;
-  initialMode?: 'lieu' | 'ventes';
+  initialMode?: 'lieu' | 'ventes' | 'annonce';
 };
 
 export function SearchScreen({ onPickPlace, onPickParcel, onClose, initialMode = 'lieu' }: Props) {
   const insets = useSafeAreaInsets();
-  const [mode, setMode] = useState<'lieu' | 'ventes'>(initialMode);
+  const [mode, setMode] = useState<'lieu' | 'ventes' | 'annonce'>(initialMode);
   const [text, setText] = useState('');
   const [results, setResults] = useState<Place[]>([]);
   const [parcel, setParcel] = useState<Parcel | null>(null);
@@ -57,9 +58,9 @@ export function SearchScreen({ onPickPlace, onPickParcel, onClose, initialMode =
       <View style={{ paddingHorizontal: 16, gap: 12 }}>
         <Text style={ui.h1}>Recherche</Text>
         <Segment
-          options={[['lieu', 'Adresse ou parcelle'], ['ventes', 'Ventes par critères']]}
+          options={[['lieu', 'Adresse'], ['ventes', 'Ventes'], ['annonce', 'Annonce']]}
           value={mode}
-          onChange={(v) => setMode(v as 'lieu' | 'ventes')}
+          onChange={(v) => setMode(v as 'lieu' | 'ventes' | 'annonce')}
         />
         {mode === 'lieu' && (
         <View style={styles.inputWrap}>
@@ -86,6 +87,8 @@ export function SearchScreen({ onPickPlace, onPickParcel, onClose, initialMode =
       </View>
       {mode === 'ventes' ? (
         <CriteresView onShowOnMap={onPickPlace} />
+      ) : mode === 'annonce' ? (
+        <AnnonceView onPickParcel={onPickParcel} />
       ) : (
       <FlatList
         data={results}

@@ -22,6 +22,7 @@ cadastre, bâti, zonage du PLU, risques, diagnostics énergétiques, et estimer 
 - **Rapport PDF** de la parcelle, à enregistrer ou envoyer depuis le menu de partage.
 - **Bâtiments en 3D** (bouton « 3D » de la carte) : hauteurs BD TOPO, couleur selon l'usage, carte inclinée.
 - **Comparateur** : jusqu'à 3 parcelles côte à côte (Favoris → Comparer, ou depuis la fiche).
+- **Retrouver la parcelle d'une annonce** (Recherche → Annonce) : on colle le texte d'une annonce (Leboncoin…), l'appli lit la commune et les surfaces et cherche les parcelles du cadastre qui correspondent (surface du terrain, puis bâti comparé à la surface habitable). L'appli ne lit pas le site de l'annonce.
 
 ## Sources de données (gratuites, sans clé, Licence Ouverte 2.0)
 
