@@ -7,7 +7,7 @@ import { feature, featureCollection } from '@turf/helpers';
 import { getJson, qs } from './http';
 import { toParcel, type Parcel } from './cadastre';
 import { fixAxis } from './calques';
-import { geometryAreaM2, polygonsOf } from '../geo/geometry';
+import { geometryAreaM2, pointOnSurface, polygonsOf, type LngLat } from '../geo/geometry';
 
 export type TypeAnnonce = 'maison' | 'terrain' | 'appartement';
 
@@ -108,6 +108,7 @@ export type Candidate = {
   terrain: number;
   bati: number; // emprise au sol des bâtiments dans la parcelle
   hauteurMax: number | null;
+  distance: number | null; // mètres jusqu'au point indiqué par l'annonce
   score: number; // 0 à 100
   raisons: string[];
 };
@@ -212,6 +213,7 @@ export async function chercherParcelles(
   a: Annonce,
   tolerance: number,
   onProgress?: (done: number, total: number) => void,
+  centre?: LngLat | null,
 ): Promise<Recherche> {
   if (!a.terrain) throw new Error('Surface du terrain manquante');
   const marge = Math.max(3, a.terrain * tolerance);
@@ -264,7 +266,19 @@ export async function chercherParcelles(
         raisons.push(`${Math.round(b.bati)} m² au sol`);
       }
     }
-    return { parcel: p, terrain, bati: b?.bati ?? 0, hauteurMax: b?.hauteur ?? null, score: Math.round(score), raisons };
+    // Point approximatif de l'annonce : simple indice, les sites floutent la position
+    let distance: number | null = null;
+    if (centre) {
+      const pt = pointOnSurface(p.geometry);
+      if (pt) {
+        const dx = (pt[0] - centre[0]) * 111320 * Math.cos((centre[1] * Math.PI) / 180);
+        const dy = (pt[1] - centre[1]) * 110540;
+        distance = Math.round(Math.hypot(dx, dy));
+        score += distance < 300 ? 10 : distance < 800 ? 5 : 0;
+        raisons.push(`À ${distance >= 1000 ? `${(distance / 1000).toFixed(1).replace('.', ',')} km` : `${distance} m`} du point indiqué par l'annonce`);
+      }
+    }
+    return { parcel: p, terrain, bati: b?.bati ?? 0, hauteurMax: b?.hauteur ?? null, distance, score: Math.min(100, Math.round(score)), raisons };
   });
   candidats.sort((x, y) => y.score - x.score);
   return { candidats: candidats.slice(0, 20), total: parcels.length, tolerance, trop };

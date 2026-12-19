@@ -1,6 +1,8 @@
 // Retrouver la parcelle d'une annonce : on colle le texte de l'annonce, l'appli en tire la commune
 // et les surfaces, puis cherche les parcelles du cadastre qui correspondent.
 import { useEffect, useState } from 'react';
+import { AnnonceBrowser } from '../components/AnnonceBrowser';
+import type { LngLat } from '../geo/geometry';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { chercherParcelles, communesPour, lireAnnonce, type Annonce, type Commune, type Recherche } from '../api/annonce';
 import { parcelLabel, type Parcel } from '../api/cadastre';
@@ -9,7 +11,7 @@ import { Button, Card, ErrorText, Eyebrow, Loading, Note, Source, s as ui } from
 import { ParcelShape } from '../components/ParcelShape';
 import { Segment } from './CriteresView';
 
-type Props = { onPickParcel: (p: Parcel) => void };
+type Props = { onPickParcel: (p: Parcel) => void; sharedUrl?: string | null; onSharedHandled?: () => void };
 
 const TOLERANCES: [string, string][] = [
   ['0.02', '± 2 %'],
@@ -17,8 +19,11 @@ const TOLERANCES: [string, string][] = [
   ['0.1', '± 10 %'],
 ];
 
-export function AnnonceView({ onPickParcel }: Props) {
+export function AnnonceView({ onPickParcel, sharedUrl, onSharedHandled }: Props) {
   const [texte, setTexte] = useState('');
+  const [browserUrl, setBrowserUrl] = useState<string | null>(null);
+  const [centre, setCentre] = useState<LngLat | null>(null);
+  const [luDepuis, setLuDepuis] = useState<string | null>(null);
   const [lu, setLu] = useState<Annonce | null>(null);
   const [type, setType] = useState<'maison' | 'terrain'>('maison');
   const [terrain, setTerrain] = useState('');
@@ -32,7 +37,17 @@ export function AnnonceView({ onPickParcel }: Props) {
   const [res, setRes] = useState<Recherche | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const lienSeul = /^\s*https?:\/\/\S+\s*$/i.test(texte);
+  const lien = texte.match(/https?:\/\/[^\s"'<>]+/i)?.[0] ?? null;
+  const lienSeul = !!lien && texte.replace(lien, '').trim().length < 40;
+
+  // Annonce partagée depuis une autre appli (Leboncoin → Partager → Parcelle360)
+  useEffect(() => {
+    if (!sharedUrl) return;
+    setTexte(sharedUrl);
+    const u = sharedUrl.match(/https?:\/\/[^\s"'<>]+/i)?.[0];
+    if (u) setBrowserUrl(u);
+    onSharedHandled?.();
+  }, [sharedUrl]);
 
   useEffect(() => {
     if (commune) return;
@@ -45,8 +60,11 @@ export function AnnonceView({ onPickParcel }: Props) {
     return () => clearTimeout(t);
   }, [communeQ, commune]);
 
-  const lire = async () => {
-    const a = lireAnnonce(texte);
+  const lire = () => appliquer(lireAnnonce(texte), null, null);
+
+  const appliquer = async (a: Annonce, c: LngLat | null, source: string | null) => {
+    setCentre(c);
+    setLuDepuis(source);
     setLu(a);
     setRes(null);
     setError(null);
@@ -86,6 +104,7 @@ export function AnnonceView({ onPickParcel }: Props) {
         { type, terrain: num(terrain), habitable: type === 'maison' ? num(habitable) : null, pieces: null, prix: null, codePostal: null, ville: null },
         Number(tol),
         (d, t) => setProgress([d, t]),
+        centre,
       );
       setRes(r);
     } catch {
@@ -114,14 +133,14 @@ export function AnnonceView({ onPickParcel }: Props) {
           style={[styles.input, { height: 130, paddingTop: 10, textAlignVertical: 'top' }]}
           accessibilityLabel="Texte de l'annonce"
         />
-        {lienSeul ? (
-          <Note>
-            Le lien seul ne suffit pas : Leboncoin ne laisse pas les applis lire ses pages. Ouvrez l'annonce, sélectionnez le titre,
-            la ville et les critères (surface habitable, surface du terrain), copiez-les et collez-les ici.
-          </Note>
-        ) : (
-          <Button title="Lire l'annonce" variant="secondary" disabled={texte.trim().length < 5} onPress={lire} />
+        {lien && <Button title="Ouvrir l'annonce et la lire" onPress={() => setBrowserUrl(lien)} />}
+        {!lienSeul && <Button title="Lire le texte collé" variant="secondary" disabled={texte.trim().length < 5} onPress={lire} />}
+        {!lien && (
+          <Text style={{ fontSize: 12, color: colors.textMuted }}>
+            Astuce : dans l'appli Leboncoin, touchez Partager puis Parcelle360 sur une annonce, elle s'ouvrira directement ici.
+          </Text>
         )}
+        {luDepuis && <Note>Informations lues sur {luDepuis}. Vérifiez-les ci-dessous.</Note>}
         {lu && !lu.terrain && lu.type !== 'appartement' && (
           <Note>Aucune surface de terrain trouvée dans le texte : saisissez-la ci-dessous si l'annonce la donne.</Note>
         )}
@@ -228,6 +247,22 @@ export function AnnonceView({ onPickParcel }: Props) {
             approximatives : le résultat est une piste, pas une certitude. Aucun nom de propriétaire n'est affiché.
           </Source>
         </>
+      )}
+      {browserUrl && (
+        <AnnonceBrowser
+          url={browserUrl}
+          onClose={() => setBrowserUrl(null)}
+          onRead={(a) => {
+            let host = 'la page';
+            try {
+              host = new URL(browserUrl).hostname.replace(/^www\./, '');
+            } catch {
+              // adresse illisible
+            }
+            setBrowserUrl(null);
+            appliquer(a, a.centre, host);
+          }}
+        />
       )}
     </ScrollView>
   );

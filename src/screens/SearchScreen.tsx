@@ -14,9 +14,11 @@ type Props = {
   onPickParcel: (p: Parcel) => void;
   onClose?: () => void;
   initialMode?: 'lieu' | 'ventes' | 'annonce';
+  sharedUrl?: string | null;
+  onSharedHandled?: () => void;
 };
 
-export function SearchScreen({ onPickPlace, onPickParcel, onClose, initialMode = 'lieu' }: Props) {
+export function SearchScreen({ onPickPlace, onPickParcel, onClose, initialMode = 'lieu', sharedUrl, onSharedHandled }: Props) {
   const insets = useSafeAreaInsets();
   const [mode, setMode] = useState<'lieu' | 'ventes' | 'annonce'>(initialMode);
   const [text, setText] = useState('');
@@ -88,7 +90,7 @@ export function SearchScreen({ onPickPlace, onPickParcel, onClose, initialMode =
       {mode === 'ventes' ? (
         <CriteresView onShowOnMap={onPickPlace} />
       ) : mode === 'annonce' ? (
-        <AnnonceView onPickParcel={onPickParcel} />
+        <AnnonceView onPickParcel={onPickParcel} sharedUrl={sharedUrl} onSharedHandled={onSharedHandled} />
       ) : (
       <FlatList
         data={results}
