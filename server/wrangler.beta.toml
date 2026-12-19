@@ -1,0 +1,27 @@
+name = "parcelle360-ia-beta"
+main = "src/beta.js"
+compatibility_date = "2026-12-19"
+workers_dev = false
+
+[vars]
+AI_ENABLED = "false"
+AI_ACCESS_MODE = "private"
+
+[ai]
+binding = "AI"
+
+[[ratelimits]]
+name = "AI_RATE_LIMITER"
+namespace_id = "36051"
+simple = { limit = 3, period = 60 }
+
+[[durable_objects.bindings]]
+name = "AI_BUDGET"
+class_name = "AssistantBudget"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AssistantBudget"]
+
+[observability]
+enabled = false

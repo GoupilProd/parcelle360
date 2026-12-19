@@ -1,19 +1,32 @@
-import { SERVER_URL } from './ventes';
+const AI_SERVER_URL = 'https://parcelle360-ia-beta.digidix44600.workers.dev';
 import { nettoyerTexte } from '../geo/annonceIndices';
 import { searchPlaces, type Place } from './geocode';
 import { adresseComplete, memeAdresse } from '../geo/annonceIndices';
 
 /** Seul le texte choisi par l'utilisateur est envoyé, jamais la page ou ses images. */
-export async function extraitsIA(source: string): Promise<string[]> {
-  const texte = nettoyerTexte(source);
+export class AssistantError extends Error {
+  constructor(public status: number) { super('IA indisponible'); }
+}
+
+export async function extraitsIA(source: string, code = ''): Promise<string[]> {
+  const clean = nettoyerTexte(source);
+  // Respecter la limite en octets, même avec des caractères accentués.
+  let texte = '', octets = 0;
+  for (const c of clean) {
+    const n = c.codePointAt(0) ?? 0;
+    octets += n < 128 ? 1 : n < 2048 ? 2 : n < 65536 ? 3 : 4;
+    if (octets > 6000) break;
+    texte += c;
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20000);
   try {
-    const r = await fetch(`${SERVER_URL}/v1/assistant/annonce`, {
-      method: 'POST', headers: {'Content-Type': 'application/json'},
+    const r = await fetch(`${AI_SERVER_URL}/v1/assistant/annonce`, {
+      method: 'POST', headers: {'Content-Type': 'application/json', ...(code ? {Authorization: 'Bearer '+code} : {})},
       body: JSON.stringify({texte}), signal: controller.signal,
     });
-    if (!r.ok) throw new Error('IA indisponible');
+    if (!r.ok) throw new AssistantError(r.status);
     const data = await r.json();
     if (!Array.isArray(data.extraits)) return [];
     return data.extraits.filter((e: unknown): e is string =>
