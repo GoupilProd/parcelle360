@@ -9,7 +9,8 @@ cadastre, bâti, zonage du PLU, risques, diagnostics énergétiques, et estimer 
 - **Calques** sur la carte : potentiel constructible de chaque parcelle, prix de vente au m² (DVF), zonage du PLU, zones inondables.
 - **Recherche** d'une adresse, d'une commune ou d'une parcelle (« Rennes AB 123 », « 35238 AB 123 »).
 - **Toucher un terrain** : surface, surface bâtie, surface libre, zone du PLU.
-- **Fiche parcelle** avec onglets Potentiel, Infos, Urbanisme, Risques, Énergie (DPE), Ventes (DVF).
+- **Fiche parcelle** avec onglets En bref, Relief, Cadastre, Urbanisme, Risques, Énergie (DPE), Ventes (DVF).
+- **Relief** : dimensions cadastrales, dénivelé d’après des points RGE ALTI, coupe A–B tracée à l’intérieur de la parcelle, profil et pente moyenne le long de la coupe. Chargement à la demande ; couverture partielle explicitement signalée.
 - **Ventes et estimation** : prix médian au m² autour d'un bien, évolution par année, ventes récentes, fourchette d'estimation.
 - **Potentiel constructible** : emprise encore possible selon un taux d'emprise ajustable (hypothèse par type de zone).
 - **Division parcellaire** : 2 à 4 lots, orientation et taille de la limite réglables, contrôle des bâtiments coupés.
@@ -32,6 +33,7 @@ cadastre, bâti, zonage du PLU, risques, diagnostics énergétiques, et estimer 
 | Adresses (recherche, adresse la plus proche) | Géoplateforme IGN, `data.geopf.fr/geocodage` |
 | Parcelles (géométrie, surface) | API Carto IGN, `apicarto.ign.fr/api/cadastre` |
 | Bâtiments (emprise, hauteur) | BD TOPO via WFS Géoplateforme, `data.geopf.fr/wfs` |
+| Altitudes, coupe et relief | RGE ALTI® (IGN), [API de calcul altimétrique](https://cartes.gouv.fr/aide/fr/guides-utilisateur/utiliser-les-services-de-la-geoplateforme/calcul-altimetrique/) Géoplateforme |
 | Zonage PLU | API Carto IGN, `apicarto.ign.fr/api/gpu` |
 | Risques | Géorisques, `georisques.gouv.fr/api/v1` |
 | Zones inondables (calque) | Géorisques, WMS `georisques.gouv.fr/services` (EAIP, surfaces inondables TRI) |
