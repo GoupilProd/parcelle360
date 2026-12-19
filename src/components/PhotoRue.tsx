@@ -1,58 +1,95 @@
-// Vignette de photo de rue (Panoramax) pour une parcelle. Toucher la photo ouvre la visionneuse Panoramax.
+// Aperçu des environs, et accès aux deux visionneuses externes.
+// L'image n'est pas une identification du logement annoncé.
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { photoVers, type PhotoRue as Photo } from '../api/panoramax';
+import { googleStreetViewUrl } from '../geo/streetView';
 import type { LngLat } from '../geo/geometry';
 import { colors } from '../theme';
+import { Button } from './ui';
 
-export function PhotoRue({ point }: { point: LngLat | null }) {
-  const [state, setState] = useState<'loading' | 'none' | Photo>('loading');
+type Etat = { key: string; type: 'loading' | 'none' | 'error' } | { key: string; type: 'ready'; photo: Photo };
+
+export function PhotoRue({ point, adressePubliee = false }: { point: LngLat | null; adressePubliee?: boolean }) {
+  const key = point ? point.join(',') : '';
+  const [state, setState] = useState<Etat>({ key: '', type: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const current: Etat = state.key === key ? state : { key, type: 'loading' };
+  const google = point ? googleStreetViewUrl(point) : null;
 
   useEffect(() => {
-    if (!point) {
-      setState('none');
-      return;
-    }
+    setLinkError(null);
+    if (!point) { setState({ key, type: 'none' }); return; }
     let alive = true;
-    photoVers(point)
-      .then((p) => alive && setState(p ?? 'none'))
-      .catch(() => alive && setState('none'));
-    return () => {
-      alive = false;
-    };
-  }, [point?.[0], point?.[1]]);
+    setState({ key, type: 'loading' });
+    photoVers(point, attempt > 0)
+      .then(p => { if (alive) setState(p ? { key, type: 'ready', photo: p } : { key, type: 'none' }); })
+      .catch(() => { if (alive) setState({ key, type: 'error' }); });
+    return () => { alive = false; };
+  }, [key, attempt]);
 
-  if (state === 'loading')
-    return (
-      <View style={[styles.box, styles.center]}>
-        <ActivityIndicator color={colors.primary} />
-      </View>
-    );
-  if (state === 'none')
-    return (
-      <View style={[styles.box, styles.center, { height: 56 }]}>
-        <Text style={styles.empty}>Pas de photo de rue libre (Panoramax) à cet endroit</Text>
-      </View>
-    );
-  const annee = state.date?.slice(0, 4);
+  const open = async (url: string) => {
+    setLinkError(null);
+    try { await Linking.openURL(url); }
+    catch { setLinkError('La visionneuse ne s’est pas ouverte. Réessayez.'); }
+  };
+
   return (
-    <Pressable onPress={() => Linking.openURL(state.lien).catch(() => {})} accessibilityRole="imagebutton" accessibilityLabel="Ouvrir la photo de rue dans Panoramax">
-      <Image source={{ uri: state.thumb }} style={styles.box} resizeMode="cover" />
-      <View style={styles.credit}>
-        <Text style={styles.creditText} numberOfLines={1}>
-          Panoramax{annee ? ` · ${annee}` : ''}
-          {state.auteur ? ` · © ${state.auteur}` : ''}
-          {state.licence ? ` · ${state.licence}` : ''}
-        </Text>
+    <View style={styles.root}>
+      {current.type === 'ready' ? (
+        <>
+          <Pressable accessibilityRole="button" accessibilityLabel="Agrandir la photo dans Panoramax"
+            onPress={() => open(current.photo.lien)} style={styles.imageWrap}>
+            <Image key={key + current.photo.id} source={{ uri: current.photo.thumb }} style={styles.image} resizeMode="cover"
+              onError={() => setState({ key, type: 'error' })} />
+            <View style={styles.overlay}>
+              <Text style={styles.overlayText}>Panoramax · ouvrir la vue ↗</Text>
+            </View>
+          </Pressable>
+          <Text style={styles.caption}>
+            Image publique à environ {current.photo.distance} m{current.photo.date ? ' · ' + current.photo.date.split('-').reverse().join('/') : ' · date non indiquée'}
+          </Text>
+          <Text style={styles.credit}>
+            © {current.photo.auteur ?? 'contributeurs Panoramax'}{current.photo.licence ? ' · ' + current.photo.licence : ' · crédits et licence dans la visionneuse'}
+          </Text>
+        </>
+      ) : (
+        <View style={styles.placeholder}>
+          {current.type === 'loading' ? <ActivityIndicator color={colors.primary} /> : null}
+          <Text style={styles.placeholderTitle}>{current.type === 'loading' ? 'Recherche de photos publiques…' :
+            current.type === 'error' ? 'Panoramax indisponible' : 'Pas de vue Panoramax à proximité'}</Text>
+          {current.type === 'error' ? (
+            <Pressable accessibilityRole="button" onPress={() => setAttempt(n => n + 1)} style={styles.retry}>
+              <Text style={styles.retryText}>Réessayer</Text>
+            </Pressable>
+          ) : current.type === 'none' ? <Text style={styles.caption}>Vous pouvez essayer Google Street View.</Text> : null}
+        </View>
+      )}
+      <Text style={styles.caption}>{adressePubliee ? 'Vue des environs de l’adresse publiée, pas une confirmation du bien.' : 'Vue des alentours de la parcelle, pas une preuve de localisation de l’annonce.'}</Text>
+      <View style={styles.actions}>
+        {current.type === 'ready' && (
+          <Button title="Panoramax ↗" variant="secondary" style={styles.action} onPress={() => open(current.photo.lien)} />
+        )}
+        <Button title="Google Street View ↗" variant="secondary" style={styles.action} disabled={!google} onPress={() => { if (google) open(google); }} />
       </View>
-    </Pressable>
+      {linkError ? <Text style={styles.credit}>{linkError}</Text> : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { width: '100%', height: 170, borderRadius: 12, backgroundColor: '#EEF1F0' },
-  center: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-  empty: { fontSize: 12, color: colors.textMuted, textAlign: 'center' },
-  credit: { position: 'absolute', left: 8, bottom: 8, right: 8, flexDirection: 'row' },
-  creditText: { fontSize: 11, color: '#FFFFFF', backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
+  root: { gap: 7 },
+  imageWrap: { aspectRatio: 16 / 9, overflow: 'hidden', borderRadius: 12, backgroundColor: colors.surfaceAlt },
+  image: { width: '100%', height: '100%' },
+  overlay: { position: 'absolute', right: 8, bottom: 8, backgroundColor: 'rgba(11,39,36,0.87)', borderRadius: 8, paddingVertical: 6, paddingHorizontal: 10 },
+  overlayText: { color: '#FFF', fontSize: 12, fontWeight: '700' },
+  placeholder: { minHeight: 128, padding: 14, gap: 8, borderRadius: 12, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
+  placeholderTitle: { fontWeight: '700', color: colors.text, textAlign: 'center', fontSize: 14 },
+  caption: { fontSize: 12, lineHeight: 17, color: colors.textMuted },
+  credit: { fontSize: 11, lineHeight: 16, color: colors.textMuted },
+  retry: { padding: 8 },
+  retryText: { fontSize: 13, fontWeight: '700', color: colors.primary },
+  actions: { gap: 8, flexWrap: 'wrap', flexDirection: 'row' },
+  action: { flexGrow: 1, minWidth: 140 },
 });

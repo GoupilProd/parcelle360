@@ -34,7 +34,9 @@ import {
   Source,
   s as ui,
 } from "../components/ui";
-import { ParcelShape } from "../components/ParcelShape";
+import { ApercuParcelle } from "../components/ApercuParcelle";
+import { PhotoRue } from "../components/PhotoRue";
+import { pointInGeometry } from "../api/calques";
 import { Segment } from "./CriteresView";
 
 type Props = {
@@ -261,6 +263,14 @@ export function AnnonceView({
     }
   };
 
+  // Seul le point d'une adresse publiée, vérifiée dans la BAN et inclus
+  // dans une unique parcelle de la liste, est relié à cette carte de résultat.
+  const contenantAdresse = adresseResultat && res?.candidats.filter(c =>
+    (!adresseResultat.citycode || c.parcel.codeInsee === adresseResultat.citycode) &&
+    pointInGeometry(adresseResultat.center, c.parcel.geometry)
+  );
+  const idAdresse = contenantAdresse && contenantAdresse.length === 1 ? contenantAdresse[0].parcel.idu : null;
+
   return (
     <ScrollView
       contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}
@@ -372,6 +382,8 @@ export function AnnonceView({
             <Text style={styles.label}>Adresse trouvée dans la BAN</Text>
             <Text style={ui.sub}>{adresseResultat.label}</Text>
             <Note>La BAN confirme l'existence de cette adresse, pas que le bien est effectivement à vendre à cet endroit.</Note>
+            {idAdresse ? <Text style={ui.sub}>La vue de rue est disponible dans la fiche de la parcelle correspondante ci-dessous.</Text> :
+              <PhotoRue point={adresseResultat.center} adressePubliee />}
             <Button title="Voir l’adresse sur la carte" onPress={() => onPickPlace(adresseResultat)} />
           </View>
         )}
@@ -518,70 +530,37 @@ export function AnnonceView({
                 : c.score >= 60
                   ? ["Concordance partielle", "#7A4700", "#FFF1DB"]
                   : ["Peu d’indices", colors.textMuted, "#F1F5F3"];
+            const adresseDansParcelle = idAdresse === c.parcel.idu ? adresseResultat : null;
             return (
               <View key={c.parcel.idu} style={styles.cand}>
-                <Pressable
-                  style={{
-                    flexDirection: "row",
-                    gap: 12,
-                    alignItems: "center",
-                  }}
-                  onPress={() => onPickParcel(c.parcel)}
-                  accessibilityLabel={`Voir la parcelle ${parcelLabel(c.parcel)}`}
-                >
-                  <ParcelShape
-                    parcel={c.parcel.geometry}
-                    width={64}
-                    height={64}
-                    padding={6}
-                  />
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 8,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 15,
-                          fontWeight: "700",
-                          color: colors.text,
-                        }}
-                      >
-                        Parcelle {parcelLabel(c.parcel)}
-                      </Text>
-                      <View
-                        style={[styles.badge, { backgroundColor: niveau[2] }]}
-                      >
-                        <Text
-                          style={{
-                            fontSize: 11,
-                            fontWeight: "800",
-                            color: niveau[1],
-                          }}
-                        >
-                          {niveau[0]}
-                        </Text>
-                      </View>
-                    </View>
-                    {c.raisons.map((r) => (
-                      <Text
-                        key={r}
-                        style={{ fontSize: 13, color: colors.textMuted }}
-                      >
-                        {r}
-                      </Text>
-                    ))}
-
+                <ApercuParcelle key={c.parcel.idu + (adresseDansParcelle ? ':adresse' : ':plan')}
+                  geometry={c.parcel.geometry} adressePubliee={adresseDansParcelle?.center ?? null} />
+                <View style={{gap: 6}}>
+                  <Text style={styles.candTitle}>Parcelle {parcelLabel(c.parcel)}</Text>
+                  <View style={[styles.badge, {backgroundColor: niveau[2], alignSelf: "flex-start"}]}>
+                    <Text style={{fontSize: 12, fontWeight: "700", color: niveau[1]}}>{niveau[0]}</Text>
                   </View>
-                </Pressable>
+                  {adresseDansParcelle && <Text style={ui.sub}>Adresse publiée dans cette parcelle : {adresseDansParcelle.label}</Text>}
+                  <View style={styles.metrics}>
+                    <View style={styles.metric}>
+                      <Text style={styles.metricValue}>{Math.round(c.terrain).toLocaleString("fr-FR")} m²</Text>
+                      <Text style={styles.metricLabel}>Terrain cadastral</Text>
+                    </View>
+                    <View style={styles.metric}>
+                      <Text style={styles.metricValue}>{c.bati === null ? "Non disponible" : Math.round(c.bati).toLocaleString("fr-FR") + " m²"}</Text>
+                      <Text style={styles.metricLabel}>Emprise bâtie au sol</Text>
+                    </View>
+                  </View>
+                  {c.raisons.map((r) => (
+                    <Text key={r} style={{fontSize: 13, lineHeight: 18, color: colors.textMuted}}>• {r}</Text>
+                  ))}
+                </View>
+                <Button title="Voir la parcelle sur la carte" onPress={() => onPickParcel(c.parcel)} />
               </View>
             );
           })}
           {res.candidats.length > 0 && (
-            <Note>Ce classement compare uniquement les caractéristiques publiques du terrain et du bâti. Il ne confirme aucune adresse de l’annonce. Des biens peuvent partager les mêmes surfaces.</Note>
+            <Note>Les vues de rue montrent les environs publics et ne changent pas le classement. Les surfaces proches ne prouvent pas l'adresse de l'annonce.</Note>
           )}
           <Source>
             Recherche sur la surface cadastrale (Parcellaire Express, IGN) et le
@@ -648,6 +627,10 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 12,
   },
-  badge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
-  gmaps: { alignSelf: "flex-start", minHeight: 36, justifyContent: "center" },
+  badge: { borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5 },
+  candTitle: {fontSize: 17, fontWeight: "800", color: colors.text},
+  metrics: {flexDirection: "row", gap: 8, flexWrap: "wrap"},
+  metric: {flex: 1, minWidth: 105, backgroundColor: colors.surfaceAlt, borderRadius: 10, padding: 10, gap: 3},
+  metricValue: {fontSize: 15, fontWeight: "800", color: colors.primary},
+  metricLabel: {fontSize: 11, color: colors.textMuted},
 });
