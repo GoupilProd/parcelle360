@@ -1,0 +1,61 @@
+name: Vérification autorisée de Google Maps Embed
+
+on:
+  push:
+    branches: ['diagnostic-embed-autorise']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: diagnostic-embed-autorise
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Tester Maps Embed avec le domaine Parcelle360
+        env:
+          GOOGLE_MAPS_KEY: ${{ secrets.GOOGLE_MAPS_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os, re, urllib.request, urllib.parse, urllib.error, sys
+          key = os.environ.get("GOOGLE_MAPS_KEY", "")
+          if not re.fullmatch(r"[A-Za-z0-9_-]{20,100}", key):
+              print("Secret absent ou format inattendu.")
+              sys.exit(1)
+          print("Secret présent (valeur non affichée).")
+          url = "https://www.google.com/maps/embed/v1/streetview?" + urllib.parse.urlencode({
+              "key": key, "location": "46.414382,10.013988",
+          })
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          # Une seule requête, exclusivement vers Google, avec le domaine prévu.
+          # Aucun test de domaine tiers et pas de redirection ni affichage de l'URL.
+          opener = urllib.request.build_opener(NoRedirect())
+          req = urllib.request.Request(url, headers={
+              "User-Agent": "Mozilla/5.0",
+              "Accept": "text/html",
+              "Referer": "https://parcelle360-api.digidix44600.workers.dev/",
+          })
+          try:
+              with opener.open(req, timeout=15) as res:
+                  status = res.status
+                  content = res.read(65536).decode("utf-8", "ignore").lower()
+                  if "google maps platform rejected your request" in content:
+                      print("Requête refusée par Google.")
+                      sys.exit(1)
+          except urllib.error.HTTPError as error:
+              print("Google a renvoyé HTTP " + str(error.code))
+              sys.exit(1)
+          except Exception:
+              print("Test réseau non concluant.")
+              sys.exit(1)
+          print("Google a renvoyé HTTP " + str(status))
+          if not 200 <= status < 300:
+              sys.exit(1)
+          print("Réponse HTTP favorable. Reste à vérifier les restrictions de la clé dans Google Cloud et le rendu sur appareil.")
+          PY

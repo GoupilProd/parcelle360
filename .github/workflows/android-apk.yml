@@ -4,7 +4,7 @@ name: Appli Android (APK)
 
 on:
   push:
-    branches: ['**']
+    branches-ignore: ['diagnostic-embed-autorise']
   workflow_dispatch:
 
 permissions:
