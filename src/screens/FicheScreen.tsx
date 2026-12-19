@@ -14,6 +14,7 @@ import { IconBack, IconRuler, IconSplit, IconStar } from '../components/icons';
 import { Evolution, ListeVentes, PrixSecteur } from '../components/Ventes';
 import { permisTitre } from '../api/permis';
 import { BoutonRapport } from '../components/BoutonRapport';
+import { useComparateur } from '../state/comparateur';
 
 type Tab = 'potentiel' | 'infos' | 'urba' | 'risques' | 'energie' | 'ventes';
 const TABS: { id: Tab; label: string }[] = [
@@ -32,12 +33,14 @@ type Props = {
   onDivision: (ces: number) => void;
   onMeasure: () => void;
   onAssistant: () => void;
+  onComparer: () => void;
 };
 
-export function FicheScreen({ parcel, data, onBack, onDivision, onMeasure, onAssistant }: Props) {
+export function FicheScreen({ parcel, data, onBack, onDivision, onMeasure, onAssistant, onComparer }: Props) {
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>('potentiel');
   const { isFavorite, toggle } = useFavorites();
+  const comp = useComparateur();
   const zoning = data?.zoning.status === 'ok' ? data.zoning.data : null;
   const [ces, setCes] = useState<number | null>(null);
   useEffect(() => setCes(null), [parcel.idu]);
@@ -98,6 +101,17 @@ export function FicheScreen({ parcel, data, onBack, onDivision, onMeasure, onAss
         {tab === 'potentiel' && data && (
           <View style={{ gap: 10 }}>
             <Button title="Demander à l'assistant foncier" variant="secondary" onPress={onAssistant} />
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Button
+                variant="secondary"
+                style={{ flex: 1 }}
+                title={comp.has(parcel.idu) ? 'Retirer du comparateur' : 'Ajouter au comparateur'}
+                onPress={() => comp.toggle(parcel, address?.label ?? `Parcelle ${parcelLabel(parcel)}`)}
+              />
+              {comp.items.length > 0 && (
+                <Button variant="secondary" style={{ width: 110 }} title={`Comparer (${comp.items.length})`} onPress={onComparer} />
+              )}
+            </View>
             <BoutonRapport parcel={parcel} data={data} ces={cesValue} />
           </View>
         )}

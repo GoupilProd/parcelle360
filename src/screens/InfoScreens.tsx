@@ -62,7 +62,7 @@ export function MoreScreen({ alertesNouvelles, onAlertes, onAssistant }: MorePro
       </Card>
       <Card style={{ gap: 6 }}>
         <Text style={ui.h2}>Bientôt</Text>
-        <Text style={ui.sub}>Bâtiments en 3D, comparateur de parcelles.</Text>
+        <Text style={ui.sub}>Vos idées sont les bienvenues.</Text>
       </Card>
       <Text style={{ textAlign: 'center', color: colors.textMuted, fontSize: 12 }}>parcelle360 · version {Constants.expoConfig?.version ?? '1.0.0'}</Text>
     </ScrollView>
