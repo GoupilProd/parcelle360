@@ -54,3 +54,22 @@ test('aucune couverture ou données invalides: résultat vide sans photo invent�
   assert.equal(choisirPhotoRue([null,{},feature('loin',[-1.67,48.15])],[-1.67,48.11]),null);
   assert.equal(choisirPhotoRue(null,[-1.67,48.11]),null);
 });
+
+test('liens Mapillary et KartaView centrés sur le point confirmé, sans clé', async () => {
+  const {mapillaryMapUrl,kartaViewMapUrl} = await import('../src/geo/streetView.ts');
+  for (const p of [[-1.67,48.11],[55.45,-20.88]]) {
+    const m = new URL(mapillaryMapUrl(p));
+    assert.equal(m.hostname,'www.mapillary.com');
+    assert.equal(m.searchParams.get('lat'),p[1].toFixed(6));
+    assert.equal(m.searchParams.get('lng'),p[0].toFixed(6));
+    assert.equal(m.searchParams.has('key'),false);
+    const k = new URL(kartaViewMapUrl(p));
+    assert.equal(k.hostname,'kartaview.org');
+    assert.equal(k.pathname,`/map/@${p[1].toFixed(6)},${p[0].toFixed(6)},17z`);
+    assert.equal(k.search,'');
+  }
+  for (const p of [[NaN,48],[0,91],[181,0]]) {
+    assert.equal(mapillaryMapUrl(p),null);
+    assert.equal(kartaViewMapUrl(p),null);
+  }
+});

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { photoVers, type PhotoRue as Photo } from '../api/panoramax';
-import { googleStreetViewUrl } from '../geo/streetView';
+import { googleStreetViewUrl, mapillaryMapUrl, kartaViewMapUrl } from '../geo/streetView';
 import type { LngLat } from '../geo/geometry';
 import { colors } from '../theme';
 import { Button } from './ui';
@@ -17,6 +17,8 @@ export function PhotoRue({ point, adressePubliee = false }: { point: LngLat | nu
   const [linkError, setLinkError] = useState<string | null>(null);
   const current: Etat = state.key === key ? state : { key, type: 'loading' };
   const google = point ? googleStreetViewUrl(point) : null;
+  const mapillary = adressePubliee && point ? mapillaryMapUrl(point) : null;
+  const karta = adressePubliee && point ? kartaViewMapUrl(point) : null;
 
   useEffect(() => {
     setLinkError(null);
@@ -73,6 +75,15 @@ export function PhotoRue({ point, adressePubliee = false }: { point: LngLat | nu
         )}
         <Button title="Google Street View ↗" variant="secondary" style={styles.action} disabled={!google} onPress={() => { if (google) open(google); }} />
       </View>
+      {adressePubliee && (
+        <>
+          <Text style={styles.caption}>Autres cartes de photos publiques (selon la couverture)</Text>
+          <View style={styles.actions}>
+            <Button title="Mapillary ↗" variant="secondary" style={styles.action} disabled={!mapillary} onPress={() => { if (mapillary) open(mapillary); }} />
+            <Button title="KartaView ↗" variant="secondary" style={styles.action} disabled={!karta} onPress={() => { if (karta) open(karta); }} />
+          </View>
+        </>
+      )}
       {linkError ? <Text style={styles.credit}>{linkError}</Text> : null}
     </View>
   );
