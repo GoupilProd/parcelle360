@@ -28,7 +28,7 @@ import {
 import { bbox, formatM, formatM2, pathLengthM, ringAreaM2, type LngLat } from '../geo/geometry';
 import { type Palette } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeProvider';
-import { Button, Eyebrow, Kpi, Loading } from '../components/ui';
+import { serif, Button, Eyebrow, Kpi, Loading } from '../components/ui';
 import { ThemeToggle } from '../components/AppearanceControl';
 import { IconClose, IconLocate, IconRuler, IconSearch, IconHeart, Logo } from '../components/icons';
 
@@ -585,12 +585,12 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
   top: { position: 'absolute', left: 14, right: 14, gap: 8 },
-  brand: { flexDirection:'row', alignItems:'center', gap:10, paddingHorizontal:10, paddingVertical:6, borderRadius:18, backgroundColor:colors.surface },
-  wordmark: { flex:1, color:colors.text, fontSize:24, fontWeight:'800', letterSpacing:-.8 },
+  brand: { flexDirection:'row', alignItems:'center', gap:10, paddingHorizontal:10, paddingVertical:6, borderRadius:10, backgroundColor:colors.surface },
+  wordmark: { fontFamily: serif, flex:1, color:colors.text, fontSize:24, fontWeight:'800', letterSpacing:-.8 },
   attribution: {color:colors.textMuted,fontSize:10,textAlign:'center'},
   search: {
     height: 50,
-    borderRadius: 16,
+    borderRadius: 9,
     backgroundColor: colors.surface,
     flexDirection: 'row',
     alignItems: 'center',
@@ -601,7 +601,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   searchText: { flex: 1, color: colors.textMuted, fontSize: 15 },
   searchIcon: { width: 38, height: 38, borderRadius: 10, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
   layerRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  layerPanel: { backgroundColor: colors.surface, borderRadius: 16, padding: 12, gap: 10, borderColor: colors.border, borderWidth: 1 },
+  layerPanel: { backgroundColor: colors.surface, borderRadius: 9, padding: 12, gap: 10, borderColor: colors.border, borderWidth: 1 },
   layerTitle: { color: colors.text, fontSize: 14, fontWeight: '700' },
   chip: {
     minHeight: 44,
@@ -639,7 +639,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     gap: 12,
   },
   sheetHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
-  title: { fontSize: 22, fontWeight: '800', color: colors.text, letterSpacing: -0.2 },
+  title: { fontFamily: serif, fontSize: 22, fontWeight: '800', color: colors.text, letterSpacing: -0.2 },
   iconBtn: {
     width: 44,
     height: 44,

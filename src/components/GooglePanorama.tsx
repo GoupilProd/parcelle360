@@ -49,7 +49,7 @@ export function GooglePanorama(props: Props) {
       <Pressable accessibilityRole="button" accessibilityLabel="Explorer Google Street View en plein écran"
         onPress={() => setOpen(true)} style={styles.card}>
         <PanoramaFrame {...props} interactive={false} />
-        <Text style={styles.action}>Explorer en plein écran</Text>
+        <Text style={styles.action}>Street View  ·  Plein écran  ↗</Text>
       </Pressable>
       {open && (
         <Modal visible animationType="fade" presentationStyle="fullScreen" onRequestClose={close}>
@@ -73,10 +73,10 @@ export function GooglePanorama(props: Props) {
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
   full: { flex: 1, backgroundColor: colors.surface },
-  card: { borderRadius: 12, overflow: 'hidden', backgroundColor: colors.accentSoft },
+  card: { borderRadius: 8, overflow: 'hidden', backgroundColor: colors.accentSoft },
   preview: { height: 236, backgroundColor: colors.surfaceAlt },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, gap: 8 },
-  close: { backgroundColor: colors.accentSoft, borderRadius: 12, paddingHorizontal: 16 },
+  close: { backgroundColor: colors.accentSoft, borderRadius: 8, paddingHorizontal: 16 },
   title: { flex: 1, fontSize: 18, fontWeight: '700', color: colors.text },
   action: { textAlign: 'center', paddingVertical: 13, minHeight: 48, color: colors.primary, fontWeight: '700', fontSize: 15 },
   loading: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.surfaceAlt },

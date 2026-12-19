@@ -247,7 +247,7 @@ function TabBar({ tab, onChange, badge }: { tab: Tab; onChange: (t: Tab) => void
             accessibilityState={{ selected: on }}
             accessibilityLabel={t.label}
           >
-            <View style={[styles.pill, on && { backgroundColor: colors.accentSoft }]}>
+            <View style={[styles.pill, on && { borderTopWidth: 3, borderTopColor: colors.primary }]}>
               {t.icon(c)}
               {t.id === 'plus' && badge > 0 && <View style={styles.dot} />}
             </View>
@@ -264,11 +264,11 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     flexDirection: 'row',
     backgroundColor: colors.surface,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: colors.borderStrong,
     paddingTop: 8, paddingHorizontal: 8,
   },
   item: { flex: 1, alignItems: 'center', gap: 3, minHeight: 56 },
-  pill: { width: 56, height: 32, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  pill: { width: 56, height: 34, borderRadius: 2, alignItems: 'center', justifyContent: 'center' },
   label: { fontSize: 11, fontWeight: '600' },
   dot: { position: 'absolute', top: 2, right: 12, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.green, borderWidth: 2, borderColor: colors.surface },
 });

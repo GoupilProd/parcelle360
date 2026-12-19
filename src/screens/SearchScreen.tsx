@@ -7,7 +7,7 @@ import { parseParcelQuery, parcelLabel, searchParcel, type Parcel } from '../api
 import { type Palette } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeProvider';
 import { ErrorText, Loading, Note, useUI } from '../components/ui';
-import { IconBack, IconSearch } from '../components/icons';
+import { IconBack, IconSearch, Logo } from '../components/icons';
 import { CriteresView, Segment } from './CriteresView';
 import { AnnonceView } from './AnnonceView';
 
@@ -21,6 +21,7 @@ type Props = {
 };
 
 export function SearchScreen({ onPickPlace, onPickParcel, onClose, initialMode = 'lieu', sharedUrl, onSharedHandled }: Props) {
+  const [resultsOpen, setResultsOpen] = useState(false);
   const bottomScroll = useBottomScroll();
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -62,16 +63,16 @@ export function SearchScreen({ onPickPlace, onPickParcel, onClose, initialMode =
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 10 }}>
-      <View style={{ paddingHorizontal: 16, gap: 12 }}>
+      <View style={{ paddingHorizontal: 16, gap: 10 }}>
         <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
-          <Text style={[ui.h1,{flex:1}]}>Recherche</Text>
+          <Logo size={33}/><Text accessibilityRole="header" style={[ui.h1,{flex:1,fontSize:25}]}>Parcelle360</Text>
           {onClose && <Pressable onPress={onClose} accessibilityRole="button" style={{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'}} accessibilityLabel="Retour à la carte"><IconBack/></Pressable>}
         </View>
-        <Segment
+        {!resultsOpen && <Segment
           options={[['lieu', 'Adresse'], ['ventes', 'Ventes'], ['annonce', 'Annonce']]}
           value={mode}
           onChange={(v) => setMode(v as 'lieu' | 'ventes' | 'annonce')}
-        />
+        />}
         {mode === 'lieu' && (
         <View style={styles.inputWrap}>
           <IconSearch />
@@ -92,7 +93,7 @@ export function SearchScreen({ onPickPlace, onPickParcel, onClose, initialMode =
       {mode === 'ventes' ? (
         <CriteresView onShowOnMap={onPickPlace} />
       ) : mode === 'annonce' ? (
-        <AnnonceView onPickPlace={onPickPlace} onPickParcel={onPickParcel} sharedUrl={sharedUrl} onSharedHandled={onSharedHandled} />
+        <AnnonceView onResults={setResultsOpen} onPickPlace={onPickPlace} onPickParcel={onPickParcel} sharedUrl={sharedUrl} onSharedHandled={onSharedHandled} />
       ) : (
       <FlatList {...bottomScroll}
         data={results}

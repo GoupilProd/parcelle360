@@ -26,7 +26,7 @@ import {
   type Commune,
   type Recherche,
 } from "../api/annonce";
-import { parcelLabel, type Parcel } from "../api/cadastre";
+import { type Parcel } from "../api/cadastre";
 import { type Palette } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeProvider';
 import {
@@ -35,15 +35,15 @@ import {
   ErrorText,
   Loading,
   Note,
-  Source,
   useUI,
 } from "../components/ui";
-import { ApercuParcelle } from "../components/ApercuParcelle";
+import { HeritageResults } from "../components/HeritageResults";
 import { VerificationVisuelle } from "../components/VerificationVisuelle";
 import { pointInGeometry } from "../api/calques";
 import { Segment } from "./CriteresView";
 
 type Props = {
+  onResults: (open:boolean)=>void;
   onPickParcel: (p: Parcel) => void;
   onPickPlace: (p: Place) => void;
   sharedUrl?: string | null;
@@ -72,6 +72,7 @@ function mesure(v: string) {
 }
 
 export function AnnonceView({
+  onResults,
   onPickParcel,
   onPickPlace,
   sharedUrl,
@@ -103,8 +104,6 @@ export function AnnonceView({
   const [scan, setScan] = useState("");
   const [lecture, setLecture] = useState(false);
   const [sources, setSources] = useState(false);
-  const [ecartes, setEcartes] = useState<string[]>([]);
-  const [choix, setChoix] = useState("");
   const [infos, setInfos] = useState(vide);
   const [type, setType] = useState<"maison" | "terrain" | "appartement">("maison");
   const [terrain, setTerrain] = useState("");
@@ -305,7 +304,6 @@ export function AnnonceView({
     dateDpe: energie.dateDpe?.split("-").reverse().join("/") };
   const lancer = async () => {
     if (!commune || !suffisant || erreurSaisie) return;
-    setEcartes([]); setChoix("");
     const id = ++rechercheVersion.current;
     setBusy(true);
     setError(null);
@@ -336,6 +334,13 @@ export function AnnonceView({
     pointInGeometry(adresseResultat.center, c.parcel.geometry)
   );
   const idAdresse = contenantAdresse && contenantAdresse.length === 1 ? contenantAdresse[0].parcel.idu : null;
+
+  const showing = !!res && !busy && !!commune;
+  useEffect(() => { onResults(showing); }, [onResults, showing]);
+  if (res && !busy && commune) return (
+    <HeritageResults result={res} commune={commune} onPick={onPickParcel}
+      onEdit={()=>setRes(null)} publishedId={idAdresse} point={adresseResultat?.center} address={adresseResultat?.label}/>
+  );
 
   return (
     <ScrollView {...bottomScroll}
@@ -614,91 +619,6 @@ export function AnnonceView({
       )}
       {error && <ErrorText>{error}</ErrorText>}
 
-      {res && !busy && (
-        <>
-          <Card style={{ gap: 8 }}>
-            <Text style={ui.h2}>
-              {res.total === 0 && res.complete
-                ? "Aucune parcelle compatible trouvée"
-                : res.candidats.length === 0
-                  ? "Aucune parcelle exploitable dans les données reçues"
-                  : `${res.candidats.length} parcelle${res.candidats.length > 1 ? "s" : ""} affichée${res.candidats.length > 1 ? "s" : ""}`}
-            </Text>
-            <Text style={ui.sub}>
-              {res.total === null ? "Nombre de pistes inconnu."
-                : `${res.total} parcelle${res.total > 1 ? "s" : ""} repérée${res.total > 1 ? "s" : ""} avant classement.`}
-            </Text>
-            <Text style={ui.sub}>{res.examinees} parcelles examinées · bâti disponible pour {res.batiDisponibles}/{res.examinees}</Text>
-            {res.diagnostics && <Note>{res.diagnostics}</Note>}
-            {!res.complete && <Note>Analyse partielle : le service a limité les résultats ou certaines données manquent. Réduisez l’écart ou réessayez. Les parcelles affichées ne représentent pas nécessairement toutes les possibilités.</Note>}
-            {!!terrain && res.total === 0 && res.complete && <Note>Essayez un écart plus large : les annonces arrondissent souvent la surface et un terrain peut couvrir plusieurs parcelles.</Note>}
-            {res.candidats.length > 0 && <Text style={ui.sub}>Classement selon le terrain, le bâti et les critères disponibles.</Text>}
-          </Card>
-          {!!ecartes.length && <Button variant="secondary" title={"Réafficher les parcelles écartées (" + ecartes.length + ")"} onPress={() => setEcartes([])} />}
-          {res.candidats.filter(c => !ecartes.includes(c.parcel.idu)).map((c) => {
-            const compatibles = c.criteres.filter(k => k.etat === "proche").length;
-            const mesures = c.criteres.filter(k => k.etat !== "inconnu").length;
-            const niveau =
-              c.niveau === "proche" && res.complete
-                ? ["Caractéristiques proches", colors.greenDark, colors.greenSoft]
-                : c.niveau === "insuffisant"
-                  ? ["Données insuffisantes", colors.textMuted, colors.surfaceAlt]
-                  : ["À vérifier", colors.warn, colors.warnSoft];
-            const adresseDansParcelle = idAdresse === c.parcel.idu ? adresseResultat : null;
-            return (
-              <View key={c.parcel.idu} style={styles.cand}>
-                <ApercuParcelle key={c.parcel.idu + (adresseDansParcelle ? ':adresse' : ':plan')}
-                  geometry={c.parcel.geometry} adressePubliee={adresseDansParcelle?.center ?? null} />
-                <View style={{gap: 6}}>
-                  <Text style={styles.candTitle}>Parcelle {parcelLabel(c.parcel)}</Text>
-                  <View style={[styles.badge, {backgroundColor: niveau[2], alignSelf: "flex-start"}]}>
-                    <Text style={{fontSize: 12, fontWeight: "700", color: niveau[1]}}>{niveau[0]}</Text>
-                  </View>
-                  {adresseDansParcelle && <Text style={ui.sub}>Adresse publiée dans cette parcelle : {adresseDansParcelle.label}</Text>}
-                  <View style={styles.metrics}>
-                    <View style={styles.metric}>
-                      <Text style={styles.metricValue}>{Math.round(c.terrain).toLocaleString("fr-FR")} m²</Text>
-                      <Text style={styles.metricLabel}>Terrain cadastral</Text>
-                    </View>
-                    <View style={styles.metric}>
-                      <Text style={styles.metricValue}>{c.bati === null ? "Non disponible" : Math.round(c.bati).toLocaleString("fr-FR") + " m²"}</Text>
-                      <Text style={styles.metricLabel}>Emprise bâtie au sol</Text>
-                    </View>
-                  </View>
-                  <Text style={styles.label}>{compatibles} sur {mesures} critères vérifiés concordent</Text>
-                  {c.criteres.map((critere) => (
-                    <View key={critere.nom} style={styles.critere}>
-                      <View style={{flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6}}>
-                        <Text style={styles.label}>{critere.nom}</Text>
-                        <Text style={{fontSize: 12, fontWeight: "700", color: critere.etat === "proche" ? colors.greenDark : colors.textMuted}}>
-                          {critere.etat === "proche" ? "Compatible" : critere.etat === "inconnu" ? "Non évalué" : "À vérifier"}
-                        </Text>
-                      </View>
-                      <Text style={{fontSize: 13, lineHeight: 18, color: colors.textMuted}}>{critere.detail}</Text>
-                    </View>
-                  ))}
-                </View>
-                <Button variant="secondary" title={choix === c.parcel.idu ? "Mon choix · annuler" : "Retenir cette parcelle"}
-                  onPress={() => setChoix(choix === c.parcel.idu ? "" : c.parcel.idu)} />
-                <Button variant="secondary" title="Écarter de cette recherche" onPress={() => {
-                  if (choix === c.parcel.idu) setChoix("");
-                  setEcartes(prev => [...prev,c.parcel.idu]);
-                }} />
-                <Button title="Voir la parcelle sur la carte" onPress={() => onPickParcel(c.parcel)} />
-              </View>
-            );
-          })}
-          {res.candidats.length > 0 && (
-            <Note>Les vues de rue montrent les environs publics et ne changent pas le classement. Les surfaces proches ne prouvent pas l’adresse de l’annonce.</Note>
-          )}
-          <Source>
-            Recherche sur la surface cadastrale (Parcellaire Express, IGN) et le
-            bâti (BD TOPO), avec les diagnostics ADEME des logements existants depuis juillet 2021. Les annonces donnent des surfaces approximatives :
-            le résultat est une piste, pas une certitude. Aucun nom de
-            propriétaire n’est affiché.
-          </Source>
-        </>
-      )}
       {browserUrl && (
         <AnnonceBrowser
           url={browserUrl}
@@ -750,19 +670,4 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  cand: {
-    gap: 12,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 20,
-    padding: 12,
-  },
-  badge: { borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5 },
-  candTitle: {fontSize: 19, fontWeight: "800", color: colors.text},
-  critere: {gap: 3, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 7},
-  metrics: {flexDirection: "row", gap: 8, flexWrap: "wrap"},
-  metric: {flex: 1, minWidth: 105, backgroundColor: colors.surfaceAlt, borderRadius: 10, padding: 10, gap: 3},
-  metricValue: {fontSize: 15, fontWeight: "800", color: colors.primary},
-  metricLabel: {fontSize: 11, color: colors.textMuted},
 });

@@ -37,6 +37,7 @@ export async function communesPour(texte: string): Promise<Commune[]> {
 }
 
 export type Candidate = {
+  logement: { kwh:number|null; co2:number|null; dateDpe:string|null; habitable: number | null; dpe: string | null; ges: string | null } | null;
   parcel: Parcel;
   terrain: number;
   bati: number | null; // emprise au sol des bâtiments dans la parcelle
@@ -221,7 +222,7 @@ export async function chercherParcelles(
     if (verifier && !diagnostic.criteres.length) comparaison.criteres.push({
       nom: 'Diagnostic ADEME', etat: 'inconnu', detail: d === null ? 'Plusieurs diagnostics possibles.' : 'Aucun diagnostic comparable trouvé.',
     });
-    return { parcel: p, terrain, bati: b?.bati ?? null, hauteurMax: b?.hauteur ?? null, distance: null, ...comparaison };
+    return { logement: d ? { kwh:d.kwh, co2:d.co2, dateDpe:d.dateDpe, habitable: d.habitable, dpe: d.dpe, ges: d.ges } : null, parcel: p, terrain, bati: b?.bati ?? null, hauteurMax: b?.hauteur ?? null, distance: null, ...comparaison };
   });
   // Appliquer tous les critères avant la limite des 20 résultats.
   candidats.sort((x, y) => y.score - x.score || x.parcel.idu.localeCompare(y.parcel.idu));
