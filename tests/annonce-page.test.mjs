@@ -77,3 +77,14 @@ test('description ordinaire conservée et surfaces réellement incohérentes non
   assert.equal(lireAnnonce(s).habitable, null);
   assert.deepEqual(lireAnnonce(s).surfacesHabitables.slice().sort((a,b) => a-b), [120,130]);
 });
+
+test('DPE et climat graphiques, échelles et suggestion exclue', () => {
+  const page = lireHTML('<main><h1>Maison 110 m²</h1><p>Classe énergie</p><p>A B C D E F G</p><img alt="DPE : D"><svg aria-label="GES B"></svg><p>219,1 kWh/m²/an</p><p>8 kg CO₂/m²/an</p><section class="similar"><img alt="DPE : F"></section></main>');
+  const a = lireAnnonce(page.text);
+  assert.deepEqual([a.dpe,a.ges,a.kwh,a.co2], ['D','B',219.1,8]);
+});
+
+test('valeur sélectionnée dans un graphique accessible', () => {
+  const page = lireHTML('<main><h1>Maison 110 m²</h1><div role="radiogroup" aria-label="Classe énergie"><button>A</button><button aria-checked="true">B</button><button>C</button></div></main>');
+  assert.equal(lireAnnonce(page.text).dpe,'B');
+});

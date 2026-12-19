@@ -3,6 +3,8 @@
 // la personne colle le texte de l'annonce (ou saisit les chiffres), et l'appli cherche dans le cadastre
 // les parcelles de la commune dont la surface correspond, puis indique le bâti recensé.
 // La surface habitable n'est jamais déduite d'une emprise ou du nombre d'étages.
+import { diagnosticsAnnonce } from './diagnosticsAnnonce';
+import { comparerDiagnostic } from '../geo/diagnosticAnnonce';
 import intersect from '@turf/intersect';
 import { feature, featureCollection } from '@turf/helpers';
 import { getJson, qs } from './http';
@@ -40,7 +42,7 @@ export type Candidate = {
   bati: number | null; // emprise au sol des bâtiments dans la parcelle
   hauteurMax: number | null;
   distance: number | null; // non calculée : aucun point supposé utilisé
-  score: number; // similarité de surface interne, pas une probabilité
+  score: number; // classement multicritère interne, pas une probabilité
   niveau: Niveau;
   criteres: Critere[];
   raisons: string[];
@@ -86,7 +88,7 @@ function bbox(g: GeoJSON.Geometry): [number, number, number, number] {
   return [w, s, e, n];
 }
 
-async function batiDe(parcel: Parcel): Promise<{ bati: number; hauteur: number | null }> {
+async function batiDe(parcel: Parcel): Promise<{ bati: number; principale: number | null; hauteur: number | null }> {
   const [w, s, e, n] = bbox(parcel.geometry);
   const data = await getJson<{ features: Feat[]; numberMatched?: number | string }>(
     `https://data.geopf.fr/wfs/ows?${qs({
@@ -106,6 +108,7 @@ async function batiDe(parcel: Parcel): Promise<{ bati: number; hauteur: number |
   }
   const pf = feature(parcel.geometry);
   let bati = 0;
+  const maisons: number[] = [];
   let hauteur: number | null = null;
   for (const f of data.features ?? []) {
     if (!f.geometry) throw new Error('Bâtiment sans géométrie');
@@ -118,13 +121,14 @@ async function batiDe(parcel: Parcel): Promise<{ bati: number; hauteur: number |
       if (!Number.isFinite(a)) throw new Error('Surface indisponible');
       if (a < 4) continue;
       bati += a;
+      if (/^résidentiel$/i.test(f.properties?.usage_1) && a >= 15 && a >= .9 * geometryAreaM2(g)) maisons.push(a);
       const h = f.properties?.hauteur;
       if (typeof h === 'number' && h > 0 && a > 20) hauteur = Math.max(hauteur ?? 0, h);
     } catch {
       throw new Error('Intersection de bâtiment invalide');
     }
   }
-  return { bati, hauteur };
+  return { bati, hauteur, principale: maisons.length === 1 ? maisons[0] : null };
 }
 
 async function parLots<T, R>(items: T[], n: number, fn: (x: T) => Promise<R>): Promise<(R | null)[]> {
@@ -151,13 +155,14 @@ export type Recherche = {
   chargees: number;
   examinees: number;
   batiDisponibles: number;
+  diagnostics: string | null;
   complete: boolean;
   tolerance: number;
 };
 
 /**
  * Cherche les parcelles de la commune dont la surface est proche du terrain annoncé,
- * puis les présente par proximité de surface et indique les données de bâti disponibles.
+ * puis compare le terrain, le bâti et les diagnostics disponibles.
  */
 export async function chercherParcelles(
   codeInsee: string,
@@ -175,25 +180,40 @@ export async function chercherParcelles(
     .sort((x, y) => Math.abs((x.contenance ?? Infinity) - a.terrain!) - Math.abs((y.contenance ?? Infinity) - a.terrain!))
     .slice(0, 60);
   let done = 0;
+  const verifier = a.type === 'maison' && proches.length > 0 &&
+    [a.habitable,a.dpe,a.ges,a.kwh,a.co2,a.dateDpe].some(v => v != null);
+  const demande = verifier ? diagnosticsAnnonce(codeInsee, proches).catch(() => null) : null;
   const batis = await parLots(proches, 6, async (p) => {
     try { return await batiDe(p); }
     finally { onProgress?.(++done, proches.length); }
   });
 
+  const donnees = await demande;
+  let utilises = 0;
   const candidats: Candidate[] = proches.map((p, k) => {
     const officielle = p.contenance !== null && Number.isFinite(p.contenance) && p.contenance > 0;
     const terrain = officielle ? p.contenance! : geometryAreaM2(p.geometry);
     const b = batis[k];
+    const d = donnees?.parParcelle.get(p.idu);
+    const diagnostic = comparerDiagnostic(a, d ?? null);
+    if (diagnostic.criteres.length) utilises++;
     const comparaison = concordance({
+      principale: b?.principale, emprise: a.emprise, diagnostic,
       terrain, terrainAnnonce: a.terrain!, tolerance, type: a.type,
       bati: b?.bati ?? null, habitable: a.habitable, contenanceOfficielle: officielle,
     });
+    if (verifier && !diagnostic.criteres.length) comparaison.criteres.push({
+      nom: 'Diagnostic ADEME', etat: 'inconnu', detail: d === null ? 'Plusieurs diagnostics possibles.' : 'Aucun diagnostic comparable trouvé.',
+    });
     return { parcel: p, terrain, bati: b?.bati ?? null, hauteurMax: b?.hauteur ?? null, distance: null, ...comparaison };
   });
-  // Trier uniquement par proximité de surface, sans bonus lié à une estimation
-  // de l'habitable, à une adresse supposée ou à des photos.
+  // Appliquer tous les critères avant la limite des 20 résultats.
   candidats.sort((x, y) => y.score - x.score || x.parcel.idu.localeCompare(y.parcel.idu));
   return {
+    diagnostics: !verifier ? null : !donnees ? 'ADEME indisponible. Tri selon le terrain et le bâti.' :
+      'Diagnostic comparable pour ' + utilises + ' parcelle(s) sur ' + proches.length + '. ' +
+      (donnees.partiel ? 'Données ADEME partielles. ' : '') +
+      'Un point d’adresse dans le contour reste un indice à vérifier.',
     candidats: candidats.slice(0, 20),
     total: lot.total ?? (lot.complete ? lot.parcelles.length : null),
     chargees: lot.parcelles.length,

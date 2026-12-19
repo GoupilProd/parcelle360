@@ -12,6 +12,13 @@ export type Annonce = {
   surfacesHabitables?: number[];
   adresse?: string | null;
   dpe?: string | null;
+  ges?: string | null;
+  kwh?: number | null;
+  co2?: number | null;
+  dateDpe?: string | null; // AAAA-MM-JJ
+  emprise?: number | null; // emprise du bâtiment principal, jamais la surface de plancher
+  conflitsDpe?: string[];
+
 };
 
 const nombre = (s: string) => Number(s.replace(/[\s\u00a0\u202f]/g, '').replace(/\.(?=\d{3}(?:\D|$))/g, '').replace(',', '.'));
@@ -88,9 +95,71 @@ export function lireAnnonce(texte: string): Annonce {
   const adresseLigne = lieux.find(l => /^(?:adresse du bien|adresse du logement|adresse de la maison|adresse du terrain)\s*:/i.test(l));
   const adressePossible = lieux.find(l => adresseComplete(l) && /\b(rue|avenue|boulevard|allée|chemin|impasse|route|place|quai|cours|passage)\b/i.test(l));
   const adresse = adresseLigne?.replace(/^[^:]+:\s*/, '')?.trim() ?? adressePossible ?? null;
-  const dpe = t.match(/\b(?:DPE|classe énergie|classe énergétique)\s*:?\s*([A-G])\b/i)?.[1]?.toUpperCase() ?? null;
+  const energie = lireEnergie(t);
+  const emprises = surfaces([
+    new RegExp(`(?:emprise au sol(?: (?:de la maison|du bâtiment))?|surface bâtie au sol)\\s*:?\\s*(?:de\\s*)?${M2}`, 'g'),
+  ]);
   return { type, terrain: terrain && terrain > 0 ? terrain : null, habitable: habitable && habitable > 0 ? habitable : null,
-    pieces: pm ? Number(pm[1]) : null, prix: prixM ? nombre(prixM[1]) : null, codePostal, ville, adresse, dpe, surfacesTerrain, surfacesHabitables };
+    pieces: pm ? Number(pm[1]) : null, prix: prixM ? nombre(prixM[1]) : null, codePostal, ville, adresse,
+    ...energie, emprise: emprises.length === 1 ? emprises[0] : null, surfacesTerrain, surfacesHabitables };
+}
+
+
+/** Dates explicites uniquement ; pas de correction automatique d'une date impossible. */
+export function dateDpeISO(s: string): string | null {
+  const clean = s.trim();
+  const iso = clean.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const fr = clean.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/);
+  if (!iso && !fr) return null;
+  const [y, m, d] = iso ? iso.slice(1).map(Number) : [Number(fr![3]), Number(fr![2]), Number(fr![1])];
+  if (y < 2006 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d
+    ? date.toISOString().slice(0, 10) : null;
+}
+
+function classesExplicites(t: string, label: string): string[] {
+  const out = new Set<string>();
+  const lignes = t.split(/\r?\n/);
+  const re = new RegExp(`(?<![a-zà-ÿ])(?:${label})[ \\t]*(?:[:=–-][ \\t]*)?([A-G])(?=$|[^a-zà-ÿ])`, 'gi');
+  const labelSeul = new RegExp(`^(?:${label})[ \\t]*:?$`, 'i');
+  const suiteAmbigue = /^[ \t]*(?:(?:[,;/–-]|ou|à|et)?[ \t]*[A-G](?:$|[^a-zà-ÿ]))/i;
+  for (let i = 0; i < lignes.length; i++) {
+    const ligne = lignes[i].trim();
+    // Une échelle (A à G, A B C...) n'est pas une étiquette sélectionnée.
+    for (const m of ligne.matchAll(re)) {
+      if (/^[a-g]$/.test(m[1]) && /^\s+\p{L}/u.test(ligne.slice(m.index! + m[0].length))) continue;
+      if (suiteAmbigue.test(ligne.slice(m.index! + m[0].length))) continue;
+      if (/^[A-G]$/i.test(lignes[i + 1]?.trim() ?? '')) continue;
+      out.add(m[1].toUpperCase());
+    }
+    if (labelSeul.test(ligne) && /^[A-G]$/i.test(lignes[i + 1]?.trim() ?? '')
+      && !/^[A-G](?:\s|$)/i.test(lignes[i + 2]?.trim() ?? '')) {
+      out.add(lignes[i + 1].trim().toUpperCase());
+    }
+  }
+  return [...out];
+}
+
+export function lireEnergie(texte: string): Pick<Annonce, 'dpe' | 'ges' | 'kwh' | 'co2' | 'dateDpe' | 'conflitsDpe'> {
+  const t = isolerTexteAnnonce(texte).texte.replace(/[\u00a0\u202f]/g, ' ');
+  const dpe = classesExplicites(t, 'DPE|classe (?:énergie|energie|énergétique|energetique)|étiquette (?:énergie|energie|énergétique|energetique|DPE)|diagnostic de performance énergétique');
+  const ges = classesExplicites(t, 'GES|classe (?:climat|GES)|étiquette (?:climat|GES)|émissions? de gaz à effet de serre');
+  // Seules des valeurs suivies des unités par m² (jamais un coût annuel ni une consommation totale).
+  // Les plages de valeurs sont ignorées ; plusieurs valeurs distinctes nécessitent une correction.
+  const valeurs = (pattern: RegExp) => [...new Set([...t.matchAll(pattern)]
+    .filter(m => !/énergie finale\s*[:=]?\s*$/i.test(t.slice(Math.max(0, m.index! - 30), m.index!)))
+    .filter(m => !/(?:\d\s*(?:à|[-–—])\s*)$/i.test(t.slice(Math.max(0, m.index! - 18), m.index!)))
+    .map(m => nombre(m[1])).filter(n => Number.isFinite(n) && n >= 0))];
+  const kwh = valeurs(/(?<![\d.,])(\d{1,3}(?:[ .]\d{3})*(?:[.,]\d+)?|\d{4,}(?:[.,]\d+)?)\s*kwh\s*(?:ep\s*)?(?:\/|par\s+)\s*m[²2](?:\s*\/?\s*an)?/gi);
+  const co2 = valeurs(/(?<![\d.,])(\d{1,3}(?:[ .]\d{3})*(?:[.,]\d+)?|\d{4,}(?:[.,]\d+)?)\s*kg\s*(?:eq\.?\s*)?co[₂2]\s*(?:éq\.?\s*|eq\.?\s*)?(?:\/|par\s+)\s*m[²2](?:\s*\/?\s*an)?/gi);
+  const dates = [...new Set([...t.matchAll(/\b(?:date (?:(?:de réalisation|d['’]établissement) (?:du diagnostic(?: énergétique| de performance énergétique)?|du DPE)|du diagnostic(?: énergétique| de performance énergétique)?|du DPE)|DPE (?:du|réalisé|établi|effectué)(?: le)?|diagnostic (?:réalisé|établi)(?: le)?)\s*[:=]?\s*(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{4}|\d{4}-\d{2}-\d{2})\b/gi)]
+    .map(m => dateDpeISO(m[1])).filter((v): v is string => !!v))];
+  const conflitsDpe = ([[dpe,'Classe énergie'], [ges,'Classe climat'], [kwh,'Consommation'], [co2,'Émissions'], [dates,'Date du DPE']] as const)
+    .filter(([items]) => items.length > 1).map(([,label]) => label);
+  return { dpe: dpe.length === 1 ? dpe[0] : null, ges: ges.length === 1 ? ges[0] : null,
+    kwh: kwh.length === 1 ? kwh[0] : null, co2: co2.length === 1 ? co2[0] : null,
+    dateDpe: dates.length === 1 ? dates[0] : null, conflitsDpe };
 }
 
 export function adresseComplete(s: string): boolean {
