@@ -9,6 +9,8 @@
 // Aucune donnée nominative n'existe dans DVF ; les réponses ne doivent pas être
 // indexées par les moteurs de recherche (conditions de réutilisation DVF).
 
+import { analyserAnnonce } from './assistant.js';
+
 const DVF = 'https://app.dvf.etalab.gouv.fr/api/mutations3';
 const APICARTO = 'https://apicarto.ign.fr/api/cadastre/division';
 const DAY = 86400;
@@ -30,6 +32,7 @@ export default {
       if (url.pathname === '/robots.txt') {
         return new Response('User-agent: *\nDisallow: /\n', { headers: { 'Content-Type': 'text/plain' } });
       }
+      if (url.pathname === '/v1/assistant/annonce') return await analyserAnnonce(request, env);
       if (url.pathname === '/v1/ventes') return await ventes(url, ctx);
       return json({ erreur: 'Route inconnue' }, 404);
     } catch (e) {
@@ -312,3 +315,4 @@ function quantile(vals, q) {
   const hi = Math.ceil(pos);
   return s[lo] + (s[hi] - s[lo]) * (pos - lo);
 }
+

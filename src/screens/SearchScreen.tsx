@@ -90,7 +90,7 @@ export function SearchScreen({ onPickPlace, onPickParcel, onClose, initialMode =
       {mode === 'ventes' ? (
         <CriteresView onShowOnMap={onPickPlace} />
       ) : mode === 'annonce' ? (
-        <AnnonceView onPickParcel={onPickParcel} sharedUrl={sharedUrl} onSharedHandled={onSharedHandled} />
+        <AnnonceView onPickPlace={onPickPlace} onPickParcel={onPickParcel} sharedUrl={sharedUrl} onSharedHandled={onSharedHandled} />
       ) : (
       <FlatList
         data={results}

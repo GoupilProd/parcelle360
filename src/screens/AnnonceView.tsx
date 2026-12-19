@@ -1,11 +1,12 @@
 // Retrouver la parcelle d'une annonce : on colle le texte de l'annonce, l'appli en tire la commune
 // et les surfaces, puis cherche les parcelles du cadastre qui correspondent.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnnonceBrowser } from "../components/AnnonceBrowser";
-import { PhotoRue } from "../components/PhotoRue";
-import { pointOnSurface, type LngLat } from "../geo/geometry";
+import { type LngLat } from "../geo/geometry";
+import { extraitsIA, verifierAdressePubliee } from "../api/assistant";
+import { adresseComplete } from "../geo/annonceIndices";
+import type { Place } from "../api/geocode";
 import {
-  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -38,6 +39,7 @@ import { Segment } from "./CriteresView";
 
 type Props = {
   onPickParcel: (p: Parcel) => void;
+  onPickPlace: (p: Place) => void;
   sharedUrl?: string | null;
   onSharedHandled?: () => void;
 };
@@ -50,12 +52,23 @@ const TOLERANCES: [string, string][] = [
 
 export function AnnonceView({
   onPickParcel,
+  onPickPlace,
   sharedUrl,
   onSharedHandled,
 }: Props) {
   const [texte, setTexte] = useState("");
   const [browserUrl, setBrowserUrl] = useState<string | null>(null);
-  const [centre, setCentre] = useState<LngLat | null>(null);
+  const [adresse, setAdresse] = useState("");
+  const [adresseResultat, setAdresseResultat] = useState<Place | null>(null);
+  const [adresseBusy, setAdresseBusy] = useState(false);
+  const [adresseMessage, setAdresseMessage] = useState<string | null>(null);
+  const [iaBusy, setIaBusy] = useState(false);
+  const [iaMessage, setIaMessage] = useState<string | null>(null);
+  const [extraits, setExtraits] = useState<string[]>([]);
+  const version = useRef(0);
+  const adresseVersion = useRef(0);
+  const iaVersion = useRef(0);
+  const rechercheVersion = useRef(0);
   const [luDepuis, setLuDepuis] = useState<string | null>(null);
   const [lu, setLu] = useState<Annonce | null>(null);
   const [type, setType] = useState<"maison" | "terrain">("maison");
@@ -70,13 +83,39 @@ export function AnnonceView({
   const [res, setRes] = useState<Recherche | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const changerTexte = (value: string) => {
+    version.current++;
+    iaVersion.current++;
+    adresseVersion.current++;
+    rechercheVersion.current++;
+    setTexte(value);
+    setLu(null);
+    setLuDepuis(null);
+    setAdresse("");
+    setAdresseResultat(null);
+    setAdresseMessage(null);
+    setAdresseBusy(false);
+    setExtraits([]);
+    setIaMessage(null);
+    setIaBusy(false);
+    setRes(null);
+    setError(null);
+    setBusy(false);
+    setProgress(null);
+    setTerrain("");
+    setHabitable("");
+    setCommuneQ("");
+    setCommune(null);
+    setCommunes([]);
+  };
+
   const lien = texte.match(/https?:\/\/[^\s"'<>]+/i)?.[0] ?? null;
   const lienSeul = !!lien && texte.replace(lien, "").trim().length < 40;
 
   // Annonce partagée depuis une autre appli (Leboncoin → Partager → Parcelle360)
   useEffect(() => {
     if (!sharedUrl) return;
-    setTexte(sharedUrl);
+    changerTexte(sharedUrl);
     const u = sharedUrl.match(/https?:\/\/[^\s"'<>]+/i)?.[0];
     if (u) setBrowserUrl(u);
     onSharedHandled?.();
@@ -89,24 +128,26 @@ export function AnnonceView({
       setCommunes([]);
       return;
     }
-    const t = setTimeout(
-      () =>
-        communesPour(q)
-          .then(setCommunes)
-          .catch(() => setCommunes([])),
-      350,
-    );
-    return () => clearTimeout(t);
+    let actif = true;
+    const t = setTimeout(() => communesPour(q)
+      .then(list => { if (actif) setCommunes(list); })
+      .catch(() => { if (actif) setCommunes([]); }), 350);
+    return () => { actif = false; clearTimeout(t); };
   }, [communeQ, commune]);
 
   const lire = () => appliquer(lireAnnonce(texte), null, null);
 
   const appliquer = async (
     a: Annonce,
-    c: LngLat | null,
+    _c: LngLat | null,
     source: string | null,
   ) => {
-    setCentre(c);
+    const id = ++version.current;
+    adresseVersion.current++;
+    setAdresse(a.adresse ?? "");
+    setAdresseResultat(null);
+    setAdresseBusy(false);
+    setAdresseMessage(null);
     setLuDepuis(source);
     setLu(a);
     setRes(null);
@@ -120,6 +161,7 @@ export function AnnonceView({
     if (q) {
       try {
         const list = await communesPour(q);
+        if (id !== version.current) return;
         // Si la ville et le code postal désignent une seule commune, on la prend directement
         const exact = list.filter(
           (c) =>
@@ -134,6 +176,44 @@ export function AnnonceView({
     }
   };
 
+  const verifier = async () => {
+    const id = ++adresseVersion.current;
+    setAdresseBusy(true);
+    setAdresseResultat(null);
+    setAdresseMessage(null);
+    try {
+      const p = await verifierAdressePubliee(adresse);
+      if (id !== adresseVersion.current) return;
+      setAdresseResultat(p);
+      if (!p) setAdresseMessage("Aucune correspondance exacte dans la Base Adresse Nationale. Vérifiez le numéro, la voie, le code postal et la commune.");
+    } catch {
+      if (id === adresseVersion.current) setAdresseMessage("La Base Adresse Nationale ne répond pas. Réessayez plus tard.");
+    } finally { if (id === adresseVersion.current) setAdresseBusy(false); }
+  };
+
+  const analyserIA = async () => {
+    const id = ++iaVersion.current;
+    setIaBusy(true);
+    setExtraits([]);
+    setIaMessage(null);
+    try {
+      const items = await extraitsIA(texte);
+      if (id !== iaVersion.current) return;
+      setExtraits(items);
+      if (!items.length) setIaMessage("Aucun extrait complémentaire trouvé. Vous pouvez ajuster les critères à la main.");
+    } catch {
+      if (id === iaVersion.current) setIaMessage("IA distante non disponible. La lecture locale et la vérification d’adresse restent utilisables.");
+    } finally { if (id === iaVersion.current) setIaBusy(false); }
+  };
+
+  useEffect(() => {
+    rechercheVersion.current++;
+    setRes(null);
+    setError(null);
+    setBusy(false);
+    setProgress(null);
+  }, [commune, type, terrain, habitable, tol]);
+
   const num = (v: string) => {
     const x = Number(v.replace(/\s/g, "").replace(",", "."));
     return Number.isFinite(x) && x > 0 ? Math.round(x) : null;
@@ -141,6 +221,7 @@ export function AnnonceView({
 
   const lancer = async () => {
     if (!commune || !num(terrain)) return;
+    const id = ++rechercheVersion.current;
     setBusy(true);
     setError(null);
     setRes(null);
@@ -158,17 +239,16 @@ export function AnnonceView({
           ville: null,
         },
         Number(tol),
-        (d, t) => setProgress([d, t]),
-        centre,
+        (d, t) => { if (id === rechercheVersion.current) setProgress([d, t]); },
+        null,
       );
-      setRes(r);
+      if (id === rechercheVersion.current) setRes(r);
     } catch {
-      setError(
+      if (id === rechercheVersion.current) setError(
         "Le cadastre ne répond pas pour le moment. Réessayez dans un instant.",
       );
     } finally {
-      setBusy(false);
-      setProgress(null);
+      if (id === rechercheVersion.current) { setBusy(false); setProgress(null); }
     }
   };
 
@@ -178,16 +258,14 @@ export function AnnonceView({
       keyboardShouldPersistTaps="handled"
     >
       <Text style={ui.sub}>
-        Une annonce de maison ou de terrain (Leboncoin, SeLoger…) ? Collez son
-        texte : l'appli cherche dans le cadastre les parcelles de la commune qui
-        ont la même surface.
+        Collez ou partagez une annonce (Leboncoin, SeLoger…). Lisez ses indices, vérifiez une adresse publiée ou comparez les surfaces avec le cadastre.
       </Text>
 
       <Card style={{ gap: 10 }}>
         <Eyebrow>1. L'ANNONCE</Eyebrow>
         <TextInput
           value={texte}
-          onChangeText={setTexte}
+          onChangeText={changerTexte}
           multiline
           placeholder={
             "Collez ici le titre, le prix, la ville et les critères de l'annonce.\nEx. : Maison 5 pièces 120 m² · Le Rheu 35650 · Surface du terrain 486 m²"
@@ -207,7 +285,7 @@ export function AnnonceView({
         )}
         {!lienSeul && (
           <Button
-            title="Lire le texte collé"
+            title="Extraire les indices (lecture locale)"
             variant="secondary"
             disabled={texte.trim().length < 5}
             onPress={lire}
@@ -218,6 +296,34 @@ export function AnnonceView({
             Astuce : dans l'appli Leboncoin, touchez Partager puis Parcelle360
             sur une annonce, elle s'ouvrira directement ici.
           </Text>
+        )}
+        {!lienSeul && texte.trim().length >= 10 && (
+          <>
+            <Note>Facultatif : l'IA distante peut repérer les passages utiles du texte. Le bouton envoie jusqu’à 6 000 caractères à Cloudflare, après retrait automatique des liens, e-mails et numéros de téléphone courants. Ne collez pas de données personnelles.</Note>
+            <Button title={iaBusy ? "Analyse en cours…" : "Repérer les indices avec l’IA"} variant="secondary" disabled={iaBusy} onPress={analyserIA} />
+            {iaMessage && <Note>{iaMessage}</Note>}
+            {extraits.length > 0 && (
+              <Card style={{ gap: 6 }}>
+                <Text style={styles.label}>Passages repérés par l’IA</Text>
+                {extraits.map((e, i) => <Text key={i} style={ui.sub}>« {e} »</Text>)}
+                <Note>Ces extraits proviennent du texte. Vérifiez le lien avec le bien avant de les utiliser.</Note>
+                <Button title="Compléter les critères" variant="secondary" onPress={() => {
+                  const complement = lireAnnonce(extraits.join("\n"));
+                  const base = lireAnnonce(texte);
+                  appliquer({...base, type: complement.type ?? base.type, terrain: complement.terrain ?? base.terrain,
+                    habitable: complement.habitable ?? base.habitable, pieces: complement.pieces ?? base.pieces,
+                    prix: complement.prix ?? base.prix, ville: complement.ville ?? base.ville,
+                    codePostal: complement.codePostal ?? base.codePostal, dpe: complement.dpe ?? base.dpe}, null, luDepuis);
+                }} />
+              </Card>
+            )}
+          </>
+        )}
+        {lu && (
+          <View style={{gap: 5}}>
+            <Text style={styles.label}>Indices lus dans le texte</Text>
+            <Text style={ui.sub}>{[lu.type, lu.ville, lu.codePostal, lu.pieces ? lu.pieces + " pièces" : null, lu.dpe ? "DPE " + lu.dpe : null, lu.prix ? lu.prix.toLocaleString("fr-FR") + " €" : null].filter(Boolean).join(" · ") || "Aucun indice certain"}</Text>
+          </View>
         )}
         {luDepuis && (
           <Note>
@@ -239,8 +345,29 @@ export function AnnonceView({
         )}
       </Card>
 
+      <Card style={{gap: 10}}>
+        <Text style={ui.h2}>Adresse du bien publiée ?</Text>
+        <Text style={ui.sub}>Si l’annonce indique une adresse complète, vérifiez-la sur la carte. Ne saisissez pas l’adresse de l’agence.</Text>
+        <TextInput value={adresse} onChangeText={(v) => {
+          adresseVersion.current++;
+          setAdresse(v); setAdresseResultat(null); setAdresseMessage(null); setAdresseBusy(false);
+        }} placeholder="N° voie, code postal commune" placeholderTextColor={colors.textMuted} style={styles.input}
+          accessibilityLabel="Adresse complète publiée dans l’annonce" />
+        <Button title={adresseBusy ? "Vérification…" : "Confirmer l’adresse publiée et vérifier"} disabled={adresseBusy || !adresseComplete(adresse)} onPress={verifier} />
+        {adresseMessage && <Note>{adresseMessage}</Note>}
+        {adresseResultat && (
+          <View style={{gap: 6}}>
+            <Text style={styles.label}>Adresse trouvée dans la BAN</Text>
+            <Text style={ui.sub}>{adresseResultat.label}</Text>
+            <Note>La BAN confirme l'existence de cette adresse, pas que le bien est effectivement à vendre à cet endroit.</Note>
+            <Button title="Voir l’adresse sur la carte" onPress={() => onPickPlace(adresseResultat)} />
+          </View>
+        )}
+      </Card>
+
       <Card style={{ gap: 12 }}>
         <Eyebrow>2. VÉRIFIEZ LES INFORMATIONS</Eyebrow>
+        <Note>Pas d'adresse publique ? Comparez les caractéristiques cadastrales. Les résultats ne prouvent pas la localisation du logement.</Note>
         <Segment
           options={[
             ["maison", "Maison"],
@@ -296,7 +423,7 @@ export function AnnonceView({
               >
                 {commune.nom} ({commune.codePostal})
               </Text>
-              <Pressable onPress={() => setCommune(null)} hitSlop={10}>
+              <Pressable onPress={() => { version.current++; setCommune(null); }} hitSlop={10}>
                 <Text style={{ color: colors.primary, fontWeight: "700" }}>
                   Changer
                 </Text>
@@ -306,7 +433,7 @@ export function AnnonceView({
             <>
               <TextInput
                 value={communeQ}
-                onChangeText={setCommuneQ}
+                onChangeText={(v) => { version.current++; setCommuneQ(v); }}
                 style={styles.input}
                 placeholder="Nom ou code postal"
                 placeholderTextColor={colors.textMuted}
@@ -315,7 +442,7 @@ export function AnnonceView({
                 <Pressable
                   key={c.code}
                   style={styles.suggestion}
-                  onPress={() => setCommune(c)}
+                  onPress={() => { version.current++; setCommune(c); }}
                 >
                   <Text style={{ fontSize: 15, color: colors.text }}>
                     {c.nom}{" "}
@@ -335,9 +462,9 @@ export function AnnonceView({
           <Segment options={TOLERANCES} value={tol} onChange={setTol} />
         </View>
         <Button
-          title="Chercher la parcelle"
+          title="Comparer les surfaces"
           onPress={lancer}
-          disabled={busy || !commune || !num(terrain)}
+          disabled={busy || lu?.type === "appartement" || !commune || !num(terrain)}
         />
       </Card>
 
@@ -357,7 +484,7 @@ export function AnnonceView({
           <Text style={ui.h2}>
             {res.total === 0
               ? "Aucune parcelle de cette surface"
-              : `${res.total} parcelle${res.total > 1 ? "s" : ""} de cette surface${res.total > res.candidats.length ? `, les ${res.candidats.length} plus probables` : ""}`}
+              : `${res.total} parcelle${res.total > 1 ? "s" : ""} de cette surface${res.total > res.candidats.length ? `, les ${res.candidats.length} mieux classées` : ""}`}
           </Text>
           {res.total === 0 && (
             <Note>
@@ -375,13 +502,12 @@ export function AnnonceView({
           {res.candidats.map((c) => {
             const niveau =
               c.score >= 85
-                ? ["Très probable", colors.greenDark, colors.greenSoft]
+                ? ["Critères proches", colors.greenDark, colors.greenSoft]
                 : c.score >= 60
-                  ? ["Possible", "#7A4700", "#FFF1DB"]
-                  : ["Peu probable", colors.textMuted, "#F1F5F3"];
+                  ? ["Concordance partielle", "#7A4700", "#FFF1DB"]
+                  : ["Peu d’indices", colors.textMuted, "#F1F5F3"];
             return (
               <View key={c.parcel.idu} style={styles.cand}>
-                <PhotoRue point={pointOnSurface(c.parcel.geometry)} />
                 <Pressable
                   style={{
                     flexDirection: "row",
@@ -436,35 +562,14 @@ export function AnnonceView({
                         {r}
                       </Text>
                     ))}
-                    <Pressable
-                      onPress={() => ouvrirGoogleMaps(c.parcel)}
-                      hitSlop={8}
-                      style={styles.gmaps}
-                      accessibilityRole="link"
-                      accessibilityLabel={`Ouvrir la parcelle ${parcelLabel(c.parcel)} dans Google Maps`}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 14,
-                          fontWeight: "700",
-                          color: colors.primary,
-                        }}
-                      >
-                        Voir dans Google Maps ↗
-                      </Text>
-                    </Pressable>
+
                   </View>
                 </Pressable>
               </View>
             );
           })}
           {res.candidats.length > 0 && (
-            <Note>
-              Comparez la photo de rue avec celles de l'annonce (façade, toit,
-              portail). Touchez une parcelle pour la voir sur la carte et sa
-              photo aérienne (bouton Satellite), ou la photo pour l'ouvrir en
-              grand dans Panoramax.
-            </Note>
+            <Note>Ce classement compare uniquement les caractéristiques publiques du terrain et du bâti. Il ne confirme aucune adresse de l’annonce. Des biens peuvent partager les mêmes surfaces.</Note>
           )}
           <Source>
             Recherche sur la surface cadastrale (Parcellaire Express, IGN) et le
@@ -486,21 +591,12 @@ export function AnnonceView({
               // adresse illisible
             }
             setBrowserUrl(null);
-            appliquer(a, a.centre, host);
+            changerTexte(a.texte);
+            appliquer(a, null, host);
           }}
         />
       )}
     </ScrollView>
-  );
-}
-
-/** Ouvre Google Maps (appli ou site) centré sur la parcelle. */
-function ouvrirGoogleMaps(p: Parcel) {
-  const pt = pointOnSurface(p.geometry);
-  if (!pt) return;
-  const q = `${pt[1].toFixed(6)},${pt[0].toFixed(6)}`;
-  Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${q}`).catch(
-    () => {},
   );
 }
 

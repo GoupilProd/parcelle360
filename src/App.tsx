@@ -144,7 +144,7 @@ function Root() {
               />
             )}
             {tab === 'plus' && plusPage === 'assistant' && (
-              <AssistantScreen parcel={parcel} data={data} backLabel="Plus" onBack={() => setPlusPage('menu')} />
+              <AssistantScreen onAnnonce={() => { setOverlay(null); setSearchMode('annonce'); setTab('recherche'); }} parcel={parcel} data={data} backLabel="Plus" onBack={() => setPlusPage('menu')} />
             )}
           </View>
         )}
@@ -173,7 +173,7 @@ function Root() {
               />
             )}
             {overlay === 'assistant' && (
-              <AssistantScreen parcel={parcel} data={data} backLabel="Fiche" onBack={() => setOverlay('fiche')} />
+              <AssistantScreen onAnnonce={() => { setOverlay(null); setSearchMode('annonce'); setTab('recherche'); }} parcel={parcel} data={data} backLabel="Fiche" onBack={() => setOverlay('fiche')} />
             )}
             {overlay === 'division' && (
               <DivisionScreen
