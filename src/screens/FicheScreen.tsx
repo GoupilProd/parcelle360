@@ -69,7 +69,7 @@ export function FicheScreen({ parcel, data, onBack, onDivision, onMeasure, onAss
   const comp = useComparateur();
   const zoning = data?.zoning.status === 'ok' ? data.zoning.data : null;
   const [ces, setCes] = useState<number | null>(null);
-  useEffect(() => setCes(null), [parcel.idu]);
+
   const cesValue = ces ?? defaultCes(zoning);
 
   const address = data?.address.status === 'ok' ? data.address.data : null;

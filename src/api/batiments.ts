@@ -1,6 +1,6 @@
 // Bâtiments de la BD TOPO (IGN) via le service WFS de la Géoplateforme,
 // puis calcul de la surface bâtie à l'intérieur de la parcelle.
-import intersect from '@turf/intersect';
+import { intersect } from '@turf/intersect';
 import { featureCollection, feature } from '@turf/helpers';
 import { getJson, qs } from './http';
 import { bbox, geometryAreaM2, polygonsOf } from '../geo/geometry';

@@ -1,6 +1,6 @@
 import { useBottomScroll } from '../components/BottomScroll';
 // Assistant foncier : questions guidées sur la parcelle sélectionnée, réponses tirées des données publiques.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { parcelLabel, type Parcel } from '../api/cadastre';
@@ -25,7 +25,7 @@ export function AssistantScreen({ parcel, data, onBack, backLabel, onAnnonce }: 
   const [texte, setTexte] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [asked, setAsked] = useState('');
-  useEffect(() => { setQ(null); setTexte(''); setMessage(null); setAsked(''); }, [parcel?.idu]);
+
   const demander = () => {
     const identifiee = questionAssociee(texte);
     if (!texte.trim()) return;

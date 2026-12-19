@@ -59,14 +59,19 @@ function Root() {
   const incoming = useIncomingShare();
 
   // Une annonce partagée depuis une autre appli (Leboncoin → Partager → Parcelle360)
-  useEffect(() => {
-    const p = incoming.sharedPayloads.find((x) => x.shareType === 'url' || x.shareType === 'text');
-    if (!p?.value) return;
-    setOverlay(null);
-    setSearchMode('annonce');
-    setSharedUrl(p.value);
-    setTab('recherche');
-  }, [incoming.sharedPayloads]);
+  const incomingValue = incoming.sharedPayloads.find(x => x.shareType === 'url' || x.shareType === 'text')?.value || null;
+  const [previousShare, setPreviousShare] = useState<string | null>(null);
+  const [shareNumber, setShareNumber] = useState(0);
+  if (incomingValue !== previousShare) {
+    setPreviousShare(incomingValue);
+    if (incomingValue) {
+      setOverlay(null);
+      setSearchMode('annonce');
+      setSharedUrl(incomingValue);
+      setShareNumber(shareNumber + 1);
+      setTab('recherche');
+    }
+  }
   const [favPage, setFavPage] = useState<'liste' | 'comparer'>('liste');
   const [plusPage, setPlusPage] = useState<'menu' | 'alertes' | 'assistant'>('menu');
   const { nouvellesTotal } = useAlertes();
@@ -121,7 +126,7 @@ function Root() {
           <View style={panelStyle}>
             {tab === 'recherche' && (
               <SearchScreen
-                key={searchMode}
+                key={searchMode + shareNumber}
                 initialMode={searchMode}
                 sharedUrl={sharedUrl}
                 onSharedHandled={() => {
@@ -160,7 +165,7 @@ function Root() {
               />
             )}
             {tab === 'plus' && plusPage === 'assistant' && (
-              <AssistantScreen onAnnonce={() => { setOverlay(null); setSearchMode('annonce'); setTab('recherche'); }} parcel={parcel} data={data} backLabel="Plus" onBack={() => setPlusPage('menu')} />
+              <AssistantScreen key={parcel?.idu} onAnnonce={() => { setOverlay(null); setSearchMode('annonce'); setTab('recherche'); }} parcel={parcel} data={data} backLabel="Plus" onBack={() => setPlusPage('menu')} />
             )}
           </View>
           </ScrollSlot.Provider>
@@ -169,7 +174,7 @@ function Root() {
           <ScrollSlot.Provider value={overlayScroll}>
           <View style={panelStyle}>
             {overlay === 'fiche' && (
-              <FicheScreen
+              <FicheScreen key={parcel.idu}
                 parcel={parcel}
                 data={data}
                 onBack={() => setOverlay(null)}
@@ -191,7 +196,7 @@ function Root() {
               />
             )}
             {overlay === 'assistant' && (
-              <AssistantScreen onAnnonce={() => { setOverlay(null); setSearchMode('annonce'); setTab('recherche'); }} parcel={parcel} data={data} backLabel="Fiche" onBack={() => setOverlay('fiche')} />
+              <AssistantScreen key={parcel?.idu} onAnnonce={() => { setOverlay(null); setSearchMode('annonce'); setTab('recherche'); }} parcel={parcel} data={data} backLabel="Fiche" onBack={() => setOverlay('fiche')} />
             )}
             {overlay === 'division' && (
               <DivisionScreen

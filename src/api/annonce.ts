@@ -5,16 +5,16 @@
 // La surface habitable n'est jamais déduite d'une emprise ou du nombre d'étages.
 import { associer, diagnosticsAnnonce } from './diagnosticsAnnonce';
 import { comparerDiagnostic, pistesEnergie, rechercheEnergie } from '../geo/diagnosticAnnonce';
-import intersect from '@turf/intersect';
+import { intersect } from '@turf/intersect';
 import { feature, featureCollection } from '@turf/helpers';
 import { getJson, qs } from './http';
 import { parcelAt, toParcel, type Parcel } from './cadastre';
 import { fixAxis, pointInGeometry } from './calques';
 import { geometryAreaM2, polygonsOf, type LngLat } from '../geo/geometry';
-
-export { lireAnnonce, type Annonce, type TypeAnnonce } from '../geo/annonceIndices';
 import type { Annonce } from '../geo/annonceIndices';
 import { concordance, nombreResultats, pageComplete, type Critere, type Niveau } from '../geo/concordance';
+
+export { lireAnnonce, type Annonce, type TypeAnnonce } from '../geo/annonceIndices';
 
 export type Commune = { code: string; nom: string; codePostal: string };
 

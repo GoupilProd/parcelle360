@@ -37,11 +37,8 @@ export function SearchScreen({ onPickPlace, onPickParcel, onClose, initialMode =
 
   useEffect(() => {
     const q = text.trim();
-    const id = ++seq.current;
-    setError(null);
-    setResults([]);
-    setParcel(null);
-    setBusy(false);
+    const id = seq.current;
+    let active = true;
     if (q.length < 3) return;
     const t = setTimeout(async () => {
       setBusy(true);
@@ -50,15 +47,15 @@ export function SearchScreen({ onPickPlace, onPickParcel, onClose, initialMode =
           searchPlaces(q).catch(() => [] as Place[]),
           parseParcelQuery(q) ? searchParcel(q).catch(() => null) : Promise.resolve(null),
         ]);
-        if (id !== seq.current) return;
+        if (!active || id !== seq.current) return;
         setResults(places);
         setParcel(p);
         if (!places.length && !p) setError('Aucun résultat. Essayez une adresse complète ou « Commune Section Numéro ».');
       } finally {
-        if (id === seq.current) setBusy(false);
+        if (active && id === seq.current) setBusy(false);
       }
     }, 350);
-    return () => clearTimeout(t);
+    return () => { active = false; clearTimeout(t); };
   }, [text]);
 
   return (
@@ -79,7 +76,15 @@ export function SearchScreen({ onPickPlace, onPickParcel, onClose, initialMode =
           <TextInput
             autoFocus
             value={text}
-            onChangeText={setText}
+            onChangeText={value => {
+              if (value === text) return;
+              seq.current++;
+              setText(value);
+              setError(null);
+              setResults([]);
+              setParcel(null);
+              setBusy(false);
+            }}
             placeholder="Adresse, commune ou parcelle"
             placeholderTextColor={colors.textMuted}
             style={styles.input}

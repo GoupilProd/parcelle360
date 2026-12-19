@@ -1,4 +1,4 @@
-import { createElement, useEffect, useState, type ComponentType } from 'react';
+import { createElement, memo, useEffect, useMemo, useState, type ComponentType } from 'react';
 import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView as RNWebView, type WebViewProps } from 'react-native-webview';
@@ -8,7 +8,11 @@ import type { Palette } from '../theme';
 const WebView = RNWebView as unknown as ComponentType<WebViewProps>;
 type Props = { url: string; onUnavailable: () => void };
 
-function PanoramaFrame({ url, onUnavailable, interactive }: Props & { interactive: boolean }) {
+const PanoramaFrame = memo(function PanoramaFrame({ url, onUnavailable, interactive, onReady }: Props & {
+  interactive: boolean; onReady?: (ready: boolean) => void;
+}) {
+  const source = useMemo(() => ({uri:url}), [url]);
+  const ready = () => { setLoading(false); onReady?.(true); };
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const [loading, setLoading] = useState(true);
@@ -26,11 +30,11 @@ function PanoramaFrame({ url, onUnavailable, interactive }: Props & { interactiv
         createElement('iframe', {
           src: url, title: 'Panorama Google Street View', tabIndex: interactive ? 0 : -1,
           style: { width: '100%', height: '100%', border: 0, pointerEvents: interactive ? 'auto' : 'none' },
-          onLoad: () => setLoading(false), onError: onUnavailable,
+          onLoad: ready, onError: onUnavailable,
         }) :
-        <WebView source={{ uri: url }} style={styles.full} focusable={interactive}
+        <WebView source={source} style={styles.full} focusable={interactive}
           javaScriptEnabled domStorageEnabled setSupportMultipleWindows={false}
-          onLoadEnd={() => setLoading(false)} onError={onUnavailable} onHttpError={onUnavailable}
+          onLoad={ready} onError={onUnavailable} onHttpError={onUnavailable}
           accessibilityLabel="Panorama Google Street View" />}
       {loading && <View pointerEvents="none" style={styles.loading}>
         <ActivityIndicator color={colors.primary} />
@@ -38,17 +42,21 @@ function PanoramaFrame({ url, onUnavailable, interactive }: Props & { interactiv
       </View>}
     </View>
   );
-}
+});
 
 export function GooglePanorama(props: Props) {
   const styles = useThemedStyles(makeStyles);
   const [open, setOpen] = useState(false);
+  const [previewReady, setPreviewReady] = useState(false);
   const close = () => setOpen(false);
   return (
     <>
       <Pressable accessibilityRole="button" accessibilityLabel="Explorer Google Street View en plein écran"
         onPress={() => setOpen(true)} style={styles.card}>
-        <PanoramaFrame {...props} interactive={false} />
+        {/* Si le plein écran est demandé immédiatement, interrompre l’aperçu en attente.
+            Un aperçu déjà prêt est conservé pour le retour sans rechargement. */}
+        {open && !previewReady ? <View style={styles.preview}/> :
+          <PanoramaFrame {...props} interactive={false} onReady={setPreviewReady} />}
         <Text style={styles.action}>Street View  ·  Plein écran  ↗</Text>
       </Pressable>
       {open && (

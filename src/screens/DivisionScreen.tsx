@@ -2,7 +2,7 @@ import { useBottomScroll } from '../components/BottomScroll';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import intersect from '@turf/intersect';
+import { intersect } from '@turf/intersect';
 import { feature, featureCollection } from '@turf/helpers';
 import { parcelLabel, type Parcel } from '../api/cadastre';
 import type { Building } from '../api/batiments';
@@ -36,8 +36,8 @@ export function DivisionScreen({ parcel, buildings, ces, onBack }: Props) {
   const [angle, setAngle] = useState(0);
   const [shareA, setShareA] = useState(0.5);
 
-  const shares = count === 2 ? [shareA, 1 - shareA] : Array(count).fill(1 / count);
-  const division = useMemo(() => divideParcel(parcel.geometry, angle, shares), [parcel.idu, angle, count, shareA]);
+  const shares = useMemo(() => count === 2 ? [shareA, 1 - shareA] : Array(count).fill(1 / count), [count, shareA]);
+  const division = useMemo(() => divideParcel(parcel.geometry, angle, shares), [parcel.geometry, angle, shares]);
   const official = parcel.contenance ?? geometryAreaM2(parcel.geometry);
   const computed = geometryAreaM2(parcel.geometry);
   // On ramène les surfaces des lots à la surface cadastrale officielle.
@@ -65,7 +65,7 @@ export function DivisionScreen({ parcel, buildings, ces, onBack }: Props) {
       }
       return { ...lot, geometry: lotPoly, area: lot.areaM2 * k, built, touched };
     });
-  }, [division, buildings]);
+  }, [division, buildings, k]);
 
   const crossed = buildings.filter((b) => lots.filter((l) => l.touched.includes(b.id)).length > 1);
   const smallLots = lots.filter((l) => l.area < MIN_LOT_M2);

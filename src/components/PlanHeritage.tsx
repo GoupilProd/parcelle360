@@ -8,13 +8,13 @@ import { useTheme } from '../ThemeProvider';
 import { ParcelShape } from './ParcelShape';
 
 type Feature = { geometry: GeoJSON.Geometry; properties: Record<string, unknown> };
-async function surroundings(parcel: Parcel, layer: string) {
+async function surroundings(parcel: Parcel, layer: string, signal: AbortSignal) {
   const [w,s,e,n] = bbox(parcel.geometry);
   const x = e-w, y = n-s;
   const query = qs({SERVICE:'WFS', VERSION:'2.0.0', REQUEST:'GetFeature', TYPENAMES:layer,
     OUTPUTFORMAT:'application/json', SRSNAME:'CRS:84', COUNT:100,
     BBOX:[w-x,s-y,e+x,n+y,'CRS:84'].join(',')});
-  const data = await getJson<{features:Feature[]}>('https://data.geopf.fr/wfs/ows?' + query, 10000);
+  const data = await getJson<{features:Feature[]}>('https://data.geopf.fr/wfs/ows?' + query, 10000, signal);
   return data.features.filter(f=>f.geometry).map(f=>({...f,geometry:fixAxis(f.geometry)}))
     .filter(f=>f.geometry.type==='Polygon'||f.geometry.type==='MultiPolygon');
 }
@@ -28,12 +28,13 @@ export function PlanHeritage({ parcel }: { parcel: Parcel }) {
   const [missing,setMissing] = useState(false);
   useEffect(()=>{
     let active = true;
+    const controller = new AbortController();
     const fail = () => { if(active) setMissing(true); };
-    surroundings(parcel,'CADASTRALPARCELS.PARCELLAIRE_EXPRESS:parcelle').then(features=>{
+    surroundings(parcel,'CADASTRALPARCELS.PARCELLAIRE_EXPRESS:parcelle',controller.signal).then(features=>{
       if(active) setLots(features.map(f=>toParcel(f as Parameters<typeof toParcel>[0])).filter(p=>p.idu!==parcel.idu));
     }).catch(fail);
-    surroundings(parcel,'BDTOPO_V3:batiment').then(features=>{if(active)setBuildings(features);}).catch(fail);
-    return ()=>{active=false;};
+    surroundings(parcel,'BDTOPO_V3:batiment',controller.signal).then(features=>{if(active)setBuildings(features);}).catch(fail);
+    return ()=>{active=false;controller.abort();};
   },[parcel]);
   const labels = lots.slice(0,12).flatMap(p=>{
     const at = pointOnSurface(p.geometry);

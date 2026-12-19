@@ -4,11 +4,10 @@ import { useBottomScroll } from '../components/BottomScroll';
 import { useEffect, useRef, useState } from "react";
 import { requireOptionalNativeModule } from "expo";
 import { rechercheEnergie } from "../geo/diagnosticAnnonce";
-import { lireEnergie } from "../geo/annonceIndices";
+import { lireEnergie, adresseComplete, dateDpeISO, isolerTexteAnnonce } from "../geo/annonceIndices";
 import { AnnonceBrowser } from "../components/AnnonceBrowser";
 import { type LngLat } from "../geo/geometry";
 import { AssistantError, extraitsIA, verifierAdressePubliee } from "../api/assistant";
-import { adresseComplete, dateDpeISO, isolerTexteAnnonce } from "../geo/annonceIndices";
 import type { Place } from "../api/geocode";
 import {
   Pressable,
@@ -82,8 +81,8 @@ export function AnnonceView({
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const ui = useUI();
-  const [texte, setTexte] = useState("");
-  const [browserUrl, setBrowserUrl] = useState<string | null>(null);
+  const [texte, setTexte] = useState(sharedUrl ?? "");
+  const [browserUrl, setBrowserUrl] = useState<string | null>(() => sharedUrl?.match(/https?:\/\/[^\s"'<>]+/i)?.[0] ?? null);
   const [adresse, setAdresse] = useState("");
   const [adresseResultat, setAdresseResultat] = useState<Place | null>(null);
   const [adresseBusy, setAdresseBusy] = useState(false);
@@ -104,18 +103,37 @@ export function AnnonceView({
   const [scan, setScan] = useState("");
   const [lecture, setLecture] = useState(false);
   const [sources, setSources] = useState(false);
-  const [infos, setInfos] = useState(vide);
-  const [type, setType] = useState<"maison" | "terrain" | "appartement">("maison");
-  const [terrain, setTerrain] = useState("");
-  const [habitable, setHabitable] = useState("");
+  const [infos, updateInfos] = useState(vide);
+  const [type, updateType] = useState<"maison" | "terrain" | "appartement">("maison");
+  const [terrain, updateTerrain] = useState("");
+  const [habitable, updateHabitable] = useState("");
   const [communeQ, setCommuneQ] = useState("");
+  const [manualQuery, setManualQuery] = useState(false);
   const [communes, setCommunes] = useState<Commune[]>([]);
-  const [commune, setCommune] = useState<Commune | null>(null);
-  const [tol, setTol] = useState("0.05");
+  const [commune, updateCommune] = useState<Commune | null>(null);
+  const [tol, updateTol] = useState("0.05");
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<[number, number] | null>(null);
   const [res, setRes] = useState<Recherche | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Invalider dès la saisie, avant que la réponse précédente puisse arriver.
+  function critere<T>(update: (value: T) => void) {
+    return (value: T) => {
+      rechercheVersion.current++;
+      if (busy) setBusy(false);
+      if (progress) setProgress(null);
+      if (res) setRes(null);
+      if (error) setError(null);
+      update(value);
+    };
+  }
+  const setCommune = critere(updateCommune);
+  const setType = critere(updateType);
+  const setTerrain = critere(updateTerrain);
+  const setHabitable = critere(updateHabitable);
+  const setTol = critere(updateTol);
+  const setInfos = critere(updateInfos);
 
   const changerTexte = (value: string) => {
     version.current++;
@@ -154,14 +172,11 @@ export function AnnonceView({
   // Annonce partagée depuis une autre appli (Leboncoin → Partager → Parcelle360)
   useEffect(() => {
     if (!sharedUrl) return;
-    changerTexte(sharedUrl);
-    const u = sharedUrl.match(/https?:\/\/[^\s"'<>]+/i)?.[0];
-    if (u) setBrowserUrl(u);
     onSharedHandled?.();
   }, [sharedUrl, onSharedHandled]);
 
   useEffect(() => {
-    if (commune) return;
+    if (commune || !manualQuery) return;
     const q = communeQ.trim();
     if (q.length < 2) return;
     let actif = true;
@@ -169,7 +184,7 @@ export function AnnonceView({
       .then(list => { if (actif) setCommunes(list); })
       .catch(() => { if (actif) setCommunes([]); }), 350);
     return () => { actif = false; clearTimeout(t); };
-  }, [communeQ, commune]);
+  }, [communeQ, commune, manualQuery]);
 
   const lire = () => {
     const isolation = isolerTexteAnnonce(texte);
@@ -205,6 +220,7 @@ export function AnnonceView({
     const q = [a.ville, a.codePostal].filter(Boolean).join(" ");
     setCommune(null);
     setCommunes([]);
+    setManualQuery(false);
     setCommuneQ(q);
     if (q) {
       try {
@@ -261,13 +277,7 @@ export function AnnonceView({
     } finally { if (id === iaVersion.current) setIaBusy(false); }
   };
 
-  useEffect(() => {
-    rechercheVersion.current++;
-    setRes(null);
-    setError(null);
-    setBusy(false);
-    setProgress(null);
-  }, [commune, type, terrain, habitable, tol, infos]);
+
 
   const num = (v: string) => (mesure(v) ?? 0) > 0 ? mesure(v) : null;
   const invalide = type === "maison" && champs.find(([key]) => {
@@ -540,7 +550,7 @@ export function AnnonceView({
               >
                 {commune.nom} ({commune.codePostal})
               </Text>
-              <Pressable onPress={() => { version.current++; setCommune(null); }} hitSlop={10}>
+              <Pressable onPress={() => { version.current++; setManualQuery(true); setCommune(null); }} hitSlop={10}>
                 <Text style={{ color: colors.primary, fontWeight: "700" }}>
                   Changer
                 </Text>
@@ -550,7 +560,7 @@ export function AnnonceView({
             <>
               <TextInput
                 value={communeQ}
-                onChangeText={(v) => { version.current++; setCommunes([]); setCommuneQ(v); }}
+                onChangeText={(v) => { version.current++; setManualQuery(true); setCommunes([]); setCommuneQ(v); }}
                 style={styles.input}
                 placeholder="Nom ou code postal"
                 placeholderTextColor={colors.textMuted}
