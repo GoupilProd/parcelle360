@@ -12,6 +12,9 @@ export function concordance(input: {
   bati: number | null;
   habitable: number | null;
   contenanceOfficielle: boolean;
+  principale?: number | null;
+  emprise?: number | null;
+  diagnostic?: { points: number; criteres: Critere[] };
 }): { score: number; niveau: Niveau; criteres: Critere[]; raisons: string[] } {
   const { terrain, terrainAnnonce, tolerance, type, bati, habitable, contenanceOfficielle } = input;
   const ecart = Math.abs(terrain - terrainAnnonce);
@@ -35,15 +38,28 @@ export function concordance(input: {
         `${Math.round(bati!)} m² d’emprise au sol recensée. L’usage des bâtiments reste à vérifier.`,
     });
   }
-  if (habitable !== null && type === 'maison') {
-    criteres.push({ nom: 'Surface habitable', etat: 'inconnu',
-      detail: `Annonce : ${habitable} m². L’emprise au sol n’est pas une surface habitable : ce critère n’est pas noté.` });
+  let score = contenanceOfficielle ? 45 * Math.max(0, 1 - ratio) : 0;
+  if (batiConnu && (type === 'maison' || type === 'terrain')) score += batiProche ? 10 : -25;
+  if (type === 'maison') {
+    if (input.emprise) {
+      const mesure = input.principale;
+      const delta = mesure == null ? null : Math.abs(mesure - input.emprise) / input.emprise;
+      if (delta !== null) score += delta <= .12 ? 18 : delta <= .25 ? 5 : -12;
+      criteres.push({ nom: 'Emprise de la maison', etat: delta === null ? 'inconnu' : delta <= .12 ? 'proche' : 'a_verifier',
+        detail: mesure == null ? 'Bâtiment principal non identifié.' : 'Annonce ' + input.emprise + ' m² · bâtiment résidentiel IGN ' + Math.round(mesure) + ' m²' });
+    }
+    const diagnostic = input.diagnostic;
+    if (diagnostic) {
+      score += diagnostic.points;
+      criteres.push(...diagnostic.criteres);
+    }
+    if (habitable && !diagnostic?.criteres.some(c => c.nom === 'Surface habitable')) {
+      criteres.push({nom:'Surface habitable', etat:'inconnu',
+        detail: 'Annonce ' + habitable + ' m² · surface habitable ADEME indisponible. Les étages et annexes peuvent modifier l’emprise.'});
+    }
   }
   const niveau: Niveau = !contenanceOfficielle || !batiConnu ? 'insuffisant' :
-    surfaceOK && batiProche ? 'proche' : 'partiel';
-  // Score interne uniquement : une mesure de similarité de la surface. Les
-  // données inconnues ne participent pas au calcul et ne sont pas un écart.
-  const score = Math.round(100 * Math.max(0, 1 - ratio));
+    surfaceOK && batiProche && !criteres.some(c => c.etat === 'a_verifier') ? 'proche' : 'partiel';
   return { score, niveau, criteres, raisons: criteres.map(c => c.detail) };
 }
 

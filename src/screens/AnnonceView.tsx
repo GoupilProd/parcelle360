@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnnonceBrowser } from "../components/AnnonceBrowser";
 import { type LngLat } from "../geo/geometry";
 import { AssistantError, extraitsIA, verifierAdressePubliee } from "../api/assistant";
-import { adresseComplete, isolerTexteAnnonce } from "../geo/annonceIndices";
+import { adresseComplete, dateDpeISO, isolerTexteAnnonce } from "../geo/annonceIndices";
 import type { Place } from "../api/geocode";
 import {
   Pressable,
@@ -52,6 +52,20 @@ const TOLERANCES: [string, string][] = [
   ["0.1", "± 10 %"],
 ];
 
+const vide = { dpe: "", ges: "", kwh: "", co2: "", dateDpe: "", emprise: "", prix: "", pieces: "" };
+const champs = [
+  ["kwh", "Énergie primaire (kWh/m²/an)", "Ex. 219,1"],
+  ["co2", "Émissions (kg CO₂/m²/an)", "Ex. 8"],
+  ["dateDpe", "Date du DPE", "JJ/MM/AAAA"],
+  ["emprise", "Emprise au sol de la maison (m²)", "Si précisée"],
+  ["pieces", "Pièces", "Ex. 5"],
+  ["prix", "Prix (€)", "Ex. 250 000"],
+] as const;
+function mesure(v: string) {
+  const clean = v.replace(/\s/g, "").replace(",", ".");
+  return /^\d+(?:\.\d+)?$/.test(clean) && Number.isFinite(Number(clean)) ? Number(clean) : null;
+}
+
 export function AnnonceView({
   onPickParcel,
   onPickPlace,
@@ -80,7 +94,8 @@ export function AnnonceView({
   const [luDepuis, setLuDepuis] = useState<string | null>(null);
   const [sourceUrl, setSourceUrl] = useState<string | null>(null);
   const [lu, setLu] = useState<Annonce | null>(null);
-  const [type, setType] = useState<"maison" | "terrain">("maison");
+  const [infos, setInfos] = useState(vide);
+  const [type, setType] = useState<"maison" | "terrain" | "appartement">("maison");
   const [terrain, setTerrain] = useState("");
   const [habitable, setHabitable] = useState("");
   const [communeQ, setCommuneQ] = useState("");
@@ -99,6 +114,8 @@ export function AnnonceView({
     rechercheVersion.current++;
     setTexte(value);
     setLu(null);
+    setInfos(vide);
+    setType("maison");
     setLectureNote(null);
     setLuDepuis(null);
     setSourceUrl(null);
@@ -130,15 +147,12 @@ export function AnnonceView({
     const u = sharedUrl.match(/https?:\/\/[^\s"'<>]+/i)?.[0];
     if (u) setBrowserUrl(u);
     onSharedHandled?.();
-  }, [sharedUrl]);
+  }, [sharedUrl, onSharedHandled]);
 
   useEffect(() => {
     if (commune) return;
     const q = communeQ.trim();
-    if (q.length < 2) {
-      setCommunes([]);
-      return;
-    }
+    if (q.length < 2) return;
     let actif = true;
     const t = setTimeout(() => communesPour(q)
       .then(list => { if (actif) setCommunes(list); })
@@ -170,11 +184,15 @@ export function AnnonceView({
     setLu(a);
     setRes(null);
     setError(null);
-    if (a.type === "terrain" || a.type === "maison") setType(a.type);
+    setType(a.type ?? "maison");
+    setInfos({ dpe: a.dpe ?? "", ges: a.ges ?? "", dateDpe: a.dateDpe?.split("-").reverse().join("/") ?? "",
+      kwh: String(a.kwh ?? ""), co2: String(a.co2 ?? ""), prix: String(a.prix ?? ""),
+      pieces: String(a.pieces ?? ""), emprise: String(a.emprise ?? "") });
     setTerrain(a.terrain ? String(a.terrain) : "");
     setHabitable(a.habitable ? String(a.habitable) : "");
     const q = [a.ville, a.codePostal].filter(Boolean).join(" ");
     setCommune(null);
+    setCommunes([]);
     setCommuneQ(q);
     if (q) {
       try {
@@ -237,12 +255,19 @@ export function AnnonceView({
     setError(null);
     setBusy(false);
     setProgress(null);
-  }, [commune, type, terrain, habitable, tol]);
+  }, [commune, type, terrain, habitable, tol, infos]);
 
-  const num = (v: string) => {
-    const x = Number(v.replace(/\s/g, "").replace(",", "."));
-    return Number.isFinite(x) && x > 0 ? Math.round(x * 100) / 100 : null;
-  };
+  const num = (v: string) => (mesure(v) ?? 0) > 0 ? mesure(v) : null;
+  const invalide = type === "maison" && champs.find(([key]) => {
+    const v = infos[key].trim();
+    if (!v) return false;
+    if (key === "dateDpe") return !dateDpeISO(v);
+    if (key === "pieces") return !num(v) || !Number.isInteger(num(v));
+    return (key === "co2" || key === "kwh" ? mesure(v) : num(v)) === null;
+  });
+  const erreurSaisie = invalide ? "Vérifiez le champ « " + invalide[1] + " »." :
+    type === "maison" && habitable.trim() && !num(habitable) ? "Vérifiez la surface habitable." :
+    terrain.trim() && !num(terrain) ? "Vérifiez la surface du terrain." : null;
 
   const lancer = async () => {
     if (!commune || !num(terrain)) return;
@@ -258,8 +283,11 @@ export function AnnonceView({
           type,
           terrain: num(terrain),
           habitable: type === "maison" ? num(habitable) : null,
-          pieces: null,
-          prix: null,
+          ...(type === "maison" ? { dpe: infos.dpe || null, ges: infos.ges || null,
+            kwh: mesure(infos.kwh), co2: mesure(infos.co2), emprise: num(infos.emprise),
+            dateDpe: dateDpeISO(infos.dateDpe) } : {}),
+          pieces: num(infos.pieces),
+          prix: num(infos.prix),
           codePostal: null,
           ville: null,
         },
@@ -318,7 +346,7 @@ export function AnnonceView({
         )}
         {!lienSeul && (
           <Button
-            title="Extraire les indices (lecture locale)"
+            title={lu ? "Relire et réinitialiser les champs" : "Lire les informations"}
             variant="secondary"
             disabled={texte.trim().length < 5}
             onPress={lire}
@@ -341,13 +369,13 @@ export function AnnonceView({
                 <Text style={styles.label}>Passages repérés par l’IA</Text>
                 {extraits.map((e, i) => <Text key={i} style={ui.sub}>« {e} »</Text>)}
                 <Note>Ces extraits proviennent du texte. Vérifiez le lien avec le bien avant de les utiliser.</Note>
-                <Button title="Compléter les critères" variant="secondary" onPress={() => {
-                  const complement = lireAnnonce(extraits.join("\n"));
-                  const base = lireAnnonce(texte);
-                  appliquer({...base, type: base.type ?? complement.type, terrain: (base.surfacesTerrain?.length ?? 0) > 1 ? null : base.terrain ?? complement.terrain,
-                    habitable: (base.surfacesHabitables?.length ?? 0) > 1 ? null : base.habitable ?? complement.habitable, pieces: base.pieces ?? complement.pieces,
-                    prix: base.prix ?? complement.prix, ville: base.ville ?? complement.ville,
-                    codePostal: base.codePostal ?? complement.codePostal, dpe: base.dpe ?? complement.dpe}, null, luDepuis);
+                <Button title="Compléter les champs vides" variant="secondary" onPress={() => {
+                  const extra = lireAnnonce(extraits.join("\n"));
+                  if (!lu) { appliquer(lireAnnonce(texte), null, luDepuis); return; }
+                  if (!terrain && (lu.surfacesTerrain?.length ?? 0) < 2 && extra.terrain) setTerrain(String(extra.terrain));
+                  if (!habitable && (lu.surfacesHabitables?.length ?? 0) < 2 && extra.habitable) setHabitable(String(extra.habitable));
+                  setInfos(prev => ({ ...prev, prix: prev.prix || String(extra.prix ?? ""),
+                    pieces: prev.pieces || String(extra.pieces ?? ""), emprise: prev.emprise || String(extra.emprise ?? "") }));
                 }} />
               </Card>
             )}
@@ -355,10 +383,11 @@ export function AnnonceView({
         )}
         {lu && (
           <View style={{gap: 5}}>
-            <Text style={styles.label}>Indices lus dans le texte</Text>
+            <Text style={styles.label}>Lecture de l’annonce</Text>
             {(lu.surfacesHabitables?.length ?? 0) > 1 && <Note>Surfaces habitables différentes : {lu.surfacesHabitables?.join(" / ")} m². Vérifiez le descriptif et renseignez la bonne valeur.</Note>}
             {(lu.surfacesTerrain?.length ?? 0) > 1 && <Note>Surfaces de terrain différentes : {lu.surfacesTerrain?.join(" / ")} m². Vérifiez et renseignez la bonne valeur.</Note>}
-            <Text style={ui.sub}>{[lu.type, lu.ville, lu.codePostal, lu.pieces ? lu.pieces + " pièces" : null, lu.dpe ? "DPE " + lu.dpe : null, lu.prix ? lu.prix.toLocaleString("fr-FR") + " €" : null].filter(Boolean).join(" · ") || "Aucun indice certain"}</Text>
+            {!!lu.conflitsDpe?.length && <Note>Plusieurs valeurs détectées pour {lu.conflitsDpe.join(", ")}. Vérifiez ces champs.</Note>}
+            <Text style={ui.sub}>Les informations sont modifiables ci-dessous.</Text>
           </View>
         )}
         {lectureNote && <Note>{lectureNote}</Note>}
@@ -367,13 +396,13 @@ export function AnnonceView({
             Informations lues sur {luDepuis}. Vérifiez-les ci-dessous.
           </Note>
         )}
-        {lu && !lu.terrain && lu.type !== "appartement" && (
+        {lu && !terrain && type !== "appartement" && (
           <Note>
             Aucune surface de terrain trouvée dans le texte : saisissez-la
             ci-dessous si l’annonce la donne.
           </Note>
         )}
-        {lu?.type === "appartement" && (
+        {type === "appartement" && (
           <Note>
             C’est un appartement : il partage la parcelle de son immeuble, la
             surface du terrain ne permet pas de le retrouver. Cherchez plutôt
@@ -382,39 +411,17 @@ export function AnnonceView({
         )}
       </Card>
 
-      <Card style={{gap: 10}}>
-        <Text style={ui.h2}>Adresse du bien publiée ?</Text>
-        <Text style={ui.sub}>Si l’annonce indique une adresse complète, vérifiez-la sur la carte. Ne saisissez pas l’adresse de l’agence.</Text>
-        <TextInput value={adresse} onChangeText={(v) => {
-          adresseVersion.current++;
-          setAdresse(v); setAdresseResultat(null); setAdresseMessage(null); setAdresseBusy(false);
-        }} placeholder="N° voie, code postal commune" placeholderTextColor={colors.textMuted} style={styles.input}
-          accessibilityLabel="Adresse complète publiée dans l’annonce" />
-        <Button title={adresseBusy ? "Vérification…" : "Confirmer l’adresse publiée et vérifier"} disabled={adresseBusy || !adresseComplete(adresse)} onPress={verifier} />
-        {adresseMessage && <Note>{adresseMessage}</Note>}
-        {adresseResultat && (
-          <View style={{gap: 6}}>
-            <Text style={styles.label}>Adresse trouvée dans la BAN</Text>
-            <Text style={ui.sub}>{adresseResultat.label}</Text>
-            <Note>La BAN confirme l’existence de cette adresse, pas que le bien est effectivement à vendre à cet endroit.</Note>
-            <VerificationVisuelle key={adresseResultat.label + adresseResultat.center.join(',')} point={adresseResultat.center}
-              annonceDisponible={!!(sourceUrl || lien)} onOuvrirAnnonce={() => setBrowserUrl(sourceUrl || lien)} />
-            {idAdresse && <Text style={ui.sub}>Cette adresse figure aussi dans une parcelle de la liste cadastrale ci-dessous.</Text>}
-            <Button title="Voir l’adresse sur la carte" onPress={() => onPickPlace(adresseResultat)} />
-          </View>
-        )}
-      </Card>
-
       <Card style={{ gap: 12 }}>
-        <Text style={ui.h2}>Vérifier les critères</Text>
+        <Text style={ui.h2}>Vérifier et corriger</Text>
         <Note>Pas d’adresse publique ? Comparez les caractéristiques cadastrales. Les résultats ne prouvent pas la localisation du logement.</Note>
         <Segment
           options={[
             ["maison", "Maison"],
-            ["terrain", "Terrain à bâtir"],
+            ["terrain", "Terrain"],
+            ["appartement", "Appartement"],
           ]}
           value={type}
-          onChange={(v) => setType(v as "maison" | "terrain")}
+          onChange={(v) => setType(v as "maison" | "terrain" | "appartement")}
         />
         <View style={{ flexDirection: "row", gap: 10 }}>
           <View style={styles.field}>
@@ -442,6 +449,38 @@ export function AnnonceView({
             </View>
           )}
         </View>
+        {type === "maison" && <>
+          <Text style={ui.h2}>Diagnostic énergétique</Text>
+          <Note>Indiquez les chiffres si vous les connaissez. Ils comptent davantage que les lettres. Laissez les valeurs inconnues vides.</Note>
+          {(["dpe", "ges"] as const).map(key => (
+            <View key={key} style={{gap: 6}}>
+              <Text style={styles.label}>{key === "dpe" ? "Classe énergie (DPE)" : "Classe climat (GES)"} · {infos[key] || "À renseigner"}</Text>
+              <View style={{flexDirection:"row", flexWrap:"wrap", gap:5}}>
+                {["A","B","C","D","E","F","G",""].map(letter => (
+                  <Pressable key={letter} accessibilityRole="button" accessibilityState={{selected:infos[key] === letter}}
+                    accessibilityLabel={key.toUpperCase() + " " + (letter || "inconnu")}
+                    onPress={() => setInfos(prev => ({...prev,[key]:letter}))}
+                    style={{minWidth:44,minHeight:44,paddingHorizontal:9,borderRadius:10,alignItems:"center",justifyContent:"center",
+                      backgroundColor:infos[key] === letter ? colors.primary : colors.surfaceAlt}}>
+                    <Text style={{fontWeight:"700",color:infos[key] === letter ? colors.surface : colors.text}}>{letter || "Inconnu"}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          ))}
+          {champs.map(([key,label,exemple]) => (
+            <View key={key} style={{gap:5}}>
+              {key === "emprise" && <Text style={ui.h2}>Autres informations</Text>}
+              <Text style={styles.label}>{label}</Text>
+              <TextInput value={infos[key]} style={styles.input} accessibilityLabel={label}
+                keyboardType={key === "dateDpe" ? "default" : "decimal-pad"}
+                onChangeText={v => setInfos(prev => ({...prev,[key]:v}))}
+                placeholder={exemple} placeholderTextColor={colors.textMuted} />
+            </View>
+          ))}
+          <Note>Le prix et les pièces restent des repères pour votre comparaison. Ils ne changent pas le classement.</Note>
+        </>}
+        {erreurSaisie && <ErrorText>{erreurSaisie}</ErrorText>}
         <View style={{ gap: 6 }}>
           <Text style={styles.label}>Commune</Text>
           {commune ? (
@@ -473,7 +512,7 @@ export function AnnonceView({
             <>
               <TextInput
                 value={communeQ}
-                onChangeText={(v) => { version.current++; setCommuneQ(v); }}
+                onChangeText={(v) => { version.current++; setCommunes([]); setCommuneQ(v); }}
                 style={styles.input}
                 placeholder="Nom ou code postal"
                 placeholderTextColor={colors.textMuted}
@@ -502,10 +541,33 @@ export function AnnonceView({
           <Segment options={TOLERANCES} value={tol} onChange={setTol} />
         </View>
         <Button
-          title="Comparer les surfaces"
+          title="Comparer les parcelles"
           onPress={lancer}
-          disabled={busy || lu?.type === "appartement" || !commune || !num(terrain)}
+          disabled={busy || !!erreurSaisie || type === "appartement" || !commune || !num(terrain)}
         />
+      </Card>
+
+      <Card style={{gap: 10}}>
+        <Text style={ui.h2}>Adresse du bien publiée ?</Text>
+        <Text style={ui.sub}>Si l’annonce indique une adresse complète, vérifiez-la sur la carte. Ne saisissez pas l’adresse de l’agence.</Text>
+        <TextInput value={adresse} onChangeText={(v) => {
+          adresseVersion.current++;
+          setAdresse(v); setAdresseResultat(null); setAdresseMessage(null); setAdresseBusy(false);
+        }} placeholder="N° voie, code postal commune" placeholderTextColor={colors.textMuted} style={styles.input}
+          accessibilityLabel="Adresse complète publiée dans l’annonce" />
+        <Button title={adresseBusy ? "Vérification…" : "Confirmer l’adresse publiée et vérifier"} disabled={adresseBusy || !adresseComplete(adresse)} onPress={verifier} />
+        {adresseMessage && <Note>{adresseMessage}</Note>}
+        {adresseResultat && (
+          <View style={{gap: 6}}>
+            <Text style={styles.label}>Adresse trouvée dans la BAN</Text>
+            <Text style={ui.sub}>{adresseResultat.label}</Text>
+            <Note>La BAN confirme l’existence de cette adresse, pas que le bien est effectivement à vendre à cet endroit.</Note>
+            <VerificationVisuelle key={adresseResultat.label + adresseResultat.center.join(',')} point={adresseResultat.center}
+              annonceDisponible={!!(sourceUrl || lien)} onOuvrirAnnonce={() => setBrowserUrl(sourceUrl || lien)} />
+            {idAdresse && <Text style={ui.sub}>Cette adresse figure aussi dans une parcelle de la liste cadastrale ci-dessous.</Text>}
+            <Button title="Voir l’adresse sur la carte" onPress={() => onPickPlace(adresseResultat)} />
+          </View>
+        )}
       </Card>
 
       {busy && (
@@ -534,9 +596,10 @@ export function AnnonceView({
                 : `${res.total} parcelle${res.total > 1 ? "s" : ""} trouvée${res.total > 1 ? "s" : ""} selon le cadastre.`}
             </Text>
             <Text style={ui.sub}>{res.examinees} parcelles examinées · bâti disponible pour {res.batiDisponibles}/{res.examinees}</Text>
+            {res.diagnostics && <Note>{res.diagnostics}</Note>}
             {!res.complete && <Note>Analyse partielle : le service a limité les résultats ou certaines données manquent. Réduisez l’écart ou réessayez. Les parcelles affichées ne représentent pas nécessairement toutes les possibilités.</Note>}
             {res.total === 0 && res.complete && <Note>Essayez un écart plus large : les annonces arrondissent souvent la surface et un terrain peut couvrir plusieurs parcelles.</Note>}
-            {res.candidats.length > 0 && <Text style={ui.sub}>Tri par proximité de surface cadastrale uniquement.</Text>}
+            {res.candidats.length > 0 && <Text style={ui.sub}>Classement selon le terrain, le bâti et les critères disponibles.</Text>}
           </Card>
           {res.candidats.map((c) => {
             const niveau =
@@ -587,7 +650,7 @@ export function AnnonceView({
           )}
           <Source>
             Recherche sur la surface cadastrale (Parcellaire Express, IGN) et le
-            bâti (BD TOPO). Les annonces donnent des surfaces approximatives :
+            bâti (BD TOPO), avec les diagnostics ADEME des logements existants depuis juillet 2021. Les annonces donnent des surfaces approximatives :
             le résultat est une piste, pas une certitude. Aucun nom de
             propriétaire n’est affiché.
           </Source>

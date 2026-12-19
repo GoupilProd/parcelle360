@@ -125,6 +125,21 @@ export function fabriquerScriptLecture(motifRecommandation: string, requestId: s
           ignored = true; stopped = true; return;
         }
       }
+      if (started && !/^(?:FORM|NAV|ASIDE|FOOTER|SCRIPT|STYLE)$/i.test(el.tagName)) {
+        // Les graphiques DPE/GES ont parfois une alternative textuelle ou une valeur sélectionnée.
+        var alt = plain(el.getAttribute('aria-label') || el.getAttribute('alt') || el.getAttribute('aria-valuetext'));
+        if (alt.length <= 160 && /^(?:DPE|GES|classe (?:énergie|climat|énergétique)|étiquette (?:énergie|climat)|\d+(?:[.,]\d+)?\s*(?:kwh|kg\s*co))/i.test(alt)) {
+          add('\n' + alt + '\n');
+        }
+        if (el.getAttribute('aria-selected') === 'true' || el.getAttribute('aria-checked') === 'true') {
+          var letter = plain(el.textContent);
+          var group = el.closest('[role="radiogroup"],[role="listbox"],fieldset');
+          var groupName = group && plain(group.getAttribute('aria-label'));
+          if (/^[A-G]$/.test(letter) && /^(?:DPE|GES|classe énergie|classe climat)$/i.test(groupName)) {
+            add('\n' + groupName + ' : ' + letter + '\n');
+          }
+        }
+      }
       if (unwanted(el)) return;
       var block = /^(?:DIV|P|SECTION|ARTICLE|MAIN|LI|DL|DT|DD|H[1-6]|BR|TR|TD|TH|UL|OL|ADDRESS)$/.test(el.tagName);
       if (started && block) add('\n');
