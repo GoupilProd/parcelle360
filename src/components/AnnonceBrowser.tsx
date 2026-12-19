@@ -1,14 +1,14 @@
 // Fenêtre de navigation intégrée : la personne consulte l'annonce elle-même, puis touche
 // « Utiliser cette annonce » pour que l'appli lise la page affichée.
-import { useRef, useState, type ComponentType, type Ref } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentType, type Ref } from 'react';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { WebView as RNWebView, type WebViewMessageEvent, type WebViewNavigation, type WebViewProps } from 'react-native-webview';
 
 // Les types du paquet donnent « never » comme props avec TypeScript strict : on les précise ici.
 type WebHandle = { injectJavaScript: (js: string) => void };
 const WebView = RNWebView as unknown as ComponentType<WebViewProps & { ref?: Ref<WebHandle> }>;
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { interpreterPage, SCRIPT_LECTURE, type AnnonceLue, type PageLue } from '../api/annoncePage';
+import { interpreterPage, scriptLecture, type AnnonceLue, type PageLue } from '../api/annoncePage';
 import { type Palette } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeProvider';
 import { Button } from './ui';
@@ -34,21 +34,67 @@ export function AnnonceBrowser({ url, onClose, onRead }: Props) {
     }
   })();
 
-  const onMessage = (e: WebViewMessageEvent) => {
+  const [preview, setPreview] = useState<AnnonceLue | null>(null);
+  const currentRef = useRef(url);
+  const pending = useRef<{ id: string; url: string } | null>(null);
+  const timeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const counter = useRef(0);
+
+  const clearPending = () => {
+    if (timeout.current) clearTimeout(timeout.current);
+    timeout.current = null;
+    pending.current = null;
     setReading(false);
+  };
+  useEffect(() => () => { if (timeout.current) clearTimeout(timeout.current); }, []);
+
+  const keyURL = (value: string) => {
+    try { const u = new URL(value); u.hash = ''; return u.href; }
+    catch { return ''; }
+  };
+
+  const startRead = () => {
+    clearPending();
+    setError(null);
+    setPreview(null);
+    const id = Date.now() + ':' + (++counter.current);
+    pending.current = { id, url: keyURL(currentRef.current) };
+    setReading(true);
+    web.current?.injectJavaScript(scriptLecture(id));
+    timeout.current = setTimeout(() => {
+      clearPending();
+      setError("La lecture n’a pas abouti. Réessayez ou copiez uniquement le descriptif du bien.");
+    }, 8000);
+  };
+
+  const onMessage = (e: WebViewMessageEvent) => {
+    if (!pending.current || e.nativeEvent.data.length > 24000) return;
+    let page: PageLue;
+    try { page = JSON.parse(e.nativeEvent.data) as PageLue; }
+    catch { return; }
+    if (!page || page.requestId !== pending.current.id) return;
     try {
-      const page = JSON.parse(e.nativeEvent.data) as PageLue;
-      if (page.error) throw new Error(page.error);
-      const a = interpreterPage(page);
-      if (!a.terrain && !a.habitable && !a.ville) {
-        setError("Je n'ai trouvé ni surface ni ville sur cette page. Ouvrez bien la page de l'annonce, ou copiez son texte à la main.");
+      if (!page.pageUrl || keyURL(page.pageUrl) !== pending.current.url || keyURL(currentRef.current) !== pending.current.url) {
+        clearPending();
+        setError("La page a changé pendant la lecture. Relisez la nouvelle annonce.");
         return;
       }
-      onRead(a);
+      clearPending();
+      if (page.error) throw new Error('Lecture impossible');
+      const a = interpreterPage(page);
+      if (!a.terrain && !a.habitable && !a.ville && !a.prix && !a.pieces && !a.surfacesTerrain?.length && !a.surfacesHabitables?.length) {
+        setError("Aucun critère fiable trouvé. Ouvrez la fiche du bien ou copiez seulement son descriptif.");
+        return;
+      }
+      setPreview(a);
     } catch {
-      setError("La page n'a pas pu être lue. Copiez le texte de l'annonce à la main.");
+      clearPending();
+      setError("Impossible d’isoler la fiche du bien. Copiez uniquement son descriptif.");
     }
   };
+
+  const surface = (n: number | null, values?: number[]) =>
+    (values?.length ?? 0) > 1 ? 'À vérifier (' + values?.join(' / ') + ' m²)' : n ? n.toLocaleString('fr-FR') + ' m²' : 'Non trouvée';
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
@@ -71,9 +117,15 @@ export function AnnonceBrowser({ url, onClose, onRead }: Props) {
           ref={web}
           source={{ uri: url }}
           style={{ flex: 1 }}
-          onLoadStart={() => setLoading(true)}
+          onLoadStart={() => { setLoading(true); clearPending(); setPreview(null); setError(null); }}
           onLoadEnd={() => setLoading(false)}
-          onNavigationStateChange={(s: WebViewNavigation) => setCurrent(s.url)}
+          onNavigationStateChange={(s: WebViewNavigation) => {
+            if (keyURL(s.url) !== keyURL(currentRef.current)) {
+              clearPending(); setPreview(null); setError(null);
+            }
+            currentRef.current = s.url;
+            setCurrent(s.url);
+          }}
           onMessage={onMessage}
           javaScriptEnabled
           domStorageEnabled
@@ -81,17 +133,35 @@ export function AnnonceBrowser({ url, onClose, onRead }: Props) {
         />
         <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
           {error && <Text style={styles.error}>{error}</Text>}
-          <Button
-            title={reading ? 'Lecture de la page…' : 'Utiliser cette annonce'}
-            disabled={reading || loading}
-            onPress={() => {
-              setError(null);
-              setReading(true);
-              web.current?.injectJavaScript(SCRIPT_LECTURE);
-              setTimeout(() => setReading(false), 8000);
-            }}
-          />
-          <Text style={styles.small}>Seule la page affichée est lue, une fois, quand vous touchez ce bouton.</Text>
+          {preview ? (
+            <>
+              <ScrollView style={{ maxHeight: 220 }} keyboardShouldPersistTaps="handled">
+                <Text style={styles.host}>Vérifiez les informations détectées</Text>
+                {preview.suggestionsIgnorees && <Text style={styles.small}>Les annonces suggérées ont été écartées.</Text>}
+                {preview.partial && <Text style={styles.error}>Lecture partielle : complétez les informations manquantes.</Text>}
+                {[
+                  ['Terrain', surface(preview.terrain, preview.surfacesTerrain)],
+                  ['Habitable', surface(preview.habitable, preview.surfacesHabitables)],
+                  ['Commune', [preview.ville, preview.codePostal].filter(Boolean).join(' ') || 'Non trouvée'],
+                  ['Prix', preview.prix ? preview.prix.toLocaleString('fr-FR') + ' €' : 'Non trouvé'],
+                  ['Pièces', preview.pieces?.toString() || 'Non trouvé'],
+                  ['DPE', preview.dpe || 'Non trouvé'],
+                ].map(([label, value]) => (
+                  <View key={label} style={styles.field}>
+                    <Text style={styles.hint}>{label}</Text>
+                    <Text style={styles.value}>{value}</Text>
+                  </View>
+                ))}
+              </ScrollView>
+              <Button title="Utiliser ces informations" onPress={() => onRead(preview)} />
+              <Button title="Relire la page" variant="secondary" disabled={loading} onPress={startRead} />
+            </>
+          ) : (
+            <>
+              <Button title={reading ? 'Lecture de la fiche…' : 'Lire cette annonce'} disabled={reading || loading} onPress={startRead} />
+              <Text style={styles.small}>Seul le descriptif du bien affiché est lu. Vous vérifiez les critères avant la recherche.</Text>
+            </>
+          )}
         </View>
       </View>
     </Modal>
@@ -104,6 +174,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   host: { fontSize: 15, fontWeight: '700', color: colors.text },
   hint: { fontSize: 12, color: colors.textMuted },
   footer: { paddingHorizontal: 16, paddingTop: 12, gap: 8, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface },
+  field: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingVertical: 5, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  value: { flexShrink: 1, fontSize: 13, fontWeight: '600', color: colors.text, textAlign: 'right' },
   error: { fontSize: 13, color: colors.danger },
   small: { fontSize: 12, color: colors.textMuted, textAlign: 'center' },
 });

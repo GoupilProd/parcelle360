@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnnonceBrowser } from "../components/AnnonceBrowser";
 import { type LngLat } from "../geo/geometry";
 import { AssistantError, extraitsIA, verifierAdressePubliee } from "../api/assistant";
-import { adresseComplete } from "../geo/annonceIndices";
+import { adresseComplete, isolerTexteAnnonce } from "../geo/annonceIndices";
 import type { Place } from "../api/geocode";
 import {
   Pressable,
@@ -76,6 +76,7 @@ export function AnnonceView({
   const adresseVersion = useRef(0);
   const iaVersion = useRef(0);
   const rechercheVersion = useRef(0);
+  const [lectureNote, setLectureNote] = useState<string | null>(null);
   const [luDepuis, setLuDepuis] = useState<string | null>(null);
   const [sourceUrl, setSourceUrl] = useState<string | null>(null);
   const [lu, setLu] = useState<Annonce | null>(null);
@@ -98,6 +99,7 @@ export function AnnonceView({
     rechercheVersion.current++;
     setTexte(value);
     setLu(null);
+    setLectureNote(null);
     setLuDepuis(null);
     setSourceUrl(null);
     setAdresse("");
@@ -144,7 +146,14 @@ export function AnnonceView({
     return () => { actif = false; clearTimeout(t); };
   }, [communeQ, commune]);
 
-  const lire = () => appliquer(lireAnnonce(texte), null, null);
+  const lire = () => {
+    const isolation = isolerTexteAnnonce(texte);
+    if (isolation.suggestionsIgnorees) {
+      changerTexte(isolation.texte);
+      setLectureNote("Les annonces suggérées ont été écartées.");
+    }
+    appliquer(lireAnnonce(isolation.texte), null, null);
+  };
 
   const appliquer = async (
     a: Annonce,
@@ -232,7 +241,7 @@ export function AnnonceView({
 
   const num = (v: string) => {
     const x = Number(v.replace(/\s/g, "").replace(",", "."));
-    return Number.isFinite(x) && x > 0 ? Math.round(x) : null;
+    return Number.isFinite(x) && x > 0 ? Math.round(x * 100) / 100 : null;
   };
 
   const lancer = async () => {
@@ -352,6 +361,7 @@ export function AnnonceView({
             <Text style={ui.sub}>{[lu.type, lu.ville, lu.codePostal, lu.pieces ? lu.pieces + " pièces" : null, lu.dpe ? "DPE " + lu.dpe : null, lu.prix ? lu.prix.toLocaleString("fr-FR") + " €" : null].filter(Boolean).join(" · ") || "Aucun indice certain"}</Text>
           </View>
         )}
+        {lectureNote && <Note>{lectureNote}</Note>}
         {luDepuis && (
           <Note>
             Informations lues sur {luDepuis}. Vérifiez-les ci-dessous.
@@ -412,7 +422,7 @@ export function AnnonceView({
             <TextInput
               value={terrain}
               onChangeText={setTerrain}
-              keyboardType="numeric"
+              keyboardType="decimal-pad"
               style={styles.input}
               placeholder="Ex. 486"
               placeholderTextColor={colors.textMuted}
@@ -424,7 +434,7 @@ export function AnnonceView({
               <TextInput
                 value={habitable}
                 onChangeText={setHabitable}
-                keyboardType="numeric"
+                keyboardType="decimal-pad"
                 style={styles.input}
                 placeholder="Facultatif"
                 placeholderTextColor={colors.textMuted}
@@ -590,13 +600,14 @@ export function AnnonceView({
           onRead={(a) => {
             let host = "la page";
             try {
-              host = new URL(browserUrl).hostname.replace(/^www\./, "");
+              host = new URL(a.pageUrl || browserUrl).hostname.replace(/^www\./, "");
             } catch {
               // adresse illisible
             }
             setBrowserUrl(null);
             changerTexte(a.texte);
-            setSourceUrl(browserUrl);
+            setSourceUrl(a.pageUrl || browserUrl);
+            setLectureNote([a.suggestionsIgnorees ? "Les annonces suggérées ont été écartées." : null, a.partial ? "Lecture partielle : vérifiez et complétez les champs manquants." : null].filter(Boolean).join(" ") || null);
             appliquer(a, null, host);
           }}
         />
