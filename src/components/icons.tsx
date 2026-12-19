@@ -125,10 +125,7 @@ export function IconLayers({ size = 20, color }: P) {
 export function Logo({ size = 34 }: { size?: number }) {
   const { colors } = useTheme();
   return <Svg width={size} height={size} viewBox="0 0 36 36">
-    <Rect width={36} height={36} rx={11} fill={colors.primary}/>
-    <Path d="M6 22L17 14l13 3-10 12z" fill="none" stroke={colors.onPrimary} strokeWidth={2} strokeLinejoin="round"/>
-    <Path d="M13 18l7 11M22 15l-5 9" fill="none" stroke={colors.onPrimary} strokeWidth={1.6} strokeLinecap="round"/>
-    <Circle cx={23} cy={10} r={3.5} fill={colors.onPrimary}/>
+    <Path d="M2 30L7 15L17 13L22 4L34 9L29 23L24 22L21 30Z" fill="none" stroke={colors.primary} strokeWidth={2.2} strokeLinejoin="round"/>
   </Svg>;
 }
 

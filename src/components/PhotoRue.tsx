@@ -14,14 +14,14 @@ import type { StreetPreviewProvider } from '../geo/streetView';
 
 type Etat = { key: string; type: 'loading' | 'none' | 'error' } | { key: string; type: 'ready'; photo: Photo };
 
-type Props = { point: LngLat | null; adressePubliee?: boolean };
+type Props = { point: LngLat | null; compact?: boolean; adressePubliee?: boolean };
 
 export function PhotoRue(props: Props) {
   // Remonter les composants si le point change : aucun ancien panorama visible.
   return <PhotoRueContent key={props.point?.join(',') ?? 'none'} {...props} />;
 }
 
-function PhotoRueContent({ point, adressePubliee = false }: Props) {
+function PhotoRueContent({ point, compact = false, adressePubliee = false }: Props) {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const [provider, setProvider] = useState<StreetPreviewProvider | null>(null);
@@ -64,10 +64,18 @@ function PhotoRueContent({ point, adressePubliee = false }: Props) {
           </View>
         ) : provider === 'google' && embed ? (
           <>
-            <Text style={styles.provider}>Google Street View</Text>
+            {!compact && <Text style={styles.provider}>Google Street View</Text>}
             <GooglePanorama url={embed} onUnavailable={googleUnavailable} />
-            <Text style={styles.caption}>Panorama des environs fourni par Google. Le point est transmis à Google. Si aucune image ne s’affiche, essayez Panoramax.</Text>
-            <Button title="Afficher Panoramax" variant="secondary" onPress={() => setProvider('panoramax')} />
+            {compact && <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
+              <Pressable accessibilityRole="link" disabled={!google} onPress={()=>{if(google)open(google);}} style={{paddingVertical:12}}>
+                <Text style={{color:colors.primary,fontWeight:'600'}}>Google Maps ↗</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={()=>setProvider('panoramax')} style={{paddingVertical:12}}>
+                <Text style={{color:colors.primary,fontWeight:'600'}}>Essayer Panoramax</Text>
+              </Pressable>
+            </View>}
+            {!compact && <><Text style={styles.caption}>Panorama des environs fourni par Google. Le point est transmis à Google. Si aucune image ne s’affiche, essayez Panoramax.</Text>
+            <Button title="Afficher Panoramax" variant="secondary" onPress={() => setProvider('panoramax')} /></>}
           </>
         ) : (
           <>
@@ -79,8 +87,8 @@ function PhotoRueContent({ point, adressePubliee = false }: Props) {
               onPress={() => { setGoogleFailed(false); setProvider('google'); }} />}
           </>
         )}
-      <Button title="Ouvrir dans Google Maps ↗" variant="secondary" disabled={!google} onPress={() => { if (google) open(google); }} />
-      <Text style={styles.caption}>{adressePubliee ? 'Vue des environs de l’adresse publiée, pas une confirmation du bien.' : 'Vue des alentours de la parcelle, pas une preuve de localisation de l’annonce.'}</Text>
+      {(!compact || provider !== 'google') && <Button title="Ouvrir dans Google Maps ↗" variant="secondary" disabled={!google} onPress={() => { if (google) open(google); }} />}
+      {!compact && <Text style={styles.caption}>{adressePubliee ? 'Vue des environs de l’adresse publiée, pas une confirmation du bien.' : 'Vue des alentours de la parcelle, pas une preuve de localisation de l’annonce.'}</Text>}
       {adressePubliee && (
         <>
           <Text style={styles.caption}>Autres cartes de photos publiques (selon la couverture)</Text>

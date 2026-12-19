@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { type Palette, radius, spacing } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeProvider';
+
+export const serif = Platform.OS === 'ios' ? 'Georgia' : 'serif';
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const s = useUI();
@@ -131,8 +133,8 @@ const makeUI = (colors: Palette) => StyleSheet.create({
     gap: 14,
   },
   eyebrow: { fontSize: 11, fontWeight: '700', letterSpacing: 1.1 },
-  h1: { fontSize: 28, fontWeight: '800', color: colors.text, letterSpacing: -0.4 },
-  h2: { fontSize: 17, fontWeight: '700', color: colors.text },
+  h1: { fontFamily: serif, fontSize: 32, fontWeight: '700', color: colors.text, letterSpacing: -0.4 },
+  h2: { fontFamily: serif, fontSize: 20, fontWeight: '700', color: colors.text },
   sub: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
   kpi: { flex: 1, borderRadius: radius.md, paddingVertical: 10, paddingHorizontal: 12, gap: 3, minWidth: 0 },
   kpiLabel: { fontSize: 12, color: colors.textMuted },
@@ -141,7 +143,7 @@ const makeUI = (colors: Palette) => StyleSheet.create({
   btn: {
     minHeight: 50,
     paddingVertical: 12,
-    borderRadius: 14,
+    borderRadius: radius.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -150,8 +152,8 @@ const makeUI = (colors: Palette) => StyleSheet.create({
   },
   btnPrimary: { backgroundColor: colors.primary },
   btnSecondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong },
-  btnText: { fontSize: 15, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
-  note: { backgroundColor: colors.accentSoft, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14 },
+  btnText: { fontFamily: serif, fontSize: 16, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
+  note: { backgroundColor: colors.accentSoft, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 14 },
   noteText: { fontSize: 14, lineHeight: 21, color: colors.text },
   row: {
     flexDirection: 'row',

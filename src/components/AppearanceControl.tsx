@@ -24,7 +24,7 @@ export function AppearanceControl() {
   const ui = useUI();
   return <Card>
     <Text style={ui.h2}>Apparence</Text>
-    <Text style={ui.sub}>Atlas en clair, Graphite en sombre. Le mode Auto suit votre appareil.</Text>
+    <Text style={ui.sub}>Héritage · Ivoire ou Nuit. Le mode Auto suit votre appareil.</Text>
     <View style={{flexDirection:'row',gap:4,padding:4,backgroundColor:colors.surfaceAlt,borderRadius:14}}>
       {OPTIONS.map(option => {
         const selected = preference === option.id;

@@ -14,6 +14,7 @@ export function ParcelShape({
   height,
   padding = 14,
   background,
+  scaleBar = false,
 }: {
   parcel: GeoJSON.Geometry;
   shapes?: Shape[];
@@ -23,6 +24,7 @@ export function ParcelShape({
   height: number;
   padding?: number;
   background?: string;
+  scaleBar?: boolean;
 }) {
   const { colors } = useTheme();
   const polys = polygonsOf(parcel);
@@ -46,6 +48,15 @@ export function ParcelShape({
       )
       .join(' ');
 
+  const metres = [1,2,5,10,20,50,100,200,500,1000,2000].filter(m=>m*scale<=width*.26).pop();
+  const occupied: number[][] = [];
+  const visible = scaleBar ? [...labels].sort((a,b)=>Number(!!b.bold)-Number(!!a.bold)).filter(lb=>{
+    const [x,y]=px(lb.at);
+    if(!lb.bold && (x<35 || x>width-35 || y<35 || y>height-34 ||
+      occupied.some(([a,b])=>Math.abs(a-x)<65 && Math.abs(b-y)<24))) return false;
+    occupied.push([x,y]);
+    return true;
+  }) : labels;
   return (
     <Svg width={width} height={height}>
       <Rect x={0} y={0} width={width} height={height} rx={10} fill={background ?? colors.parcelBackground} />
@@ -67,7 +78,7 @@ export function ParcelShape({
         const [x2, y2] = px(l[l.length - 1]);
         return <Line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={colors.blue} strokeWidth={3} strokeDasharray="8 5" />;
       })}
-      {labels.map((lb, i) => {
+      {visible.map((lb, i) => {
         const [x, y] = px(lb.at);
         return (
           <SvgText
@@ -83,6 +94,11 @@ export function ParcelShape({
           </SvgText>
         );
       })}
+      {scaleBar && metres && <>
+        <Rect x={7} y={height-32} width={Math.max(58,metres*scale+14)} height={28} fill={colors.bg}/>
+        <SvgText x={14} y={height-17} fontSize={11} fill={colors.text}>{metres + ' m'}</SvgText>
+        <Line x1={14} y1={height-10} x2={14+metres*scale} y2={height-10} stroke={colors.text} strokeWidth={2}/>
+      </>}
     </Svg>
   );
 }
