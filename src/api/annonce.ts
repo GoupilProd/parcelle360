@@ -3,13 +3,13 @@
 // la personne colle le texte de l'annonce (ou saisit les chiffres), et l'appli cherche dans le cadastre
 // les parcelles de la commune dont la surface correspond, puis indique le bâti recensé.
 // La surface habitable n'est jamais déduite d'une emprise ou du nombre d'étages.
-import { diagnosticsAnnonce } from './diagnosticsAnnonce';
-import { comparerDiagnostic } from '../geo/diagnosticAnnonce';
+import { associer, diagnosticsAnnonce } from './diagnosticsAnnonce';
+import { comparerDiagnostic, pistesEnergie, rechercheEnergie } from '../geo/diagnosticAnnonce';
 import intersect from '@turf/intersect';
 import { feature, featureCollection } from '@turf/helpers';
 import { getJson, qs } from './http';
-import { toParcel, type Parcel } from './cadastre';
-import { fixAxis } from './calques';
+import { parcelAt, toParcel, type Parcel } from './cadastre';
+import { fixAxis, pointInGeometry } from './calques';
 import { geometryAreaM2, polygonsOf, type LngLat } from '../geo/geometry';
 
 export { lireAnnonce, type Annonce, type TypeAnnonce } from '../geo/annonceIndices';
@@ -171,35 +171,51 @@ export async function chercherParcelles(
   onProgress?: (done: number, total: number) => void,
   _centre?: LngLat | null,
 ): Promise<Recherche> {
-  if (!a.terrain) throw new Error('Surface du terrain manquante');
-  const marge = Math.max(3, a.terrain * tolerance);
-  const lot = await parcellesDeSurface(codeInsee, a.terrain - marge, a.terrain + marge);
-  // Limite volontaire pour respecter les services publics et garder l'écran réactif.
-  // Une liste partielle n'est jamais présentée comme une recherche exhaustive.
-  const proches = lot.parcelles
-    .sort((x, y) => Math.abs((x.contenance ?? Infinity) - a.terrain!) - Math.abs((y.contenance ?? Infinity) - a.terrain!))
-    .slice(0, 60);
+  if (!a.terrain && !rechercheEnergie(a)) throw new Error('Critères insuffisants');
+  const marge = Math.max(3, (a.terrain ?? 0) * tolerance);
+  const verifier = a.type === 'maison' && [a.habitable,a.dpe,a.ges,a.kwh,a.co2,a.dateDpe].some(v => v != null);
+  const [lot, donnees] = await Promise.all([
+    a.terrain ? parcellesDeSurface(codeInsee, a.terrain - marge, a.terrain + marge)
+      .catch(() => null) : null,
+    verifier ? diagnosticsAnnonce(codeInsee).catch(() => null) : null,
+  ]);
+  if (!lot && !donnees) throw new Error('Services indisponibles');
+  const pool = new Map((lot?.parcelles ?? []).map(p => [p.idu,p]));
+  const liste = donnees?.liste ?? [];
+  const pistes = pistesEnergie(a, liste);
+  const initiales = [...pool.values()];
+  const dehors = pistes.filter(d => !initiales.some(p => pointInGeometry(d.point,p.geometry)));
+  const ajouts = await parLots(dehors.slice(0,12), 3, async d => {
+    const p = await parcelAt(d.point);
+    return p && p.codeInsee === codeInsee && pointInGeometry(d.point,p.geometry) ? p : null;
+  });
+  for (const p of ajouts) if (p) pool.set(p.idu,p);
+  const toutes = [...pool.values()];
+  const liens = associer(liste, toutes);
+  const pretri = (p: Parcel) => {
+    const ecart = a.terrain && p.contenance ? Math.abs(p.contenance - a.terrain) : Infinity;
+    return comparerDiagnostic(a,liens.get(p.idu) ?? null).points + 45 * Math.max(0,1-ecart/marge);
+  };
+  const proches = toutes.map(p => ({p,score:pretri(p)}))
+    .sort((x,y) => y.score-x.score).slice(0,60).map(x => x.p);
   let done = 0;
-  const verifier = a.type === 'maison' && proches.length > 0 &&
-    [a.habitable,a.dpe,a.ges,a.kwh,a.co2,a.dateDpe].some(v => v != null);
-  const demande = verifier ? diagnosticsAnnonce(codeInsee, proches).catch(() => null) : null;
   const batis = await parLots(proches, 6, async (p) => {
     try { return await batiDe(p); }
     finally { onProgress?.(++done, proches.length); }
   });
 
-  const donnees = await demande;
+
   let utilises = 0;
   const candidats: Candidate[] = proches.map((p, k) => {
     const officielle = p.contenance !== null && Number.isFinite(p.contenance) && p.contenance > 0;
     const terrain = officielle ? p.contenance! : geometryAreaM2(p.geometry);
     const b = batis[k];
-    const d = donnees?.parParcelle.get(p.idu);
+    const d = liens.get(p.idu);
     const diagnostic = comparerDiagnostic(a, d ?? null);
     if (diagnostic.criteres.length) utilises++;
     const comparaison = concordance({
       principale: b?.principale, emprise: a.emprise, diagnostic,
-      terrain, terrainAnnonce: a.terrain!, tolerance, type: a.type,
+      terrain, terrainAnnonce: a.terrain, tolerance, type: a.type,
       bati: b?.bati ?? null, habitable: a.habitable, contenanceOfficielle: officielle,
     });
     if (verifier && !diagnostic.criteres.length) comparaison.criteres.push({
@@ -210,16 +226,17 @@ export async function chercherParcelles(
   // Appliquer tous les critères avant la limite des 20 résultats.
   candidats.sort((x, y) => y.score - x.score || x.parcel.idu.localeCompare(y.parcel.idu));
   return {
-    diagnostics: !verifier ? null : !donnees ? 'ADEME indisponible. Tri selon le terrain et le bâti.' :
+    diagnostics: a.terrain && !lot ? 'Recherche par surface indisponible. Seules les pistes énergétiques sont examinées.' : !verifier ? null : !donnees ? 'ADEME indisponible. Tri selon le terrain et le bâti.' :
       'Diagnostic comparable pour ' + utilises + ' parcelle(s) sur ' + proches.length + '. ' +
       (donnees.partiel ? 'Données ADEME partielles. ' : '') +
       'Un point d’adresse dans le contour reste un indice à vérifier.',
     candidats: candidats.slice(0, 20),
-    total: lot.total ?? (lot.complete ? lot.parcelles.length : null),
-    chargees: lot.parcelles.length,
+    total: toutes.length,
+    chargees: toutes.length,
     examinees: proches.length,
     batiDisponibles: batis.filter(b => b !== null).length,
-    complete: lot.complete && proches.length === lot.parcelles.length && batis.every(b => b !== null),
+    complete: (!a.terrain || !!lot?.complete) && proches.length === toutes.length && batis.every(b => b !== null)
+      && (!verifier || (!!donnees && !donnees.partiel)) && dehors.length <= 12 && ajouts.every(Boolean),
     tolerance,
   };
 }

@@ -1,6 +1,9 @@
 // Retrouver la parcelle d'une annonce : on colle le texte de l'annonce, l'appli en tire la commune
 // et les surfaces, puis cherche les parcelles du cadastre qui correspondent.
 import { useEffect, useRef, useState } from "react";
+import { requireOptionalNativeModule } from "expo";
+import { rechercheEnergie } from "../geo/diagnosticAnnonce";
+import { lireEnergie } from "../geo/annonceIndices";
 import { AnnonceBrowser } from "../components/AnnonceBrowser";
 import { type LngLat } from "../geo/geometry";
 import { AssistantError, extraitsIA, verifierAdressePubliee } from "../api/assistant";
@@ -52,6 +55,7 @@ const TOLERANCES: [string, string][] = [
   ["0.1", "± 10 %"],
 ];
 
+const lecteur = requireOptionalNativeModule<{ choisir(): Promise<string | null> }>("LectureDpe");
 const vide = { dpe: "", ges: "", kwh: "", co2: "", dateDpe: "", emprise: "", prix: "", pieces: "" };
 const champs = [
   ["kwh", "Énergie primaire (kWh/m²/an)", "Ex. 219,1"],
@@ -94,6 +98,11 @@ export function AnnonceView({
   const [luDepuis, setLuDepuis] = useState<string | null>(null);
   const [sourceUrl, setSourceUrl] = useState<string | null>(null);
   const [lu, setLu] = useState<Annonce | null>(null);
+  const [scan, setScan] = useState("");
+  const [lecture, setLecture] = useState(false);
+  const [sources, setSources] = useState(false);
+  const [ecartes, setEcartes] = useState<string[]>([]);
+  const [choix, setChoix] = useState("");
   const [infos, setInfos] = useState(vide);
   const [type, setType] = useState<"maison" | "terrain" | "appartement">("maison");
   const [terrain, setTerrain] = useState("");
@@ -115,6 +124,7 @@ export function AnnonceView({
     setTexte(value);
     setLu(null);
     setInfos(vide);
+    setScan(""); setSources(false);
     setType("maison");
     setLectureNote(null);
     setLuDepuis(null);
@@ -182,6 +192,7 @@ export function AnnonceView({
     setAdresseMessage(null);
     setLuDepuis(source);
     setLu(a);
+    setScan("");
     setRes(null);
     setError(null);
     setType(a.type ?? "maison");
@@ -269,8 +280,30 @@ export function AnnonceView({
     type === "maison" && habitable.trim() && !num(habitable) ? "Vérifiez la surface habitable." :
     terrain.trim() && !num(terrain) ? "Vérifiez la surface du terrain." : null;
 
+  const criteres: Annonce = {
+    type, terrain: num(terrain), habitable: type === "maison" ? num(habitable) : null,
+    ...(type === "maison" ? { dpe: infos.dpe || null, ges: infos.ges || null,
+      kwh: mesure(infos.kwh), co2: mesure(infos.co2), emprise: num(infos.emprise),
+      dateDpe: dateDpeISO(infos.dateDpe) } : {}),
+    pieces: num(infos.pieces), prix: num(infos.prix), codePostal: null, ville: null,
+  };
+  const suffisant = !!criteres.terrain || rechercheEnergie(criteres);
+  const lireCapture = async () => {
+    if (!lecteur || lecture) return;
+    const id = version.current;
+    setLecture(true); setScan("");
+    try {
+      const t = await lecteur.choisir();
+      if (id === version.current && t != null) setScan(t.trim() || "Aucun texte détecté.");
+    } catch { if (id === version.current) setScan("Lecture impossible. Saisissez les valeurs à la main."); }
+    finally { setLecture(false); }
+  };
+  const energie = lireEnergie(scan);
+  const valeurs = { dpe: energie.dpe, ges: energie.ges, kwh: energie.kwh, co2: energie.co2,
+    dateDpe: energie.dateDpe?.split("-").reverse().join("/") };
   const lancer = async () => {
-    if (!commune || !num(terrain)) return;
+    if (!commune || !suffisant || erreurSaisie) return;
+    setEcartes([]); setChoix("");
     const id = ++rechercheVersion.current;
     setBusy(true);
     setError(null);
@@ -279,18 +312,7 @@ export function AnnonceView({
     try {
       const r = await chercherParcelles(
         commune.code,
-        {
-          type,
-          terrain: num(terrain),
-          habitable: type === "maison" ? num(habitable) : null,
-          ...(type === "maison" ? { dpe: infos.dpe || null, ges: infos.ges || null,
-            kwh: mesure(infos.kwh), co2: mesure(infos.co2), emprise: num(infos.emprise),
-            dateDpe: dateDpeISO(infos.dateDpe) } : {}),
-          pieces: num(infos.pieces),
-          prix: num(infos.prix),
-          codePostal: null,
-          ville: null,
-        },
+        criteres,
         Number(tol),
         (d, t) => { if (id === rechercheVersion.current) setProgress([d, t]); },
         null,
@@ -298,7 +320,7 @@ export function AnnonceView({
       if (id === rechercheVersion.current) setRes(r);
     } catch {
       if (id === rechercheVersion.current) setError(
-        "Le cadastre ne répond pas pour le moment. Réessayez dans un instant.",
+        "Les données nécessaires sont indisponibles pour le moment. Réessayez dans un instant.",
       );
     } finally {
       if (id === rechercheVersion.current) { setBusy(false); setProgress(null); }
@@ -387,7 +409,8 @@ export function AnnonceView({
             {(lu.surfacesHabitables?.length ?? 0) > 1 && <Note>Surfaces habitables différentes : {lu.surfacesHabitables?.join(" / ")} m². Vérifiez le descriptif et renseignez la bonne valeur.</Note>}
             {(lu.surfacesTerrain?.length ?? 0) > 1 && <Note>Surfaces de terrain différentes : {lu.surfacesTerrain?.join(" / ")} m². Vérifiez et renseignez la bonne valeur.</Note>}
             {!!lu.conflitsDpe?.length && <Note>Plusieurs valeurs détectées pour {lu.conflitsDpe.join(", ")}. Vérifiez ces champs.</Note>}
-            <Text style={ui.sub}>Les informations sont modifiables ci-dessous.</Text>
+            <Button title={sources ? "Masquer les extraits" : "Vérifier les extraits de l’annonce"} variant="secondary" onPress={() => setSources(!sources)} />
+            {sources && <Text selectable style={ui.sub}>{texte.split(/\n/).filter(l => /m²|m2|DPE|GES|énergie|climat|kwh|co₂|co2|diagnostic|€|pièces|\d{5}/i.test(l)).join("\n") || texte}</Text>}
           </View>
         )}
         {lectureNote && <Note>{lectureNote}</Note>}
@@ -398,8 +421,7 @@ export function AnnonceView({
         )}
         {lu && !terrain && type !== "appartement" && (
           <Note>
-            Aucune surface de terrain trouvée dans le texte : saisissez-la
-            ci-dessous si l’annonce la donne.
+            Terrain inconnu ? Pour une maison, indiquez au moins deux éléments parmi la surface habitable, la consommation, les émissions et la date du diagnostic.
           </Note>
         )}
         {type === "appartement" && (
@@ -451,6 +473,15 @@ export function AnnonceView({
         </View>
         {type === "maison" && <>
           <Text style={ui.h2}>Diagnostic énergétique</Text>
+          {!!lecteur && <Button title={lecture ? "Lecture en cours…" : "Lire une capture du DPE"} variant="secondary" disabled={lecture} onPress={lireCapture} />}
+          {!!scan && <Card style={{gap:8}}>
+            <Text style={styles.label}>Lecture sur le téléphone · touchez une valeur pour la reprendre</Text>
+            {Object.entries(valeurs).filter(([,v]) => v != null).map(([k,v]) =>
+              <Button key={k} variant="secondary" title={({dpe:"DPE",ges:"GES",kwh:"kWh/m²/an",co2:"kg CO₂/m²/an",dateDpe:"Date"}[k] ?? k) + " · " + v}
+                onPress={() => setInfos(prev => ({...prev,[k]:String(v)}))} />)}
+            <Text selectable style={ui.sub}>{scan}</Text>
+            <Button title="Fermer la lecture" variant="secondary" onPress={() => setScan("")} />
+          </Card>}
           <Note>Indiquez les chiffres si vous les connaissez. Ils comptent davantage que les lettres. Laissez les valeurs inconnues vides.</Note>
           {(["dpe", "ges"] as const).map(key => (
             <View key={key} style={{gap: 6}}>
@@ -543,7 +574,7 @@ export function AnnonceView({
         <Button
           title="Comparer les parcelles"
           onPress={lancer}
-          disabled={busy || !!erreurSaisie || type === "appartement" || !commune || !num(terrain)}
+          disabled={busy || !!erreurSaisie || type === "appartement" || !commune || !suffisant}
         />
       </Card>
 
@@ -586,22 +617,25 @@ export function AnnonceView({
           <Card style={{ gap: 8 }}>
             <Text style={ui.h2}>
               {res.total === 0 && res.complete
-                ? "Aucune parcelle de cette surface"
+                ? "Aucune parcelle compatible trouvée"
                 : res.candidats.length === 0
                   ? "Aucune parcelle exploitable dans les données reçues"
                   : `${res.candidats.length} parcelle${res.candidats.length > 1 ? "s" : ""} affichée${res.candidats.length > 1 ? "s" : ""}`}
             </Text>
             <Text style={ui.sub}>
-              {res.total === null ? "Nombre total non communiqué par le cadastre."
-                : `${res.total} parcelle${res.total > 1 ? "s" : ""} trouvée${res.total > 1 ? "s" : ""} selon le cadastre.`}
+              {res.total === null ? "Nombre de pistes inconnu."
+                : `${res.total} parcelle${res.total > 1 ? "s" : ""} repérée${res.total > 1 ? "s" : ""} avant classement.`}
             </Text>
             <Text style={ui.sub}>{res.examinees} parcelles examinées · bâti disponible pour {res.batiDisponibles}/{res.examinees}</Text>
             {res.diagnostics && <Note>{res.diagnostics}</Note>}
             {!res.complete && <Note>Analyse partielle : le service a limité les résultats ou certaines données manquent. Réduisez l’écart ou réessayez. Les parcelles affichées ne représentent pas nécessairement toutes les possibilités.</Note>}
-            {res.total === 0 && res.complete && <Note>Essayez un écart plus large : les annonces arrondissent souvent la surface et un terrain peut couvrir plusieurs parcelles.</Note>}
+            {!!terrain && res.total === 0 && res.complete && <Note>Essayez un écart plus large : les annonces arrondissent souvent la surface et un terrain peut couvrir plusieurs parcelles.</Note>}
             {res.candidats.length > 0 && <Text style={ui.sub}>Classement selon le terrain, le bâti et les critères disponibles.</Text>}
           </Card>
-          {res.candidats.map((c) => {
+          {!!ecartes.length && <Button variant="secondary" title={"Réafficher les parcelles écartées (" + ecartes.length + ")"} onPress={() => setEcartes([])} />}
+          {res.candidats.filter(c => !ecartes.includes(c.parcel.idu)).map((c) => {
+            const compatibles = c.criteres.filter(k => k.etat === "proche").length;
+            const mesures = c.criteres.filter(k => k.etat !== "inconnu").length;
             const niveau =
               c.niveau === "proche" && res.complete
                 ? ["Caractéristiques proches", colors.greenDark, colors.greenSoft]
@@ -629,6 +663,7 @@ export function AnnonceView({
                       <Text style={styles.metricLabel}>Emprise bâtie au sol</Text>
                     </View>
                   </View>
+                  <Text style={styles.label}>{compatibles} sur {mesures} critères vérifiés concordent</Text>
                   {c.criteres.map((critere) => (
                     <View key={critere.nom} style={styles.critere}>
                       <View style={{flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6}}>
@@ -641,6 +676,12 @@ export function AnnonceView({
                     </View>
                   ))}
                 </View>
+                <Button variant="secondary" title={choix === c.parcel.idu ? "Mon choix · annuler" : "Retenir cette parcelle"}
+                  onPress={() => setChoix(choix === c.parcel.idu ? "" : c.parcel.idu)} />
+                <Button variant="secondary" title="Écarter de cette recherche" onPress={() => {
+                  if (choix === c.parcel.idu) setChoix("");
+                  setEcartes(prev => [...prev,c.parcel.idu]);
+                }} />
                 <Button title="Voir la parcelle sur la carte" onPress={() => onPickParcel(c.parcel)} />
               </View>
             );

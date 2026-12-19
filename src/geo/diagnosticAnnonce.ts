@@ -54,3 +54,15 @@ export function comparerDiagnostic(a: Annonce, d: Diagnostic | null) {
   }
   return { points, criteres };
 }
+
+// Deux mesures concordantes au minimum pour explorer au-delà de la liste cadastrale.
+export function rechercheEnergie(a: Annonce) {
+  return a.type === 'maison' && [a.habitable, a.kwh, a.co2, a.dateDpe].filter(v => v != null).length >= 2;
+}
+
+export function pistesEnergie(a: Annonce, liste: Diagnostic[]) {
+  if (!rechercheEnergie(a)) return [];
+  return liste.map(d => ({ d, ...comparerDiagnostic(a, d) }))
+    .filter(x => x.criteres.filter(c => !c.nom.startsWith('Classe') && c.etat === 'proche').length >= 2)
+    .sort((x,y) => y.points - x.points).map(x => x.d);
+}
