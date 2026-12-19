@@ -2,8 +2,8 @@
 // et les surfaces, puis cherche les parcelles du cadastre qui correspondent.
 import { useEffect, useState } from 'react';
 import { AnnonceBrowser } from '../components/AnnonceBrowser';
-import type { LngLat } from '../geo/geometry';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { pointOnSurface, type LngLat } from '../geo/geometry';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { chercherParcelles, communesPour, lireAnnonce, type Annonce, type Commune, type Recherche } from '../api/annonce';
 import { parcelLabel, type Parcel } from '../api/cadastre';
 import { colors } from '../theme';
@@ -232,6 +232,15 @@ export function AnnonceView({ onPickParcel, sharedUrl, onSharedHandled }: Props)
                       {r}
                     </Text>
                   ))}
+                  <Pressable
+                    onPress={() => ouvrirGoogleMaps(c.parcel)}
+                    hitSlop={8}
+                    style={styles.gmaps}
+                    accessibilityRole="link"
+                    accessibilityLabel={`Ouvrir la parcelle ${parcelLabel(c.parcel)} dans Google Maps`}
+                  >
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: colors.primary }}>Voir dans Google Maps ↗</Text>
+                  </Pressable>
                 </View>
               </Pressable>
             );
@@ -268,6 +277,14 @@ export function AnnonceView({ onPickParcel, sharedUrl, onSharedHandled }: Props)
   );
 }
 
+/** Ouvre Google Maps (appli ou site) centré sur la parcelle. */
+function ouvrirGoogleMaps(p: Parcel) {
+  const pt = pointOnSurface(p.geometry);
+  if (!pt) return;
+  const q = `${pt[1].toFixed(6)},${pt[0].toFixed(6)}`;
+  Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${q}`).catch(() => {});
+}
+
 function sameName(a: string, b: string): boolean {
   const n = (s: string) =>
     s
@@ -294,4 +311,5 @@ const styles = StyleSheet.create({
   suggestion: { paddingVertical: 10, borderTopWidth: 1, borderTopColor: '#EEF1F0' },
   cand: { flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 12 },
   badge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
+  gmaps: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' },
 });
