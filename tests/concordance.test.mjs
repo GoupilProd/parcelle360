@@ -91,3 +91,16 @@ test('surface habitable, mesures et date priment sur terrain exact et lettres se
   assert.ok(comparerDiagnostic(a,d).points>comparerDiagnostic({...a,kwh:310,co2:70},d).points);
   assert.ok(concordance({...entree,principale:90,emprise:90}).score>concordance({...entree,principale:45,emprise:90}).score);
 });
+
+import { pistesEnergie, rechercheEnergie } from '../src/geo/diagnosticAnnonce.ts';
+test('sans terrain, deux critères précis concordants sur le même diagnostic', () => {
+  const annonce = {type:'maison',habitable:100,dpe:'A',ges:'A',kwh:80};
+  assert.equal(rechercheEnergie({...annonce,kwh:null}),false);
+  assert.equal(rechercheEnergie({...annonce,type:'terrain'}),false);
+  assert.equal(rechercheEnergie(annonce),true);
+  const bon = {...annonce,id:'1'};
+  assert.deepEqual(pistesEnergie(annonce,[{...bon,kwh:150},{...bon,habitable:65},bon]),[bon]);
+  const c = concordance({...entree,terrainAnnonce:null,diagnostic:comparerDiagnostic(annonce,bon)});
+  assert.ok(Number.isFinite(c.score));
+  assert.ok(!c.criteres.some(k=>k.nom==='Surface du terrain'));
+});

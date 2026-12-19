@@ -8,7 +8,7 @@ const champs = ['numero_dpe','numero_voie_ban','code_insee_ban','_geopoint','typ
   'date_etablissement_dpe','etiquette_dpe','etiquette_ges'];
 
 // Une requête par commune, sans transmettre les critères ou le texte de l’annonce.
-export async function diagnosticsAnnonce(code: string, parcelles: Parcel[]) {
+export async function diagnosticsAnnonce(code: string) {
   const size = 2000;
   const data = await getJson<{results: Record<string,unknown>[]; total?: number; next?: string}>(
     'https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/lines?' + qs({
@@ -16,10 +16,13 @@ export async function diagnosticsAnnonce(code: string, parcelles: Parcel[]) {
       sort: '-date_etablissement_dpe', size,
     }), 12000);
   if (!Array.isArray(data.results)) throw new Error('Données ADEME illisibles');
+  const liste = data.results.map(row => lireDiagnostic(row, code)).filter((d): d is Diagnostic => !!d);
+  return { liste, partiel: !!data.next || (data.total ?? Infinity) > data.results.length };
+}
+
+export function associer(liste: Diagnostic[], parcelles: Parcel[]) {
   const parParcelle = new Map<string, Diagnostic | null>();
-  for (const row of data.results) {
-    const d = lireDiagnostic(row, code);
-    if (!d) continue;
+  for (const d of liste) {
     const matches = parcelles.filter(p => pointInGeometry(d.point, p.geometry));
     if (matches.length !== 1) continue;
     const id = matches[0].idu;
@@ -27,5 +30,5 @@ export async function diagnosticsAnnonce(code: string, parcelles: Parcel[]) {
     if (!parParcelle.has(id)) parParcelle.set(id,d);
     else if (parParcelle.get(id)?.id !== d.id) parParcelle.set(id,null);
   }
-  return { parParcelle, partiel: !!data.next || (data.total ?? Infinity) > data.results.length };
+  return parParcelle;
 }

@@ -146,7 +146,44 @@ export function fabriquerScriptLecture(motifRecommandation: string, requestId: s
       Array.prototype.forEach.call(el.childNodes, walk);
       if (started && block) add('\n');
     }
+    // Lire uniquement l'objet de la fiche courante, jamais les listes de produits.
+    var fields = [];
+    function structured(obj) {
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return;
+      var kind = obj['@type'];
+      if (!/^(RealEstateListing|House|SingleFamilyResidence|Apartment|Product)$/.test(kind)) return;
+      var url = obj.url || obj['@id'];
+      if (typeof url !== 'string' || url.charAt(0) === '#') return;
+      var target = new URL(url,window.location.href), current = new URL(window.location.href);
+      if (target.origin !== current.origin || target.pathname !== current.pathname || target.search !== current.search) return;
+      var item = obj.mainEntity || obj.itemOffered || obj;
+      if (!item || Array.isArray(item)) return;
+      var attrs = Array.isArray(item.additionalProperty) ? item.additionalProperty.slice(0,40) : [];
+      attrs.forEach(function(a) {
+        if (!a || typeof a.name !== 'string' || !/^(?:string|number)$/.test(typeof a.value)) return;
+        var k = clean(a.name), v = plain(a.value);
+        if (/^(dpe|classe energie|classe energetique|classe climat|ges)$/.test(k) && /^[A-G]$/i.test(v)) fields.push(a.name+' : '+v);
+        if (/^(surface habitable|surface du terrain|surface terrain|emprise au sol)$/.test(k) &&
+          /^\d+(?:[.,]\d+)?(?: ?m[²2])?$/.test(v) && (/m[²2]$/.test(v) || /^(MTK|m2|m²)$/i.test(a.unitCode || a.unitText))) {
+          fields.push(a.name+' : '+v.replace(/ ?m[²2]$/,'')+' m²');
+        }
+      });
+      var address = item.address;
+      if (address && /^\d{5}$/.test(address.postalCode) && /^[a-zà-ÿ '’-]{2,60}$/i.test(address.addressLocality || '')) {
+        fields.push(address.addressLocality+' '+address.postalCode);
+      }
+    }
+    Array.prototype.slice.call(document.querySelectorAll('script[type="application/ld+json"]'),0,8).forEach(function(tag) {
+      try {
+        if (tag.textContent.length > 200000) return;
+        var json = JSON.parse(tag.textContent);
+        structured(json);
+        if (json && Array.isArray(json['@graph'])) json['@graph'].slice(0,30).forEach(structured);
+      } catch (e) { /* La lecture du texte visible reste disponible. */ }
+    });
     walk(root);
+    var extra = Array.from(new Set(fields)).join('\n');
+    if (extra && size + extra.length < 9998) chunks.push('\n'+extra);
     var text = chunks.join('').split('\n').map(plain).filter(Boolean).join('\n');
     send({title:title,text:text,scope:'main',partial:partial || !text,suggestionsIgnorees:ignored});
   } catch (e) {

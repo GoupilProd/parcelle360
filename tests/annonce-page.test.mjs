@@ -88,3 +88,13 @@ test('valeur sélectionnée dans un graphique accessible', () => {
   const page = lireHTML('<main><h1>Maison 110 m²</h1><div role="radiogroup" aria-label="Classe énergie"><button>A</button><button aria-checked="true">B</button><button>C</button></div></main>');
   assert.equal(lireAnnonce(page.text).dpe,'B');
 });
+
+test('JSON-LD : seule la fiche courante complète le descriptif', () => {
+  const page = (url, surface) => ({'@type':'RealEstateListing',url,mainEntity:{
+    address:{postalCode:'35650',addressLocality:'Le Rheu'},
+    additionalProperty:[{name:'Surface habitable',value:surface,unitCode:'MTK'},{name:'DPE',value:'D'}]}});
+  const data = lireHTML('<script type="application/ld+json">'+JSON.stringify({'@graph':[page('/ad/ventes_immobilieres/123',80),page('/ad/ventes_immobilieres/888',240)]})+'</script><main><h1>Maison à vendre</h1><p>Terrain 430 m²</p></main>');
+  const a = lireAnnonce(data.text);
+  assert.deepEqual([a.habitable,a.terrain,a.dpe,a.ville],[80,430,'D','Le Rheu']);
+  assert.doesNotMatch(data.text,/240/);
+});

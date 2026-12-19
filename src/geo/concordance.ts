@@ -6,7 +6,7 @@ export type Niveau = 'proche' | 'partiel' | 'insuffisant';
 
 export function concordance(input: {
   terrain: number;
-  terrainAnnonce: number;
+  terrainAnnonce: number | null;
   tolerance: number;
   type: 'maison' | 'terrain' | 'appartement' | null;
   bati: number | null;
@@ -17,15 +17,15 @@ export function concordance(input: {
   diagnostic?: { points: number; criteres: Critere[] };
 }): { score: number; niveau: Niveau; criteres: Critere[]; raisons: string[] } {
   const { terrain, terrainAnnonce, tolerance, type, bati, habitable, contenanceOfficielle } = input;
-  const ecart = Math.abs(terrain - terrainAnnonce);
-  const marge = Math.max(3, terrainAnnonce * tolerance);
+  const ecart = terrainAnnonce ? Math.abs(terrain - terrainAnnonce) : Infinity;
+  const marge = Math.max(3, (terrainAnnonce ?? 0) * tolerance);
   const ratio = marge > 0 ? ecart / marge : Infinity;
   const surfaceOK = contenanceOfficielle && Number.isFinite(ratio) && ratio <= 1;
-  const criteres: Critere[] = [{
+  const criteres: Critere[] = terrainAnnonce ? [{
     nom: 'Surface du terrain',
     etat: !contenanceOfficielle ? 'inconnu' : surfaceOK ? 'proche' : 'a_verifier',
     detail: `${Math.round(terrain).toLocaleString('fr-FR')} m² (${contenanceOfficielle ? 'cadastre' : 'mesure approximative du contour'}) · annonce : ${terrainAnnonce.toLocaleString('fr-FR')} m² · écart : ${Math.round(ecart)} m²`,
-  }];
+  }] : [];
   const batiConnu = bati !== null && Number.isFinite(bati) && bati >= 0;
   let batiProche = false;
   if (type === 'maison' || type === 'terrain') {
@@ -59,7 +59,7 @@ export function concordance(input: {
     }
   }
   const niveau: Niveau = !contenanceOfficielle || !batiConnu ? 'insuffisant' :
-    surfaceOK && batiProche && !criteres.some(c => c.etat === 'a_verifier') ? 'proche' : 'partiel';
+    (surfaceOK || (!terrainAnnonce && (input.diagnostic?.points ?? 0) >= 30)) && batiProche && !criteres.some(c => c.etat === 'a_verifier') ? 'proche' : 'partiel';
   return { score, niveau, criteres, raisons: criteres.map(c => c.detail) };
 }
 

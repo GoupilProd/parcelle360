@@ -145,7 +145,10 @@ export function AnnonceBrowser({ url, onClose, onRead }: Props) {
                   ['Commune', [preview.ville, preview.codePostal].filter(Boolean).join(' ') || 'Non trouvée'],
                   ['Prix', preview.prix ? preview.prix.toLocaleString('fr-FR') + ' €' : 'Non trouvé'],
                   ['Pièces', preview.pieces?.toString() || 'Non trouvé'],
-                  ['DPE', preview.dpe || 'Non trouvé'],
+                  ['Énergie / climat', (preview.dpe || '—') + ' / ' + (preview.ges || '—')],
+                  ['Consommation', preview.kwh == null ? '—' : preview.kwh + ' kWh/m²/an'],
+                  ['Émissions', preview.co2 == null ? '—' : preview.co2 + ' kg CO₂/m²/an'],
+                  ['Date du DPE', preview.dateDpe?.split('-').reverse().join('/') || '—'],
                 ].map(([label, value]) => (
                   <View key={label} style={styles.field}>
                     <Text style={styles.hint}>{label}</Text>
