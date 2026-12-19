@@ -8,6 +8,8 @@ export type Annonce = {
   prix: number | null;
   codePostal: string | null;
   ville: string | null;
+  surfacesTerrain?: number[];
+  surfacesHabitables?: number[];
   adresse?: string | null;
   dpe?: string | null;
 };
@@ -29,14 +31,22 @@ export function lireAnnonce(texte: string): Annonce {
       ? 'maison'
       : /\bappartement\b|\bstudio\b|\bt[1-6]\b/.test(low)
         ? 'appartement' : null;
-  const tm = low.match(new RegExp(`(?:surface (?:du )?terrain|terrain|parcelle)\\s*(?:clos|arboré|constructible)?\\s*:?\\s*(?:de\\s*|d['’]environ\\s*)?${M2}`))
-    ?? low.match(new RegExp(`${M2}\\s*(?:de |d'un )?(?:terrain|parcelle)`));
-  const hm = low.match(new RegExp(`(?:surface habitable|superficie habitable|habitable|surface du logement)\\s*:?\\s*(?:de\\s*)?${M2}`))
-    ?? low.match(new RegExp(`${M2}\\s*habitables?`))
-    ?? low.match(new RegExp(`(?:^|\\n)surface\\s*:?\\s*${M2}(?:\\s*$|[\\n·])`, 'm'))
-    ?? low.match(new RegExp(`(?:maison|villa|appartement|studio|pavillon)(?:\\s+\\d{1,2}\\s+pi[eè]ces?)?\\s*(?:de\\s*|:)?\\s*${M2}`));
-  const terrain = tm ? Math.round(nombre(tm[1])) : type === 'terrain' ? Math.round(nombre(low.match(new RegExp(`^\\s*terrain(?: à bâtir)?\\s*${M2}`))?.[1] ?? '0')) : null;
-  const habitable = hm ? Math.round(nombre(hm[1])) : null;
+  const surfaces = (patterns: RegExp[]) => [...new Set(patterns.flatMap(p => [...low.matchAll(p)].map(m => Math.round(nombre(m[1])))).filter(n => Number.isFinite(n) && n > 0))];
+  const surfacesTerrain = surfaces([
+    new RegExp(`(?:surface (?:du )?terrain|terrain|parcelle)\\s*(?:(?:clos|arboré|constructible)(?:\\s+et\\s+arboré)?)?\\s*:?\\s*(?:de\\s*|d['’]environ\\s*)?${M2}`, 'g'),
+    new RegExp(`${M2}\\s*(?:de |d'un )?(?:terrain|parcelle)`, 'g'),
+  ]);
+  if (type === 'terrain' && !surfacesTerrain.length) {
+    surfacesTerrain.push(...surfaces([new RegExp(`^\\s*terrain(?: à bâtir)?\\s*${M2}`, 'g')]));
+  }
+  const surfacesHabitables = surfaces([
+    new RegExp(`(?:surface habitable|superficie habitable|habitable|surface du logement)\\s*:?\\s*(?:de\\s*)?${M2}`, 'g'),
+    new RegExp(`${M2}\\s*habitables?`, 'g'),
+    new RegExp(`(?:^|[\\n.·])\\s*surface\\s*:?\\s*${M2}(?!\\s*(?:au sol|de terrain|de garage))`, 'g'),
+    new RegExp(`(?:maison|villa|appartement|studio|pavillon)(?:\\s+\\d{1,2}\\s+pi[eè]ces?)?\\s*(?:de\\s*|:)?\\s*${M2}`, 'g'),
+  ]);
+  const terrain = surfacesTerrain.length === 1 ? surfacesTerrain[0] : null;
+  const habitable = surfacesHabitables.length === 1 ? surfacesHabitables[0] : null;
   const pm = low.match(/(\d{1,2})\s*pi[eè]ces?/);
   const prixM = t.match(/(?:^|[^\d])(\d{1,3}(?:[ .]\d{3})+|\d{4,})\s*€/);
   // Exiger une ligne de localisation, ou un code postal accolé à un nom.
@@ -63,7 +73,7 @@ export function lireAnnonce(texte: string): Annonce {
   const adresse = adresseLigne?.replace(/^[^:]+:\s*/, '')?.trim() ?? adressePossible ?? null;
   const dpe = t.match(/\b(?:DPE|classe énergie|classe énergétique)\s*:?\s*([A-G])\b/i)?.[1]?.toUpperCase() ?? null;
   return { type, terrain: terrain && terrain > 0 ? terrain : null, habitable: habitable && habitable > 0 ? habitable : null,
-    pieces: pm ? Number(pm[1]) : null, prix: prixM ? nombre(prixM[1]) : null, codePostal, ville, adresse, dpe };
+    pieces: pm ? Number(pm[1]) : null, prix: prixM ? nombre(prixM[1]) : null, codePostal, ville, adresse, dpe, surfacesTerrain, surfacesHabitables };
 }
 
 export function adresseComplete(s: string): boolean {

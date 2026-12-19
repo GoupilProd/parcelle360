@@ -16,7 +16,4 @@ name = "AI_RATE_LIMITER"
 namespace_id = "51"
 simple = { limit = 3, period = 60 }
 
-[[ratelimits]]
-name = "AI_GLOBAL_LIMITER"
-namespace_id = "52"
-simple = { limit = 15, period = 60 }
+

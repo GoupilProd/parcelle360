@@ -26,17 +26,35 @@ littéraux de l'annonce, filtrés côté serveur et côté app. L'utilisateur va
 critères. Les e-mails, liens et téléphones de format courant sont retirés ; ne pas
 envoyer de données personnelles. Pas de stockage volontaire du texte dans le Worker.
 
-Le service est désactivé par défaut (`AI_ENABLED = "false"`). Le mode local fonctionne
-sans modification du Worker existant. Avant activation : vérifier disponibilité et
-coût du modèle, l'usage des données par le fournisseur, protéger la route avec une
-authentification adaptée et fixer un budget d'inférence. Les deux limites
-`AI_RATE_LIMITER` et `AI_GLOBAL_LIMITER` sont des limites Cloudflare par emplacement :
-elles réduisent l'abus mais ne garantissent pas un plafond global de dépense.
-Vérifier que les namespace IDs sont libres dans le compte avant déploiement.
-Tester d'abord sur un Worker de préproduction. Ne pas mettre de secret dans l'app.
-Voir https://developers.cloudflare.com/workers-ai/configuration/bindings/ et
-https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/.
+### V0.5.1 — Worker de test isolé
+
+La production DVF n'est pas modifiée. L'app utilise le Worker séparé
+`parcelle360-ia-beta` pour l'IA distante. En cas d'erreur, les recherches
+locales restent disponibles. Configuration : `wrangler.beta.toml`, désactivée
+par défaut et sans URL publique. Aucun changement de forfait nécessaire pour
+préparer cette configuration.
+
+- Limite de 3 tentatives/minute par IP (par emplacement Cloudflare).
+- **15 inférences réservées au total par jour UTC**, atomiquement dans un
+  Durable Object SQLite dédié. Une erreur consomme également la réservation.
+- Entrée limitée à 6 000 octets UTF-8 ; sortie limitée à 350 tokens.
+- Mode `AI_ACCESS_MODE=private` : le secret `AI_ACCESS_CODE` (16 caractères
+  minimum, aléatoire) doit être configuré dans le tableau de bord Cloudflare.
+  Aucun code dans l'APK, le dépôt ou les journaux. Le code est saisi dans l'app
+  uniquement si le serveur le demande. Mode open : sans code, réservé à
+  une bêta limitée explicitement acceptée.
+- Ne pas réinitialiser/supprimer le namespace Durable Object lors d'un
+  redéploiement : cela remettrait artificiellement le compteur à zéro.
+- Le plafond borne les appels de cette bêta (pas la facturation du compte
+  entier). Vérifier le forfait et les autres usages Workers AI dans le tableau
+  de bord. Le modèle utilisé ne nécessite pas à lui seul un abonnement payant
+  à la date des essais. Ne pas activer un abonnement sans accord.
+
+Documentation : https://developers.cloudflare.com/workers-ai/platform/pricing/ ;
+https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/.
 
 Tests locaux : `node --experimental-strip-types --test tests/*.test.mjs` depuis la racine.
-Les tests du modèle utilisent une réponse simulée ; un test réel est nécessaire
-avant activation. La BAN confirme une adresse, jamais le lien avec une annonce.
+Les tests de sécurité simulent le modèle ; la limite SQL est également testée
+sur SQLite réel. Trois essais REST Workers AI avec des extraits de descriptions
+publiques anonymisées ont confirmé que le modèle retourne des extraits littéraux.
+La BAN confirme une adresse publiée, pas le lien avec une annonce.

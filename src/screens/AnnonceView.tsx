@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnnonceBrowser } from "../components/AnnonceBrowser";
 import { type LngLat } from "../geo/geometry";
-import { extraitsIA, verifierAdressePubliee } from "../api/assistant";
+import { AssistantError, extraitsIA, verifierAdressePubliee } from "../api/assistant";
 import { adresseComplete } from "../geo/annonceIndices";
 import type { Place } from "../api/geocode";
 import {
@@ -63,6 +63,8 @@ export function AnnonceView({
   const [adresseBusy, setAdresseBusy] = useState(false);
   const [adresseMessage, setAdresseMessage] = useState<string | null>(null);
   const [iaBusy, setIaBusy] = useState(false);
+  const [iaCode, setIaCode] = useState("");
+  const [iaCodeRequis, setIaCodeRequis] = useState(false);
   const [iaMessage, setIaMessage] = useState<string | null>(null);
   const [extraits, setExtraits] = useState<string[]>([]);
   const version = useRef(0);
@@ -197,12 +199,19 @@ export function AnnonceView({
     setExtraits([]);
     setIaMessage(null);
     try {
-      const items = await extraitsIA(texte);
+      const items = await extraitsIA(texte, iaCode);
       if (id !== iaVersion.current) return;
       setExtraits(items);
       if (!items.length) setIaMessage("Aucun extrait complémentaire trouvé. Vous pouvez ajuster les critères à la main.");
-    } catch {
-      if (id === iaVersion.current) setIaMessage("IA distante non disponible. La lecture locale et la vérification d’adresse restent utilisables.");
+    } catch (e) {
+      if (id === iaVersion.current) {
+        if (e instanceof AssistantError && e.status === 401) {
+          setIaCodeRequis(true);
+          setIaMessage("Cette bêta est privée. Saisissez votre code d’accès.");
+        } else if (e instanceof AssistantError && e.status === 429) {
+          setIaMessage("Quota IA atteint. Réessayez plus tard, ou utilisez la lecture locale.");
+        } else setIaMessage("IA distante non disponible. La lecture locale et la vérification d’adresse restent utilisables.");
+      }
     } finally { if (id === iaVersion.current) setIaBusy(false); }
   };
 
@@ -299,7 +308,8 @@ export function AnnonceView({
         )}
         {!lienSeul && texte.trim().length >= 10 && (
           <>
-            <Note>Facultatif : l'IA distante peut repérer les passages utiles du texte. Le bouton envoie jusqu’à 6 000 caractères à Cloudflare, après retrait automatique des liens, e-mails et numéros de téléphone courants. Ne collez pas de données personnelles.</Note>
+            <Note>Facultatif : l'IA distante peut repérer les passages utiles du texte. Le bouton envoie au maximum 6 000 octets de texte à Cloudflare, après retrait automatique des liens, e-mails et numéros de téléphone courants. Ne collez pas de données personnelles.</Note>
+            {iaCodeRequis && <TextInput value={iaCode} onChangeText={setIaCode} placeholder="Code d’accès privé" secureTextEntry autoCapitalize="none" style={styles.input} />}
             <Button title={iaBusy ? "Analyse en cours…" : "Repérer les indices avec l’IA"} variant="secondary" disabled={iaBusy} onPress={analyserIA} />
             {iaMessage && <Note>{iaMessage}</Note>}
             {extraits.length > 0 && (
@@ -310,10 +320,10 @@ export function AnnonceView({
                 <Button title="Compléter les critères" variant="secondary" onPress={() => {
                   const complement = lireAnnonce(extraits.join("\n"));
                   const base = lireAnnonce(texte);
-                  appliquer({...base, type: complement.type ?? base.type, terrain: complement.terrain ?? base.terrain,
-                    habitable: complement.habitable ?? base.habitable, pieces: complement.pieces ?? base.pieces,
-                    prix: complement.prix ?? base.prix, ville: complement.ville ?? base.ville,
-                    codePostal: complement.codePostal ?? base.codePostal, dpe: complement.dpe ?? base.dpe}, null, luDepuis);
+                  appliquer({...base, type: base.type ?? complement.type, terrain: (base.surfacesTerrain?.length ?? 0) > 1 ? null : base.terrain ?? complement.terrain,
+                    habitable: (base.surfacesHabitables?.length ?? 0) > 1 ? null : base.habitable ?? complement.habitable, pieces: base.pieces ?? complement.pieces,
+                    prix: base.prix ?? complement.prix, ville: base.ville ?? complement.ville,
+                    codePostal: base.codePostal ?? complement.codePostal, dpe: base.dpe ?? complement.dpe}, null, luDepuis);
                 }} />
               </Card>
             )}
@@ -322,6 +332,8 @@ export function AnnonceView({
         {lu && (
           <View style={{gap: 5}}>
             <Text style={styles.label}>Indices lus dans le texte</Text>
+            {(lu.surfacesHabitables?.length ?? 0) > 1 && <Note>Surfaces habitables différentes : {lu.surfacesHabitables?.join(" / ")} m². Vérifiez le descriptif et renseignez la bonne valeur.</Note>}
+            {(lu.surfacesTerrain?.length ?? 0) > 1 && <Note>Surfaces de terrain différentes : {lu.surfacesTerrain?.join(" / ")} m². Vérifiez et renseignez la bonne valeur.</Note>}
             <Text style={ui.sub}>{[lu.type, lu.ville, lu.codePostal, lu.pieces ? lu.pieces + " pièces" : null, lu.dpe ? "DPE " + lu.dpe : null, lu.prix ? lu.prix.toLocaleString("fr-FR") + " €" : null].filter(Boolean).join(" · ") || "Aucun indice certain"}</Text>
           </View>
         )}
