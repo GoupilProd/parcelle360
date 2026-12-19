@@ -1,3 +1,4 @@
+import { useBottomScroll } from '../components/BottomScroll';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,6 +25,7 @@ const MIN_LOT_M2 = 150;
 type Props = { parcel: Parcel; buildings: Building[]; ces: number | null; onBack: () => void };
 
 export function DivisionScreen({ parcel, buildings, ces, onBack }: Props) {
+  const bottomScroll = useBottomScroll();
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const ui = useUI();
@@ -103,7 +105,7 @@ export function DivisionScreen({ parcel, buildings, ces, onBack }: Props) {
           <Text style={styles.title}>Division de {parcelLabel(parcel)}</Text>
         </View>
       </View>
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
+      <ScrollView {...bottomScroll} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
         <Card style={{ padding: 10, alignItems: 'center' }}>
           <ParcelShape
             parcel={parcel.geometry}

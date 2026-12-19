@@ -1,3 +1,4 @@
+import { useBottomScroll } from '../components/BottomScroll';
 // Comparateur de parcelles : jusqu'à 3 terrains côte à côte, avec la meilleure valeur de chaque ligne en vert.
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -107,6 +108,7 @@ const LIGNES: Ligne[] = [
 ];
 
 export function ComparateurScreen({ onBack, onOpen }: Props) {
+  const bottomScroll = useBottomScroll();
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const ui = useUI();
@@ -118,7 +120,7 @@ export function ComparateurScreen({ onBack, onOpen }: Props) {
   const candidats = favorites.filter((f) => !has(f.parcel.idu));
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 8, gap: 14, paddingBottom: 40 }}>
+    <ScrollView {...bottomScroll} style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 8, gap: 14, paddingBottom: 40 }}>
       {items.map((i) => (
         <Loader key={i.parcel.idu} parcel={i.parcel} onData={onData} />
       ))}

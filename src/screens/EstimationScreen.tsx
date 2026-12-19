@@ -1,3 +1,4 @@
+import { useBottomScroll } from '../components/BottomScroll';
 // Estimation d'un bien à partir des ventes DVF autour de lui.
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -17,6 +18,7 @@ type TypeEstim = 'maison' | 'appartement' | 'terrain';
 type Props = { parcel: Parcel | null; data: ParcelData | null };
 
 export function EstimationScreen({ parcel, data }: Props) {
+  const bottomScroll = useBottomScroll();
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const ui = useUI();
@@ -89,7 +91,7 @@ export function EstimationScreen({ parcel, data }: Props) {
   }, [stat, surface, busy, error, result]);
 
   return (
-    <ScrollView
+    <ScrollView {...bottomScroll}
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, gap: 14, paddingBottom: 40 }}
       keyboardShouldPersistTaps="handled"

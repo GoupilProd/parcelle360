@@ -1,3 +1,4 @@
+import { useBottomScroll } from '../components/BottomScroll';
 // Assistant foncier : questions guidées sur la parcelle sélectionnée, réponses tirées des données publiques.
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -15,6 +16,7 @@ import { questionAssociee } from '../geo/questionAssistant';
 type Props = { parcel: Parcel | null; data: ParcelData | null; onBack: () => void; backLabel: string; onAnnonce: () => void };
 
 export function AssistantScreen({ parcel, data, onBack, backLabel, onAnnonce }: Props) {
+  const bottomScroll = useBottomScroll();
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const ui = useUI();
@@ -34,7 +36,7 @@ export function AssistantScreen({ parcel, data, onBack, backLabel, onAnnonce }: 
   const rep = parcel && q ? repondre(q, parcel, data) : null;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 8, gap: 12, paddingBottom: 40 }}>
+    <ScrollView {...bottomScroll} style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 8, gap: 12, paddingBottom: 40 }}>
       <Pressable onPress={onBack} style={styles.back} accessibilityLabel="Retour">
         <IconBack />
         <Text style={{ fontSize: 15, fontWeight: '600', color: colors.primary }}>{backLabel}</Text>

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useBottomScroll } from '../components/BottomScroll';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { parcelLabel, type Parcel } from '../api/cadastre';
@@ -43,6 +44,7 @@ type Props = {
 };
 
 export function FicheScreen({ parcel, data, onBack, onDivision, onMeasure, onAssistant, onComparer }: Props) {
+  const bottomScroll = useBottomScroll();
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const ui = useUI();
@@ -50,6 +52,11 @@ export function FicheScreen({ parcel, data, onBack, onDivision, onMeasure, onAss
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>('potentiel');
   const contentScroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const register = bottomScroll.ref;
+  const attach = useCallback((node: ComponentRef<typeof ScrollView> | null) => {
+    contentScroll.current = node;
+    register(node);
+  }, [register]);
   useEffect(() => { contentScroll.current?.scrollTo({ y: 0, animated: false }); }, [tab]);
   const [reliefVisitedFor, setReliefVisitedFor] = useState<string | null>(null);
   const [projectVisitedFor, setProjectVisitedFor] = useState<string | null>(null);
@@ -113,7 +120,7 @@ export function FicheScreen({ parcel, data, onBack, onDivision, onMeasure, onAss
           ))}
         </ScrollView>
       </View>
-      <ScrollView ref={contentScroll} keyboardShouldPersistTaps="handled" style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: Math.max(40, insets.bottom + 16) }}>
+      <ScrollView {...bottomScroll} ref={attach} keyboardShouldPersistTaps="handled" style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: Math.max(40, insets.bottom + 16) }}>
         {tab === 'potentiel' && (
           <>
             <Card style={{alignItems:'center',padding:10,gap:5}}>

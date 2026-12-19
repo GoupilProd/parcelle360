@@ -1,3 +1,4 @@
+import { ScrollSlot, useScrollSlot, useBarGestures } from './components/BottomScroll';
 import { useEffect, useState, type ReactNode } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -46,6 +47,9 @@ function Root() {
   const { width } = useWindowDimensions();
   const [tab, setTab] = useState<Tab>('carte');
   const [overlay, setOverlay] = useState<Overlay>(null);
+  const panelScroll = useScrollSlot();
+  const overlayScroll = useScrollSlot();
+  const barGestures = useBarGestures(overlay ? overlayScroll : panelScroll);
   const [parcel, setParcel] = useState<Parcel | null>(null);
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const [measureRequest, setMeasureRequest] = useState(0);
@@ -97,7 +101,7 @@ function Root() {
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
       <View style={{ flex: 1 }}>
         {/* La carte reste montée pour garder sa position entre les onglets */}
-        <View style={{ flex: 1, marginRight: split ? panelWidth : 0 }}>
+        <View pointerEvents={split || (tab === 'carte' && !overlay) ? 'auto' : 'none'} style={{ flex: 1, marginRight: split ? panelWidth : 0 }}>
         <MapScreen
           parcel={parcel}
           data={data}
@@ -113,6 +117,7 @@ function Root() {
         />
         </View>
         {tab !== 'carte' && (
+          <ScrollSlot.Provider value={panelScroll}>
           <View style={panelStyle}>
             {tab === 'recherche' && (
               <SearchScreen
@@ -158,8 +163,10 @@ function Root() {
               <AssistantScreen onAnnonce={() => { setOverlay(null); setSearchMode('annonce'); setTab('recherche'); }} parcel={parcel} data={data} backLabel="Plus" onBack={() => setPlusPage('menu')} />
             )}
           </View>
+          </ScrollSlot.Provider>
         )}
         {overlay && parcel && (
+          <ScrollSlot.Provider value={overlayScroll}>
           <View style={panelStyle}>
             {overlay === 'fiche' && (
               <FicheScreen
@@ -195,8 +202,10 @@ function Root() {
               />
             )}
           </View>
+          </ScrollSlot.Provider>
         )}
       </View>
+      <View {...barGestures} collapsable={false}>
       <TabBar
         tab={tab}
         badge={nouvellesTotal}
@@ -207,6 +216,7 @@ function Root() {
           setTab(t);
         }}
       />
+      </View>
     </View>
   );
 }

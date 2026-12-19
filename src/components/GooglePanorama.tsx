@@ -1,43 +1,38 @@
 import { createElement, useEffect, useState, type ComponentType } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView as RNWebView, type WebViewProps } from 'react-native-webview';
 import { useTheme, useThemedStyles } from '../ThemeProvider';
 import type { Palette } from '../theme';
 
 const WebView = RNWebView as unknown as ComponentType<WebViewProps>;
+type Props = { url: string; onUnavailable: () => void };
 
-// Le panorama reste dans l'iframe officielle de Google sur notre page hébergée,
-// sans copie des images, masque sur les crédits ou extraction de contenu.
-export function GooglePanorama({ url, onUnavailable }: { url: string; onUnavailable: () => void }) {
+function PanoramaFrame({ url, onUnavailable, interactive }: Props & { interactive: boolean }) {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const [loading, setLoading] = useState(true);
-
   useEffect(() => {
     if (!loading) return;
-    const timer = setTimeout(onUnavailable, 9000);
+    const timer = setTimeout(onUnavailable, 15000);
     return () => clearTimeout(timer);
   }, [loading, onUnavailable]);
 
   return (
-    <View style={styles.root}>
+    <View collapsable={false} pointerEvents={interactive ? 'auto' : 'none'}
+      accessibilityElementsHidden={!interactive} importantForAccessibility={interactive ? 'auto' : 'no-hide-descendants'}
+      style={interactive ? styles.full : styles.preview}>
       {Platform.OS === 'web' ?
         createElement('iframe', {
-          src: url, title: 'Panorama Google Street View', style: { width: '100%', height: 236, border: 0 },
+          src: url, title: 'Panorama Google Street View', tabIndex: interactive ? 0 : -1,
+          style: { width: '100%', height: '100%', border: 0, pointerEvents: interactive ? 'auto' : 'none' },
           onLoad: () => setLoading(false), onError: onUnavailable,
         }) :
-        <WebView
-          source={{ uri: url }}
-          style={styles.web}
-          javaScriptEnabled
-          domStorageEnabled
-          setSupportMultipleWindows={false}
-          onLoadEnd={() => setLoading(false)}
-          onError={onUnavailable}
-          onHttpError={onUnavailable}
-          accessibilityLabel="Panorama Google Street View"
-        />}
-      {loading && <View style={styles.loading}>
+        <WebView source={{ uri: url }} style={styles.full} focusable={interactive}
+          javaScriptEnabled domStorageEnabled setSupportMultipleWindows={false}
+          onLoadEnd={() => setLoading(false)} onError={onUnavailable} onHttpError={onUnavailable}
+          accessibilityLabel="Panorama Google Street View" />}
+      {loading && <View pointerEvents="none" style={styles.loading}>
         <ActivityIndicator color={colors.primary} />
         <Text style={styles.text}>Ouverture de Google Street View…</Text>
       </View>}
@@ -45,9 +40,45 @@ export function GooglePanorama({ url, onUnavailable }: { url: string; onUnavaila
   );
 }
 
+export function GooglePanorama(props: Props) {
+  const styles = useThemedStyles(makeStyles);
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  return (
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel="Explorer Google Street View en plein écran"
+        onPress={() => setOpen(true)} style={styles.card}>
+        <PanoramaFrame {...props} interactive={false} />
+        <Text style={styles.action}>Explorer en plein écran</Text>
+      </Pressable>
+      {open && (
+        <Modal visible animationType="fade" presentationStyle="fullScreen" onRequestClose={close}>
+          <SafeAreaProvider>
+            <SafeAreaView style={styles.full}>
+              <View style={styles.header}>
+                <Text accessibilityRole="header" style={styles.title}>Street View</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel="Fermer et revenir aux résultats"
+                  onPress={close} style={styles.close}>
+                  <Text style={styles.action}>Fermer</Text>
+                </Pressable>
+              </View>
+              <PanoramaFrame {...props} interactive />
+            </SafeAreaView>
+          </SafeAreaProvider>
+        </Modal>
+      )}
+    </>
+  );
+}
+
 const makeStyles = (colors: Palette) => StyleSheet.create({
-  root: { minHeight: 236, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.surfaceAlt },
-  web: { height: 236, minHeight: 236, backgroundColor: colors.surfaceAlt },
-  loading: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.surfaceAlt },
+  full: { flex: 1, backgroundColor: colors.surface },
+  card: { borderRadius: 12, overflow: 'hidden', backgroundColor: colors.accentSoft },
+  preview: { height: 236, backgroundColor: colors.surfaceAlt },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, gap: 8 },
+  close: { backgroundColor: colors.accentSoft, borderRadius: 12, paddingHorizontal: 16 },
+  title: { flex: 1, fontSize: 18, fontWeight: '700', color: colors.text },
+  action: { textAlign: 'center', paddingVertical: 13, minHeight: 48, color: colors.primary, fontWeight: '700', fontSize: 15 },
+  loading: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.surfaceAlt },
   text: { fontSize: 13, color: colors.textMuted },
 });
