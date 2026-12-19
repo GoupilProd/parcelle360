@@ -1,3 +1,4 @@
+import { useBottomScroll } from '../components/BottomScroll';
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,13 +28,14 @@ const SOURCES: [string, string, string][] = [
 type MoreProps = { alertesNouvelles: number; onAlertes: () => void; onAssistant: () => void };
 
 export function MoreScreen({ alertesNouvelles, onAlertes, onAssistant }: MoreProps) {
+  const bottomScroll = useBottomScroll();
   const { colors } = useTheme();
   const st = useThemedStyles(makeStyles);
   const ui = useUI();
   const insets = useSafeAreaInsets();
   const [sourcesOpen,setSourcesOpen] = useState(false);
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, gap: 12 }}>
+    <ScrollView {...bottomScroll} style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, gap: 12 }}>
       <Text style={ui.h1}>Votre espace</Text>
       <Text style={ui.sub}>Outils, alertes et préférences</Text>
       <Pressable style={st.item} onPress={onAlertes} accessibilityRole="button">

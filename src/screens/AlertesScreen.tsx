@@ -1,3 +1,4 @@
+import { useBottomScroll } from '../components/BottomScroll';
 // Mes alertes : recherches enregistrées, nouvelles ventes depuis la dernière consultation.
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -15,13 +16,14 @@ import { descVente, formatMois } from './CriteresView';
 type Props = { onBack: () => void; onCreate: () => void; onShowOnMap: (p: Place) => void };
 
 export function AlertesScreen({ onBack, onCreate, onShowOnMap }: Props) {
+  const bottomScroll = useBottomScroll();
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const ui = useUI();
   const insets = useSafeAreaInsets();
   const { alertes, verification, verifier } = useAlertes();
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 8, gap: 14, paddingBottom: 40 }}>
+    <ScrollView {...bottomScroll} style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 8, gap: 14, paddingBottom: 40 }}>
       <Pressable onPress={onBack} style={styles.back} accessibilityLabel="Retour">
         <IconBack />
         <Text style={{ fontSize: 15, fontWeight: '600', color: colors.primary }}>Plus</Text>

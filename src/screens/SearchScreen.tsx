@@ -1,3 +1,4 @@
+import { useBottomScroll } from '../components/BottomScroll';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,6 +21,7 @@ type Props = {
 };
 
 export function SearchScreen({ onPickPlace, onPickParcel, onClose, initialMode = 'lieu', sharedUrl, onSharedHandled }: Props) {
+  const bottomScroll = useBottomScroll();
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const ui = useUI();
@@ -92,7 +94,7 @@ export function SearchScreen({ onPickPlace, onPickParcel, onClose, initialMode =
       ) : mode === 'annonce' ? (
         <AnnonceView onPickPlace={onPickPlace} onPickParcel={onPickParcel} sharedUrl={sharedUrl} onSharedHandled={onSharedHandled} />
       ) : (
-      <FlatList
+      <FlatList {...bottomScroll}
         data={results}
         keyExtractor={(p) => p.id}
         keyboardShouldPersistTaps="handled"

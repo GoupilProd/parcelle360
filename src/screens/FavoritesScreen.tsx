@@ -1,3 +1,4 @@
+import { useBottomScroll } from '../components/BottomScroll';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { parcelLabel, type Parcel } from '../api/cadastre';
@@ -11,6 +12,7 @@ import { ParcelShape } from '../components/ParcelShape';
 import { IconHeart } from '../components/icons';
 
 export function FavoritesScreen({ onOpen, onComparer }: { onOpen: (p: Parcel) => void; onComparer: () => void }) {
+  const bottomScroll = useBottomScroll();
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const ui = useUI();
@@ -18,7 +20,7 @@ export function FavoritesScreen({ onOpen, onComparer }: { onOpen: (p: Parcel) =>
   const { favorites, toggle } = useFavorites();
   const comp = useComparateur();
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, gap: 12 }}>
+    <ScrollView {...bottomScroll} style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, gap: 12 }}>
       <Text style={ui.h1}>Mes favoris</Text>
       <Text style={ui.sub}>{favorites.length} parcelle{favorites.length > 1 ? 's' : ''} enregistrée{favorites.length > 1 ? 's' : ''} sur cet appareil.</Text>
       {(favorites.length >= 2 || comp.items.length > 0) && (

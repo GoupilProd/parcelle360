@@ -56,7 +56,6 @@ function PhotoRueContent({ point, adressePubliee = false }: Props) {
 
   return (
     <View style={styles.root}>
-      <Button title="Ouvrir Google Street View ↗" disabled={!google} onPress={() => { if (google) open(google); }} />
       {!point || !embed ? <Text style={styles.caption}>Aucun point à afficher.</Text> :
         provider === null ? (
           <View style={styles.placeholder}>
@@ -74,12 +73,13 @@ function PhotoRueContent({ point, adressePubliee = false }: Props) {
           <>
             <Text style={styles.provider}>Panoramax · vue de secours</Text>
             <Text style={styles.caption}>{googleFailed ? "L’aperçu Google n’a pas pu être chargé." :
-              googleEnabled ? "Vous consultez la vue alternative." : "Aperçu Google non activé ; le bouton ci-dessus ouvre Google Maps."}</Text>
+              googleEnabled ? "Vous consultez la vue alternative." : "Aperçu Google non activé ; le bouton ci-dessous ouvre Google Maps."}</Text>
             <PanoramaxPhoto point={point} open={open} />
             {googleEnabled && <Button title="Afficher Google Street View ici" variant="secondary"
               onPress={() => { setGoogleFailed(false); setProvider('google'); }} />}
           </>
         )}
+      <Button title="Ouvrir dans Google Maps ↗" variant="secondary" disabled={!google} onPress={() => { if (google) open(google); }} />
       <Text style={styles.caption}>{adressePubliee ? 'Vue des environs de l’adresse publiée, pas une confirmation du bien.' : 'Vue des alentours de la parcelle, pas une preuve de localisation de l’annonce.'}</Text>
       {adressePubliee && (
         <>

@@ -1,3 +1,4 @@
+import { useBottomScroll } from '../components/BottomScroll';
 // Recherche de ventes par caractéristiques (type, surface, pièces, prix), autour d'une commune ou d'une adresse.
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -14,6 +15,7 @@ type Props = { onShowOnMap: (p: Place) => void };
 const RAYONS = [500, 1000, 1500];
 
 export function CriteresView({ onShowOnMap }: Props) {
+  const bottomScroll = useBottomScroll();
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const ui = useUI();
@@ -89,7 +91,7 @@ export function CriteresView({ onShowOnMap }: Props) {
   );
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <ScrollView {...bottomScroll} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       <Text style={ui.sub}>Retrouvez les ventes réelles (DVF) qui correspondent à vos critères, autour d’une commune ou d’une adresse.</Text>
       <Card style={{ gap: 12 }}>
         <Eyebrow>OÙ</Eyebrow>

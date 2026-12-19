@@ -1,3 +1,4 @@
+import { useBottomScroll } from '../components/BottomScroll';
 // Retrouver la parcelle d'une annonce : on colle le texte de l'annonce, l'appli en tire la commune
 // et les surfaces, puis cherche les parcelles du cadastre qui correspondent.
 import { useEffect, useRef, useState } from "react";
@@ -76,6 +77,7 @@ export function AnnonceView({
   sharedUrl,
   onSharedHandled,
 }: Props) {
+  const bottomScroll = useBottomScroll();
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const ui = useUI();
@@ -336,7 +338,7 @@ export function AnnonceView({
   const idAdresse = contenantAdresse && contenantAdresse.length === 1 ? contenantAdresse[0].parcel.idu : null;
 
   return (
-    <ScrollView
+    <ScrollView {...bottomScroll}
       contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}
       keyboardShouldPersistTaps="handled"
     >
