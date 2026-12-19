@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { parcelLabel, type Parcel } from '../api/cadastre';
@@ -43,7 +43,7 @@ type Props = {
 export function FicheScreen({ parcel, data, onBack, onDivision, onMeasure, onAssistant, onComparer }: Props) {
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>('potentiel');
-  const contentScroll = useRef<ScrollView>(null);
+  const contentScroll = useRef<ComponentRef<typeof ScrollView>>(null);
   useEffect(() => { contentScroll.current?.scrollTo({ y: 0, animated: false }); }, [tab]);
   const [reliefVisitedFor, setReliefVisitedFor] = useState<string | null>(null);
   const [projectVisitedFor, setProjectVisitedFor] = useState<string | null>(null);
