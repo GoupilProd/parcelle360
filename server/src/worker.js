@@ -47,23 +47,36 @@ async function ventes(url, ctx) {
   const lat = Number(url.searchParams.get('lat'));
   const rayon = Math.min(Math.max(Number(url.searchParams.get('rayon') ?? 500) || 500, 50), 1500);
   const depuis = Number(url.searchParams.get('depuis') ?? 0) || 0;
-  if (!Number.isFinite(lon) || !Number.isFinite(lat) || lon < -63 || lon > 56 || lat < -22 || lat > 52) {
+  if (!url.searchParams.get('lon')?.trim() || !url.searchParams.get('lat')?.trim() || !Number.isFinite(lon) || !Number.isFinite(lat) || lon < -63 || lon > 56 || lat < -22 || lat > 52) {
     return json({ erreur: 'Paramètres lon et lat requis (France)' }, 400);
   }
 
   const sections = await sectionsAround(lon, lat, rayon);
-  const parts = await Promise.all(sections.slice(0, MAX_SECTIONS).map((s) => sectionSales(s, ctx)));
-  const all = parts.flat();
+  const selected = sections.slice(0, MAX_SECTIONS);
+  const parts = await Promise.allSettled(selected.map((s) => sectionSales(s, ctx)));
+  const successful = parts.filter(p => p.status === 'fulfilled');
+  if (selected.length && !successful.length) throw new Error('Données DVF indisponibles');
+  const all = successful.flatMap(p => p.value);
+  const couverture = {
+    sectionsTrouvees: sections.length,
+    sectionsConsultees: successful.length,
+    sectionsEchec: selected.length - successful.length,
+    complete: sections.length > 0 && successful.length === sections.length,
+  };
 
-  const ventes = [];
+  const nearby = [];
   for (const v of all) {
     if (depuis && Number(v.date.slice(0, 4)) < depuis) continue;
-    if (v.lon == null) continue;
+    if (!Number.isFinite(v.lon) || !Number.isFinite(v.lat)) continue;
     const d = distance(lon, lat, v.lon, v.lat);
     if (d > rayon) continue;
-    ventes.push({ ...v, distance: Math.round(d) });
+    nearby.push({ ...v, distance: Math.round(d) });
   }
-  ventes.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.distance - b.distance));
+  const uniques = deduplicate(nearby);
+  // Même mutation, même ordre pour toutes les pages.
+  uniques.sort((a, b) => b.date.localeCompare(a.date) || a.distance - b.distance || String(a.id).localeCompare(String(b.id)));
+  const ventes = uniques.filter(v => matchesFilters(v, url.searchParams));
+  const page = paginate(ventes, url.searchParams);
 
   const stats = {};
   for (const type of ['appartement', 'maison', 'terrain']) {
@@ -94,7 +107,9 @@ async function ventes(url, ctx) {
       sections: sections.map((s) => s.code),
       nombre: ventes.length,
       stats,
-      ventes: ventes.slice(0, 150),
+      ventes: page.ventes,
+      page: page.info,
+      couverture,
       source: 'DVF (DGFiP) via app.dvf.etalab.gouv.fr',
     },
     200,
@@ -126,15 +141,16 @@ async function sectionsAround(lon, lat, rayon) {
 /** Ventes résumées d'une section, en cache un jour. */
 async function sectionSales(section, ctx) {
   const cache = typeof caches !== 'undefined' ? caches.default : null;
-  const key = new Request(`https://cache.parcelle360.local/dvf/v1/${section.code}`);
+  const key = new Request(`https://cache.parcelle360.local/dvf/v2/${section.code}`);
   if (cache) {
     const hit = await cache.match(key);
     if (hit) return hit.json();
   }
   const res = await fetch(`${DVF}/${section.code}`, { cf: { cacheTtl: DAY } });
-  if (!res.ok) return [];
+  if (!res.ok) throw new Error(`DVF indisponible (${res.status})`);
   const data = await res.json();
-  const summary = summarize(data.mutations ?? []);
+  if (!Array.isArray(data.mutations)) throw new Error('Réponse DVF invalide');
+  const summary = summarize(data.mutations);
   if (cache) {
     const put = cache.put(key, new Response(JSON.stringify(summary), { headers: { 'Cache-Control': `public, max-age=${DAY}` } }));
     ctx?.waitUntil ? ctx.waitUntil(put) : await put;
@@ -153,6 +169,7 @@ export function summarize(rows) {
   const byId = new Map();
   for (const r of rows) {
     const id = r.id_mutation;
+    if (!id) continue;
     if (!byId.has(id)) byId.set(id, []);
     byId.get(id).push(r);
   }
@@ -165,7 +182,7 @@ export function summarize(rows) {
     let lon = null, lat = null, terrainABatir = false;
     for (const l of lines) {
       if (str(l.id_parcelle)) parcelles.add(l.id_parcelle);
-      if (lon == null && num(l.longitude) != null) {
+      if (lon == null && num(l.longitude) != null && num(l.latitude) != null) {
         lon = num(l.longitude);
         lat = num(l.latitude);
       }
@@ -201,7 +218,7 @@ export function summarize(rows) {
     } else if (commerces.length) {
       type = 'local';
       surface = commerces.reduce((a, b) => a + (b.surface ?? 0), 0) || null;
-    } else if (terrainM2 > 0 && list.every((x) => x.type === 'Dépendance')) {
+    } else if (terrainM2 > 0 && list.length === 0) {
       type = 'terrain';
     }
     const lots = maisons.length + apparts.length + commerces.length;
@@ -209,6 +226,7 @@ export function summarize(rows) {
     let prixM2 = null;
     if (valeur && lots === 1 && surface && (type === 'maison' || type === 'appartement')) prixM2 = valeur / surface;
     if (valeur && type === 'terrain' && terrainM2 > 0) prixM2 = valeur / terrainM2;
+    if (str(first.nature_mutation) !== 'Vente') prixM2 = null;
     if (prixM2 != null && (prixM2 < 5 || prixM2 > 60000)) prixM2 = null;
 
     out.push({
@@ -233,6 +251,49 @@ export function summarize(rows) {
     });
   }
   return out;
+}
+
+// Une mutation peut apparaître dans plusieurs sections. Ne pas compter deux
+// fois sa valeur. En cas de description différente, écarter son prix au m².
+export function deduplicate(ventes) {
+  const map = new Map();
+  for (const v of ventes) {
+    if (!v.id) continue;
+    const old = map.get(v.id);
+    if (!old) { map.set(v.id, v); continue; }
+    const nearest = old.distance <= v.distance ? old : v;
+    const same = old.type === v.type && old.valeur === v.valeur && old.surface === v.surface &&
+      old.terrain === v.terrain && old.lots === v.lots && old.prixM2 === v.prixM2;
+    map.set(v.id, { ...nearest, parcelles: [...new Set([...old.parcelles, ...v.parcelles])],
+      prixM2: same ? nearest.prixM2 : null });
+  }
+  return [...map.values()];
+}
+
+export function matchesFilters(v, params) {
+  const type = params.get('type');
+  if (type && v.type !== type) return false;
+  const parcelle = params.get('parcelle');
+  if (parcelle && !v.parcelles.includes(parcelle)) return false;
+  const surface = type === 'terrain' ? v.terrain : v.surface;
+  for (const [key, value, minimum] of [
+    ['surfaceMin', surface, true], ['surfaceMax', surface, false],
+    ['terrainMin', v.terrain, true], ['piecesMin', v.pieces, true], ['prixMax', v.valeur, false],
+  ]) {
+    if ((key === 'terrainMin' || key === 'piecesMin') && type === 'terrain') continue;
+    const raw = params.get(key);
+    if (raw == null || raw === '') continue;
+    const target = Number(raw);
+    if (!Number.isFinite(target) || target < 0 || value == null || (minimum ? value < target : value > target)) return false;
+  }
+  return true;
+}
+
+export function paginate(ventes, params) {
+  const offset = Math.max(0, Math.min(ventes.length, Math.trunc(Number(params.get('offset')) || 0)));
+  const limit = Math.max(1, Math.min(150, Math.trunc(Number(params.get('limit')) || 150)));
+  const next = offset + limit;
+  return { ventes: ventes.slice(offset, next), info: { offset, limit, total: ventes.length, nextOffset: next < ventes.length ? next : null } };
 }
 
 function distance(lon1, lat1, lon2, lat2) {

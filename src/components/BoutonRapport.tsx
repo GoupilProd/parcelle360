@@ -7,7 +7,7 @@ import { colors } from '../theme';
 import { Button } from './ui';
 
 /** Crée le rapport PDF de la parcelle et ouvre le partage (enregistrer, envoyer…). */
-export function BoutonRapport({ parcel, data, ces }: { parcel: Parcel; data: ParcelData; ces?: number }) {
+export function BoutonRapport({ parcel, data, ces }: { parcel: Parcel; data: ParcelData; ces?: number | null }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pending = [data.buildings, data.zoning, data.risks, data.ventes].some((x) => x.status === 'loading');

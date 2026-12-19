@@ -21,12 +21,12 @@ export type Reponse = { lignes: string[]; alertes: string[]; sources: string[] }
 
 const m2 = (v: number) => formatM2(v);
 
-export function potentielDe(parcel: Parcel, data: ParcelData | null, ces?: number): Potentiel | null {
+export function potentielDe(parcel: Parcel, data: ParcelData | null, ces?: number | null): Potentiel | null {
   if (!data || data.buildings.status !== 'ok') return null;
   const zoning = data.zoning.status === 'ok' ? data.zoning.data : null;
   const terrain = parcel.contenance ?? data.computedAreaM2;
   const bati = data.buildings.data.reduce((s, b) => s + b.areaInParcelM2, 0);
-  return computePotentiel(terrain, bati, ces ?? defaultCes(zoning), zoning);
+  return computePotentiel(terrain, bati, ces === undefined ? defaultCes(zoning) : ces, zoning);
 }
 
 function zoneTexte(data: ParcelData): string | null {
@@ -87,10 +87,10 @@ function resume(parcel: Parcel, data: ParcelData): Reponse {
   }
   if (data.ventes.status === 'ok') {
     const last = derniereVenteParcelle(parcel, data.ventes.data.ventes);
-    if (last) l.push(`Dernière vente de cette parcelle : ${formatEuros(last.valeur)} en ${last.date.slice(0, 4)}.`);
+    if (last) l.push(`Vente récente recensée pour cette parcelle : ${formatEuros(last.valeur)} en ${last.date.slice(0, 4)}.`);
   }
   if (data.dpe.status === 'ok' && data.dpe.data[0]) {
-    l.push(`DPE le plus récent à l'adresse : classe ${data.dpe.data[0].energy}.`);
+    l.push(`DPE proche, non rattaché au bien avec certitude : classe ${data.dpe.data[0].energy}.`);
   }
   return { lignes: l, alertes: [], sources: ['Cadastre', 'BD TOPO', 'GPU', 'Géorisques', 'DVF', 'ADEME'] };
 }
@@ -119,7 +119,7 @@ function vigilance(parcel: Parcel, data: ParcelData): Reponse {
     const bad = data.dpe.data.filter((d) => d.energy === 'F' || d.energy === 'G');
     if (bad.length)
       a.push(
-        `DPE classé ${bad.map((d) => d.energy).join(', ')} à l'adresse : logement « passoire », la location est ou sera interdite (G depuis 2025, F en 2028) sans travaux.`,
+        `DPE classé ${bad.map((d) => d.energy).join(', ')} trouvé à proximité : vérifiez le diagnostic du logement lui-même avant toute décision.`,
       );
   }
   if (data.permis.status === 'ok') {
@@ -141,12 +141,13 @@ function construire(parcel: Parcel, data: ParcelData): Reponse {
   const p = potentielDe(parcel, data);
   if (!p) return { lignes: ['Les bâtiments de la parcelle ne sont pas encore chargés.'], alertes: [], sources: [] };
   const l: string[] = [p.explication];
-  if (p.level === 'Nul') l.push("D'après cette hypothèse, il ne reste pas de surface au sol significative à construire.");
+  if (p.empriseRestanteM2 == null) l.push('Impossible de chiffrer une emprise restante sans hypothèse de taux.');
+  else if (p.level === 'Nul') l.push("D'après cette hypothèse, il ne reste pas de surface au sol significative à construire.");
   else
     l.push(
-      `Il resterait environ ${m2(p.empriseRestanteM2)} d'emprise au sol constructible (potentiel ${p.level.toLowerCase()}), sur ${m2(p.libreM2)} encore libres.`,
+      `Il resterait environ ${m2(p.empriseRestanteM2)} d'emprise au sol dans cette simulation (potentiel ${p.level.toLowerCase()}), sur ${m2(p.libreM2)} encore libres.`,
     );
-  if (p.empriseRestanteM2 >= 80 && p.terrainM2 >= 500)
+  if (p.empriseRestanteM2 != null && p.empriseRestanteM2 >= 80 && p.terrainM2 >= 500)
     l.push('Le terrain semble assez grand pour étudier une division : essayez le simulateur « Diviser » de la fiche.');
   l.push(
     'Le vrai taux d\'emprise, les hauteurs, les reculs et le stationnement sont dans le règlement de la zone : seul un certificat d\'urbanisme opérationnel engage la mairie.',
@@ -157,7 +158,8 @@ function construire(parcel: Parcel, data: ParcelData): Reponse {
 function prix(data: ParcelData): Reponse {
   if (data.ventes.status !== 'ok') return { lignes: ['Les ventes du secteur ne sont pas encore chargées.'], alertes: [], sources: [] };
   const r = data.ventes.data;
-  const l: string[] = [`${r.nombre} ventes enregistrées à moins de ${r.rayon} m depuis 5 ans.`];
+  const l: string[] = [`${r.nombre} ventes recensées à moins de ${r.rayon} m.`];
+  if (r.couverture?.complete === false) l.push('Couverture partielle du secteur : les prix ne sont pas représentatifs de toutes les ventes.');
   for (const t of ['maison', 'appartement', 'terrain'] as const) {
     const s = r.stats[t];
     if (!s) continue;
@@ -181,19 +183,14 @@ function prix(data: ParcelData): Reponse {
 function dpe(data: ParcelData): Reponse {
   if (data.dpe.status !== 'ok') return { lignes: ['Les DPE ne sont pas encore chargés.'], alertes: [], sources: [] };
   const list = data.dpe.data;
-  if (!list.length) return { lignes: ["Aucun DPE établi depuis juillet 2021 n'est enregistré à cette adresse."], alertes: [], sources: ['ADEME'] };
+  if (!list.length) return { lignes: ["Aucun DPE depuis juillet 2021 trouvé dans la recherche à proximité."], alertes: [], sources: ['ADEME'] };
   const l: string[] = [`${list.length} DPE trouvé${list.length > 1 ? 's' : ''} à l'adresse ou juste à côté.`];
   const a: string[] = [];
   const d = list[0];
   l.push(
     `Le plus récent : classe ${d.energy} (énergie) et ${d.ges} (climat)${d.kwh != null ? `, ${d.kwh} kWh/m²/an` : ''}${d.year ? `, logement construit en ${d.year}` : ''}.`,
   );
-  const classes = list.map((x) => x.energy);
-  if (classes.some((c) => c === 'G')) a.push('Classe G : location interdite depuis 2025 pour les nouveaux baux, sauf travaux.');
-  if (classes.some((c) => c === 'F')) a.push('Classe F : location interdite à partir de 2028, sauf travaux.');
-  if (classes.some((c) => c === 'E')) l.push('Classe E : location interdite à partir de 2034, sauf travaux.');
-  if (classes.every((c) => 'ABCD'.includes(c))) l.push('Classes A à D : pas de restriction de location prévue.');
-  l.push('Un DPE concerne un logement précis : dans un immeuble, chaque appartement a le sien.');
+  l.push('Ces diagnostics sont géolocalisés à proximité. Aucun rattachement au logement sélectionné n’est confirmé. Demandez le DPE exact du bien.');
   return { lignes: l, alertes: a, sources: ['ADEME'] };
 }
 

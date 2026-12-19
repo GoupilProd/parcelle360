@@ -49,6 +49,7 @@ export function Button({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? title}
+      accessibilityState={{ disabled: !!disabled }}
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => [
@@ -118,14 +119,15 @@ export const s = StyleSheet.create({
   },
   eyebrow: { fontSize: 11, fontWeight: '700', letterSpacing: 1.1 },
   h1: { fontSize: 26, fontWeight: '800', color: colors.text, letterSpacing: -0.4 },
-  h2: { fontSize: 15, fontWeight: '700', color: colors.text },
+  h2: { fontSize: 17, fontWeight: '700', color: colors.text },
   sub: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
   kpi: { flex: 1, borderRadius: radius.md, paddingVertical: 10, paddingHorizontal: 12, gap: 3, minWidth: 0 },
   kpiLabel: { fontSize: 12, color: colors.textMuted },
   kpiValue: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
   dot: { width: 8, height: 8, borderRadius: 2 },
   btn: {
-    height: 50,
+    minHeight: 50,
+    paddingVertical: 12,
     borderRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',
@@ -135,9 +137,9 @@ export const s = StyleSheet.create({
   },
   btnPrimary: { backgroundColor: colors.primary },
   btnSecondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong },
-  btnText: { fontSize: 15, fontWeight: '700' },
+  btnText: { fontSize: 15, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
   note: { backgroundColor: colors.accentSoft, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14 },
-  noteText: { fontSize: 13, lineHeight: 19, color: colors.text },
+  noteText: { fontSize: 14, lineHeight: 21, color: colors.text },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',

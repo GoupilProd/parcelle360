@@ -29,8 +29,25 @@ export function correspond(v: Vente, c: Criteres): boolean {
 
 export async function rechercherVentes(lieu: Lieu, rayon: number, c: Criteres): Promise<Vente[]> {
   const depuis = new Date().getFullYear() - c.annees;
-  const r = await ventesAutour(lieu.center, rayon, depuis);
-  return r.ventes.filter((v) => correspond(v, c)).sort((a, b) => b.date.localeCompare(a.date));
+  const filters = { type: c.type, surfaceMin: c.surfaceMin, surfaceMax: c.surfaceMax, terrainMin: c.terrainMin, piecesMin: c.piecesMin, prixMax: c.prixMax };
+  const first = await ventesAutour(lieu.center, rayon, depuis, filters);
+  if (first.couverture?.complete === false)
+    throw new Error('Toutes les données de ce secteur ne sont pas disponibles. Réessayez ou réduisez le rayon.');
+  if (!first.page && first.nombre > first.ventes.length)
+    throw new Error('Recherche incomplète : une mise à jour du service de ventes est nécessaire.');
+  const results = [...first.ventes];
+  let next = first.page?.nextOffset ?? null;
+  // Évite une boucle longue ou incohérente en cas de réponse serveur incorrecte.
+  for (let i = 0; next != null; i++) {
+    if (i >= 20) throw new Error('Trop de résultats. Réduisez le rayon ou précisez vos critères.');
+    const page = await ventesAutour(lieu.center, rayon, depuis, { ...filters, offset: next });
+    if (!page.page || page.page.offset !== next || page.couverture?.complete === false || page.page.total !== first.page?.total)
+      throw new Error('Données modifiées ou incomplètes. Relancez la recherche.');
+    results.push(...page.ventes);
+    if (page.page.nextOffset != null && page.page.nextOffset <= next) throw new Error('Pagination indisponible.');
+    next = page.page.nextOffset;
+  }
+  return [...new Map(results.filter(v => correspond(v, c)).map(v => [v.id, v])).values()].sort((a,b) => b.date.localeCompare(a.date));
 }
 
 export function resumeCriteres(c: Criteres): string {

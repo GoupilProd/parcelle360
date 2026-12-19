@@ -41,7 +41,8 @@ export async function dpeNear(point: LngLat, radiusM = 40): Promise<Dpe[]> {
       select: FIELDS.join(','),
     })}`,
   );
-  return (data.results ?? []).map((r) => ({
+  if (!Array.isArray(data.results)) throw new Error('Réponse ADEME invalide');
+  return data.results.filter(r => r.numero_dpe != null).map((r) => ({
     id: String(r.numero_dpe),
     address: r.adresse_ban ?? '',
     date: r.date_etablissement_dpe ?? '',

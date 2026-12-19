@@ -39,3 +39,13 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+
+## Expérience utilisateur (priorité produit)
+
+- Carte en premier ; accès direct aux informations utiles en une ou deux actions.
+- Présenter d'abord un résumé en français courant. Replier les réglages avancés et expliquer les sigles au premier usage.
+- Actions principales visibles, boutons suffisamment grands, texte lisible sans dépendre uniquement des couleurs.
+- Séparer clairement données publiques, hypothèses de calcul, données proches non confirmées et données indisponibles.
+- Ne jamais transformer une absence de données en zéro, absence de risque ou droit à construire.
+- Maintenir une interface réactive : chargements indépendants, erreurs compréhensibles et aucun ancien résultat présenté pour une nouvelle sélection.

@@ -13,6 +13,7 @@ import { geometryAreaM2, pointOnSurface, type LngLat } from '../geo/geometry';
 export type Loadable<T> = { status: 'loading' } | { status: 'ok'; data: T } | { status: 'error'; message: string };
 
 export type ParcelData = {
+  parcelId: string;
   center: LngLat;
   computedAreaM2: number;
   address: Loadable<{ label: string; city?: string; point: LngLat } | null>;
@@ -39,6 +40,7 @@ export function useParcelData(parcel: Parcel | null): ParcelData | null {
       ? (parcel.geometry.coordinates[0][0] as LngLat)
       : (parcel.geometry.coordinates[0][0][0] as LngLat));
     setState({
+      parcelId: parcel.idu,
       center,
       computedAreaM2: geometryAreaM2(parcel.geometry),
       address: loading,
@@ -67,7 +69,7 @@ export function useParcelData(parcel: Parcel | null): ParcelData | null {
     const addr = reverseAddress(center);
     run('address', addr);
     run('buildings', buildingsInParcel(parcel.geometry));
-    run('zoning', zoningAt(center, parcel.codeInsee));
+    run('zoning', zoningAt(center, parcel.codeInsee, parcel.geometry));
     run('risks', risksAt(center));
     // Les DPE sont géolocalisés à l'adresse : on cherche autour de l'adresse la plus proche.
     run('ventes', ventesAutour(center, 500));
@@ -79,5 +81,5 @@ export function useParcelData(parcel: Parcel | null): ParcelData | null {
     };
   }, [parcel?.idu]);
 
-  return state;
+  return state?.parcelId === parcel?.idu ? state : null;
 }

@@ -55,14 +55,15 @@ export function CriteresView({ onShowOnMap }: Props) {
   const lancer = async () => {
     if (!lieu) return;
     setBusy(true);
+    setResult(null);
     setError(null);
     setAlerteCreee(false);
     setN(20);
     try {
       const ventes = await rechercherVentes(lieu, rayon, criteres);
       setResult({ ventes, criteres, lieu, rayon });
-    } catch {
-      setError('Les ventes ne sont pas disponibles pour le moment. Réessayez plus tard.');
+    } catch (e) {
+      setError(e instanceof Error && !/HTTP|Réseau|Délai/.test(e.message) ? e.message : 'Les ventes ne sont pas disponibles pour le moment. Réessayez plus tard.');
     } finally {
       setBusy(false);
     }

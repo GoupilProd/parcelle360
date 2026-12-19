@@ -4,7 +4,7 @@ import intersect from '@turf/intersect';
 import { feature, featureCollection } from '@turf/helpers';
 import { getJson, qs } from './http';
 import { ventesAutour, type TypeBien } from './ventes';
-import type { ZoneType } from './urbanisme';
+import { zoningForGeometry, type ZoneType } from './urbanisme';
 import { computePotentiel, defaultCes, type Potentiel } from '../geo/potentiel';
 import { geometryAreaM2, pointOnSurface, polygonsOf, type LngLat } from '../geo/geometry';
 
@@ -35,6 +35,7 @@ function bboxPolygon(b: Bounds): string {
 
 function zoneType(t: string | undefined): ZoneType {
   const v = (t ?? '').toUpperCase();
+  if (v === 'AUTRE') return 'autre';
   if (v.startsWith('AU')) return 'AU';
   if (v.startsWith('U')) return 'U';
   if (v.startsWith('A')) return 'A';
@@ -44,7 +45,7 @@ function zoneType(t: string | undefined): ZoneType {
 
 // ---------- Zonage du PLU ----------
 
-export type ZonePlu = { libelle: string; type: ZoneType; geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon };
+export type ZonePlu = { libelle: string; type: ZoneType; partition?: string; geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon };
 
 export async function zonesPlu(b: Bounds): Promise<ZonePlu[]> {
   const data = await getJson<{ features: { geometry: GeoJSON.Geometry | null; properties: Record<string, any> }[] }>(
@@ -55,7 +56,7 @@ export async function zonesPlu(b: Bounds): Promise<ZonePlu[]> {
   for (const f of data.features ?? []) {
     const g = f.geometry;
     if (!g || (g.type !== 'Polygon' && g.type !== 'MultiPolygon')) continue;
-    out.push({ libelle: String(f.properties?.libelle ?? ''), type: zoneType(f.properties?.typezone), geometry: g });
+    out.push({ libelle: String(f.properties?.libelle ?? ''), type: zoneType(f.properties?.typezone), partition: f.properties?.partition, geometry: g });
   }
   return out;
 }
@@ -221,6 +222,7 @@ export async function potentielParcelles(b: Bounds, zones: ZonePlu[] | null): Pr
     buildingsIn(b),
     zones ? Promise.resolve(zones) : zonesPlu(b).catch(() => [] as ZonePlu[]),
   ]);
+  const zoneFeatures = zs.map(z => ({ geometry: z.geometry, bounds: boxOf(z.geometry), properties: { libelle: z.libelle, typezone: z.type, partition: z.partition } }));
   const out: ParcellePotentiel[] = [];
   for (const p of parcels) {
     const box = boxOf(p.geometry);
@@ -238,8 +240,8 @@ export async function potentielParcelles(b: Bounds, zones: ZonePlu[] | null): Pr
     const props = p.properties ?? {};
     const terrain = Number(props.contenance) || geometryAreaM2(p.geometry);
     const label = pointOnSurface(p.geometry);
-    const zone = label ? zs.find((z) => pointInGeometry(label, z.geometry)) : undefined;
-    const zoning = zone ? { status: 'zone' as const, type: zone.type, libelle: zone.libelle, gpuUrl: '' } : null;
+    let zoning = null;
+    try { zoning = zoningForGeometry(p.geometry, zoneFeatures, ''); } catch { /* géométrie non exploitable */ }
     out.push({
       idu: String(props.idu ?? out.length),
       geometry: p.geometry,
@@ -255,6 +257,7 @@ export const POT_COLORS: Record<Potentiel['level'], string> = {
   Moyen: '#7CC4A4',
   Faible: '#E9C46A',
   Nul: '#B9C4C0',
+  Indéterminé: '#89929E',
 };
 
 export function potentielToGeoJSON(list: ParcellePotentiel[]): { fills: GeoJSON.FeatureCollection; labels: GeoJSON.FeatureCollection } {
@@ -263,7 +266,7 @@ export function potentielToGeoJSON(list: ParcellePotentiel[]): { fills: GeoJSON.
   for (const p of list) {
     const lvl = p.pot.level;
     fills.push({ type: 'Feature', properties: { color: POT_COLORS[lvl], nul: lvl === 'Nul' ? 1 : 0 }, geometry: p.geometry });
-    if (p.label && (lvl === 'Élevé' || lvl === 'Moyen')) {
+    if (p.label && p.pot.empriseRestanteM2 != null && (lvl === 'Élevé' || lvl === 'Moyen')) {
       labels.push({
         type: 'Feature',
         properties: { label: `+${Math.round(p.pot.empriseRestanteM2).toLocaleString('fr-FR')} m²`, color: POT_COLORS[lvl] },

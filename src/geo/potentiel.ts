@@ -1,22 +1,11 @@
-// Estimation indicative du potentiel constructible d'une parcelle.
-// Le coefficient d'emprise au sol (CES) réel est écrit dans le règlement du PLU,
-// qui n'est pas publié sous forme de données : on part d'une hypothèse par type
-// de zone, que l'utilisateur peut ajuster.
+// Simulation d'emprise au sol, et non droit à construire.
 import type { Zoning } from '../api/urbanisme';
 
-export function defaultCes(z: Zoning | null | undefined): number {
-  if (!z || z.status !== 'zone') return 0.4;
-  switch (z.type) {
-    case 'U':
-      return 0.5;
-    case 'AU':
-      return 0.4;
-    case 'A':
-    case 'N':
-      return 0;
-    default:
-      return 0.4;
-  }
+export function defaultCes(z: Zoning | null | undefined): number | null {
+  if (!z || z.status !== 'zone' || z.multi || z.coverage == null || z.coverage < 0.98) return null;
+  if (z.type === 'U') return 0.5;
+  if (z.type === 'AU') return 0.4;
+  return null;
 }
 
 export type Potentiel = {
@@ -24,43 +13,24 @@ export type Potentiel = {
   batiM2: number;
   libreM2: number;
   batiPct: number;
-  ces: number;
-  empriseMaxM2: number;
-  empriseRestanteM2: number;
-  level: 'Élevé' | 'Moyen' | 'Faible' | 'Nul';
+  ces: number | null;
+  empriseMaxM2: number | null;
+  empriseRestanteM2: number | null;
+  level: 'Élevé' | 'Moyen' | 'Faible' | 'Nul' | 'Indéterminé';
   explication: string;
 };
 
-export function computePotentiel(terrainM2: number, batiM2: number, ces: number, z: Zoning | null | undefined): Potentiel {
-  const bati = Math.min(batiM2, terrainM2);
-  const libre = Math.max(0, terrainM2 - bati);
-  const empriseMax = terrainM2 * ces;
-  const restante = Math.max(0, empriseMax - bati);
-  let level: Potentiel['level'];
-  if (ces === 0 || restante < 15) level = 'Nul';
-  else if (restante >= 100) level = 'Élevé';
-  else if (restante >= 40) level = 'Moyen';
-  else level = 'Faible';
-
-  const zoneTxt =
-    z?.status === 'zone' && z.libelle ? `en zone ${z.libelle}` : z?.status === 'rnu' ? 'au RNU (règles nationales)' : 'dans cette zone';
-  let explication: string;
-  if ((z?.type === 'A' || z?.type === 'N') && ces === 0) {
-    explication = `Zone ${z.type === 'A' ? 'agricole' : 'naturelle'} : les constructions nouvelles y sont en principe très limitées.`;
-  } else {
-    explication = `Hypothèse d'emprise maximale ${zoneTxt} : ${Math.round(ces * 100)} % du terrain, soit ${Math.round(
-      empriseMax,
-    ).toLocaleString('fr-FR')} m². Déjà bâti : ${Math.round(bati).toLocaleString('fr-FR')} m².`;
-  }
-  return {
-    terrainM2,
-    batiM2: bati,
-    libreM2: libre,
-    batiPct: terrainM2 > 0 ? bati / terrainM2 : 0,
-    ces,
-    empriseMaxM2: empriseMax,
-    empriseRestanteM2: restante,
-    level,
-    explication,
-  };
+export function computePotentiel(terrainM2: number, batiM2: number, ces: number | null, z: Zoning | null | undefined): Potentiel {
+  const valid = Number.isFinite(terrainM2) && terrainM2 > 0 && Number.isFinite(batiM2) && batiM2 >= 0;
+  const terrain = valid ? terrainM2 : 0;
+  const bati = valid ? Math.min(batiM2, terrain) : 0;
+  const taux = valid && ces != null && Number.isFinite(ces) && ces >= 0 && ces <= 1 ? ces : null;
+  const empriseMax = taux == null ? null : terrain * taux;
+  const restante = empriseMax == null ? null : Math.max(0, empriseMax - bati);
+  const level: Potentiel['level'] = restante == null ? 'Indéterminé' : restante < 15 ? 'Nul' : restante >= 100 ? 'Élevé' : restante >= 40 ? 'Moyen' : 'Faible';
+  const explication = taux == null
+    ? z?.multi ? 'Plusieurs zones concernent le terrain. Consultez leurs règlements avant toute simulation.'
+      : 'Le taux réel d’emprise au sol n’est pas connu. Consultez les règles locales ou choisissez une hypothèse.'
+    : `Simulation avec ${Math.round(taux * 100)} % du terrain occupable par des bâtiments. Ce taux est une hypothèse, pas une autorisation de construire.`;
+  return { terrainM2: terrain, batiM2: bati, libreM2: terrain - bati, batiPct: terrain ? bati / terrain : 0, ces: taux, empriseMaxM2: empriseMax, empriseRestanteM2: restante, level, explication };
 }
