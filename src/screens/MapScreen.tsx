@@ -26,9 +26,11 @@ import {
   type ZonePlu,
 } from '../api/calques';
 import { bbox, formatM, formatM2, pathLengthM, ringAreaM2, type LngLat } from '../geo/geometry';
-import { colors, shadow } from '../theme';
+import { type Palette } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeProvider';
 import { Button, Eyebrow, Kpi, Loading } from '../components/ui';
-import { IconClose, IconLocate, IconRuler, IconSearch, IconStar, Logo } from '../components/icons';
+import { ThemeToggle } from '../components/AppearanceControl';
+import { IconClose, IconLocate, IconRuler, IconSearch, IconHeart, Logo } from '../components/icons';
 
 export type MapFocus = { key: number; center?: LngLat; zoom?: number; parcel?: Parcel };
 
@@ -58,6 +60,8 @@ const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: 
 type Loaded = { box: Bounds; fills: GeoJSON.FeatureCollection; labels: GeoJSON.FeatureCollection };
 
 export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel, onOpenFiche, onOpenSearch }: Props) {
+  const { colors, shadow, mode } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const camera = useRef<CameraRef>(null);
   const [base, setBase] = useState<'plan' | 'ortho'>('plan');
@@ -276,7 +280,7 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
         mapStyle={BASE_STYLE}
         logo={false}
         compass
-        compassPosition={{ top: insets.top + 150, left: 14 }}
+        compassPosition={{ top: insets.top + 205, left: 14 }}
         attributionPosition={{ bottom: 8, left: 8 }}
         onPress={(e) => onPress(e.nativeEvent.lngLat)}
         onRegionDidChange={(e) => {
@@ -287,7 +291,8 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
       >
         <Camera ref={camera} initialViewState={{ center: [2.45, 46.6], zoom: 5 }} maxZoom={20} />
         <RasterSource id="plan" tiles={[TILES.plan]} tileSize={256} maxzoom={19} attribution={ATTRIBUTION}>
-          <Layer id="plan" type="raster" layout={{ visibility: base === 'plan' ? 'visible' : 'none' }} />
+          <Layer id="plan" type="raster" layout={{ visibility: base === 'plan' ? 'visible' : 'none' }}
+            paint={{ 'raster-brightness-max': mode === 'dark' ? 0.74 : 1, 'raster-saturation': mode === 'dark' ? -0.5 : 0 }} />
         </RasterSource>
         <RasterSource id="ortho" tiles={[TILES.ortho]} tileSize={256} maxzoom={19} attribution={ATTRIBUTION}>
           <Layer id="ortho" type="raster" layout={{ visibility: base === 'ortho' ? 'visible' : 'none' }} />
@@ -321,8 +326,8 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
           <Layer id="batiments-fill" type="fill" paint={{ 'fill-color': colors.built, 'fill-opacity': 0.55 }} />
         </GeoJSONSource>
         <GeoJSONSource id="selection" data={selection}>
-          <Layer id="selection-fill" type="fill" paint={{ 'fill-color': colors.accent, 'fill-opacity': 0.35 }} />
-          <Layer id="selection-line" type="line" paint={{ 'line-color': colors.primary, 'line-width': 3 }} />
+          <Layer id="selection-fill" type="fill" paint={{ 'fill-color': colors.selectionFill, 'fill-opacity': 0.35 }} />
+          <Layer id="selection-line" type="line" paint={{ 'line-color': colors.selection, 'line-width': 3.5 }} />
         </GeoJSONSource>
         <GeoJSONSource id="bat3d" data={on.bat3d && bat3d ? bat3d.fills : EMPTY}>
           <Layer
@@ -401,8 +406,12 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
 
       {/* Barre de recherche + couches */}
       <View style={[styles.top, { top: insets.top + 10 }]} pointerEvents="box-none">
+        <View style={[styles.brand, shadow]}>
+          <Logo size={36}/>
+          <Text style={styles.wordmark} accessibilityRole="header">Parcelle<Text style={{color:colors.primary}}>360</Text></Text>
+          <ThemeToggle />
+        </View>
         <Pressable style={[styles.search, shadow]} onPress={onOpenSearch} accessibilityRole="search" accessibilityLabel="Rechercher une adresse ou une parcelle">
-          <Logo />
           <Text style={styles.searchText}>Adresse, commune, parcelle…</Text>
           <View style={styles.searchIcon}>
             <IconSearch />
@@ -415,7 +424,7 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
           <Chip label="Cadastre" on={cadastre} onPress={() => setCadastre((v) => !v)} />
           </ScrollView>
           <Pressable onPress={() => setShowLayers(v => !v)} accessibilityRole="button" accessibilityState={{ expanded: showLayers }} style={[styles.chip, { backgroundColor: colors.primary, borderColor: colors.primary }]}>
-            <Text style={[styles.chipText, { color: '#FFFFFF' }]}>Calques {showLayers ? '−' : '+'}{Object.values(on).filter(Boolean).length ? ` (${Object.values(on).filter(Boolean).length})` : ''}</Text>
+            <Text style={[styles.chipText, { color: colors.onPrimary }]}>Calques {showLayers ? '−' : '+'}{Object.values(on).filter(Boolean).length ? ` (${Object.values(on).filter(Boolean).length})` : ''}</Text>
           </Pressable>
         </View>
         {showLayers && <View style={styles.layerPanel}>
@@ -445,7 +454,7 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
       </View>
 
       {/* Outils */}
-      {!showLayers && <View style={[styles.tools, shadow, { top: insets.top + 130 }]}>
+      {!showLayers && <View style={[styles.tools, shadow, { top: insets.top + 192 }]}>
         <Pressable
           style={[styles.toolBtn, measuring && { backgroundColor: colors.blue }]}
           onPress={() => {
@@ -455,7 +464,7 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
           accessibilityLabel="Outil de mesure"
           accessibilityState={{ selected: measuring }}
         >
-          <IconRuler color={measuring ? '#FFFFFF' : colors.primary} />
+          <IconRuler color={measuring ? (mode === 'dark' ? colors.bg : colors.onPhoto) : colors.primary} />
         </Pressable>
         <Pressable style={[styles.toolBtn, styles.toolSep]} onPress={locate} accessibilityLabel="Me localiser">
           <IconLocate />
@@ -463,7 +472,7 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
       </View>}
 
       {!showLayers && (busy || toast || calqueHint || (!parcel && !measuring && zoom < MIN_PARCEL_ZOOM)) && (
-        <View style={[styles.toast, shadow, { top: insets.top + 130 }]} pointerEvents="none">
+        <View style={[styles.toast, shadow, { top: insets.top + 192 }]} pointerEvents="none">
           {busy ? (
             <Loading label="Recherche de la parcelle…" />
           ) : (
@@ -522,15 +531,14 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
             <Button variant="secondary" title="Tout effacer" style={{ flex: 1, height: 44 }} onPress={() => setPoints([])} disabled={!points.length} />
           </View>
           <Text style={{ color: colors.textMuted, fontSize: 13 }}>Touchez la carte pour poser des points.</Text>
+          <Text style={styles.attribution}>{ATTRIBUTION}</Text>
         </View>
       ) : parcel ? (
         <View style={[styles.sheet, shadow]}>
           <View style={styles.sheetHead}>
             <View style={{ flex: 1, gap: 4 }}>
-              <Eyebrow>PARCELLE {parcelLabel(parcel).toUpperCase()}</Eyebrow>
-              <Text style={styles.title} numberOfLines={1}>
-                {title}
-              </Text>
+              <Text style={styles.title} numberOfLines={1}>Parcelle {parcelLabel(parcel)}</Text>
+              {title !== parcel.communeName && <Text style={{color:colors.textMuted,fontSize:13}} numberOfLines={1}>{title}</Text>}
               <Text style={{ color: colors.textMuted, fontSize: 13 }}>
                 {parcel.communeName}
                 {zoneLabel}
@@ -541,18 +549,19 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
               onPress={() => toggle(parcel, title, parcel.communeName)}
               accessibilityLabel={isFavorite(parcel.idu) ? 'Retirer des favoris' : 'Ajouter aux favoris'}
             >
-              <IconStar filled={isFavorite(parcel.idu)} />
+              <IconHeart filled={isFavorite(parcel.idu)} />
             </Pressable>
             <Pressable style={styles.iconBtn} onPress={() => onSelectParcel(null)} accessibilityLabel="Fermer">
               <IconClose />
             </Pressable>
           </View>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Kpi label="Terrain" value={formatM2(terrain)} />
+            <Kpi label="Terrain" value={terrain > 0 ? formatM2(terrain) : "Non renseigné"} />
             <Kpi label="Bâti" value={built === null ? '…' : formatM2(built)} tone="built" />
             <Kpi label="Libre" value={built === null ? '…' : formatM2(Math.max(0, terrain - built))} tone="green" />
           </View>
-          <Button title="Ouvrir la fiche du terrain" onPress={onOpenFiche} />
+          <Button title="Voir la fiche" onPress={onOpenFiche} />
+          <Text style={styles.attribution}>{ATTRIBUTION}</Text>
         </View>
       ) : null}
     </View>
@@ -560,6 +569,8 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
 }
 
 function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable
       onPress={onPress}
@@ -567,17 +578,20 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
       accessibilityState={{ selected: on }}
       style={[styles.chip, on ? { backgroundColor: colors.primary, borderColor: colors.primary } : null]}
     >
-      <Text style={[styles.chipText, on && { color: '#FFFFFF' }]}>{label}</Text>
+      <Text style={[styles.chipText, on && { color: colors.onPrimary }]}>{label}</Text>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  top: { position: 'absolute', left: 14, right: 14, gap: 10 },
+const makeStyles = (colors: Palette) => StyleSheet.create({
+  top: { position: 'absolute', left: 14, right: 14, gap: 8 },
+  brand: { flexDirection:'row', alignItems:'center', gap:10, paddingHorizontal:10, paddingVertical:6, borderRadius:18, backgroundColor:colors.surface },
+  wordmark: { flex:1, color:colors.text, fontSize:24, fontWeight:'800', letterSpacing:-.8 },
+  attribution: {color:colors.textMuted,fontSize:10,textAlign:'center'},
   search: {
-    height: 54,
+    height: 50,
     borderRadius: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -585,29 +599,29 @@ const styles = StyleSheet.create({
     paddingRight: 8,
   },
   searchText: { flex: 1, color: colors.textMuted, fontSize: 15 },
-  searchIcon: { width: 38, height: 38, borderRadius: 10, backgroundColor: '#F1F5F3', alignItems: 'center', justifyContent: 'center' },
+  searchIcon: { width: 38, height: 38, borderRadius: 10, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
   layerRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   layerPanel: { backgroundColor: colors.surface, borderRadius: 16, padding: 12, gap: 10, borderColor: colors.border, borderWidth: 1 },
   layerTitle: { color: colors.text, fontSize: 14, fontWeight: '700' },
   chip: {
-    minHeight: 40,
+    minHeight: 44,
     paddingVertical: 8,
     paddingHorizontal: 10,
     borderRadius: 999,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.borderStrong,
     justifyContent: 'center',
   },
   chipText: { fontSize: 14, fontWeight: '600', color: colors.text },
-  tools: { position: 'absolute', right: 14, backgroundColor: '#FFFFFF', borderRadius: 14, overflow: 'hidden' },
-  toolBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
-  toolSep: { borderTopWidth: 1, borderTopColor: '#EDF1EF' },
+  tools: { position: 'absolute', right: 14, backgroundColor: colors.surface, borderRadius: 14, overflow: 'hidden' },
+  toolBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  toolSep: { borderTopWidth: 1, borderTopColor: colors.border },
   toast: {
     position: 'absolute',
     left: 14,
     right: 76,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -618,13 +632,14 @@ const styles = StyleSheet.create({
     left: 12,
     right: 12,
     bottom: 12,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
+    backgroundColor: colors.surface,
+    borderRadius: 24,
+    borderWidth: 1, borderColor: colors.border,
     padding: 16,
-    gap: 14,
+    gap: 12,
   },
   sheetHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
-  title: { fontSize: 20, fontWeight: '700', color: colors.text, letterSpacing: -0.2 },
+  title: { fontSize: 22, fontWeight: '800', color: colors.text, letterSpacing: -0.2 },
   iconBtn: {
     width: 44,
     height: 44,
@@ -634,11 +649,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segment: { flexDirection: 'row', backgroundColor: '#F1F5F3', borderRadius: 12, padding: 4, gap: 4 },
-  segBtn: { flex: 1, height: 38, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: '#FFFFFF' },
+  segment: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: 12, padding: 4, gap: 4 },
+  segBtn: { flex: 1, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  segOn: { backgroundColor: colors.surface },
   segText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
-  legend: { position: 'absolute', left: 12, right: 12, bottom: 30, backgroundColor: '#FFFFFF', borderRadius: 14, padding: 12, gap: 8 },
+  legend: { position: 'absolute', left: 12, right: 12, bottom: 30, backgroundColor: colors.surface, borderRadius: 14, padding: 12, gap: 8 },
   legendTitle: { fontSize: 12, fontWeight: '700', color: colors.textSoft },
   legendRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 4 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },

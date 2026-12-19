@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FavoritesProvider } from './state/favorites';
@@ -18,8 +18,9 @@ import { SearchScreen } from './screens/SearchScreen';
 import { FavoritesScreen } from './screens/FavoritesScreen';
 import { MoreScreen } from './screens/InfoScreens';
 import { EstimationScreen } from './screens/EstimationScreen';
-import { IconEuro, IconMap, IconMore, IconSearch, IconStar } from './components/icons';
-import { colors } from './theme';
+import { IconEuro, IconMap, IconMore, IconSearch, IconHeart } from './components/icons';
+import { type Palette } from './theme';
+import { ThemeProvider, useTheme, useThemedStyles } from './ThemeProvider';
 
 type Tab = 'carte' | 'recherche' | 'estimation' | 'favoris' | 'plus';
 type Overlay = null | 'fiche' | 'division' | 'assistant';
@@ -27,19 +28,22 @@ type Overlay = null | 'fiche' | 'division' | 'assistant';
 export default function App() {
   return (
     <SafeAreaProvider>
-      <FavoritesProvider>
-        <AlertesProvider>
-          <ComparateurProvider>
-            <StatusBar style="dark" />
-            <Root />
-          </ComparateurProvider>
-        </AlertesProvider>
-      </FavoritesProvider>
+      <ThemeProvider>
+        <FavoritesProvider>
+          <AlertesProvider>
+            <ComparateurProvider>
+              <Root />
+            </ComparateurProvider>
+          </AlertesProvider>
+        </FavoritesProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }
 
 function Root() {
+  const { colors, mode } = useTheme();
+  const { width } = useWindowDimensions();
   const [tab, setTab] = useState<Tab>('carte');
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [parcel, setParcel] = useState<Parcel | null>(null);
@@ -85,24 +89,31 @@ function Root() {
     return () => sub.remove();
   }, [overlay, tab, parcel, plusPage, favPage]);
 
+  const split = width >= 1000 && (tab !== 'carte' || overlay !== null);
+  const panelWidth = split ? Math.max(440, Math.min(640, width * .43)) : width;
+  const panelStyle = split ? {position: 'absolute' as const, top: 0, bottom: 0, right: 0, width: panelWidth, borderLeftWidth: 1, borderLeftColor: colors.border, backgroundColor: colors.bg} : StyleSheet.absoluteFill;
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
       <View style={{ flex: 1 }}>
         {/* La carte reste montée pour garder sa position entre les onglets */}
+        <View style={{ flex: 1, marginRight: split ? panelWidth : 0 }}>
         <MapScreen
           parcel={parcel}
           data={data}
           focus={focus}
           measureRequest={measureRequest}
-          onSelectParcel={setParcel}
+          onSelectParcel={(p) => { setParcel(p); if (overlay) setOverlay(null); }}
           onOpenFiche={() => setOverlay('fiche')}
           onOpenSearch={() => {
+            setOverlay(null);
             setSearchMode('lieu');
             setTab('recherche');
           }}
         />
+        </View>
         {tab !== 'carte' && (
-          <View style={StyleSheet.absoluteFill}>
+          <View style={panelStyle}>
             {tab === 'recherche' && (
               <SearchScreen
                 key={searchMode}
@@ -149,7 +160,7 @@ function Root() {
           </View>
         )}
         {overlay && parcel && (
-          <View style={StyleSheet.absoluteFill}>
+          <View style={panelStyle}>
             {overlay === 'fiche' && (
               <FicheScreen
                 parcel={parcel}
@@ -203,12 +214,14 @@ function Root() {
 const TABS: { id: Tab; label: string; icon: (c: string) => ReactNode }[] = [
   { id: 'carte', label: 'Carte', icon: (c) => <IconMap color={c} /> },
   { id: 'recherche', label: 'Recherche', icon: (c) => <IconSearch size={24} color={c} /> },
-  { id: 'estimation', label: 'Estimation', icon: (c) => <IconEuro color={c} /> },
-  { id: 'favoris', label: 'Favoris', icon: (c) => <IconStar size={24} color={c} /> },
+  { id: 'estimation', label: 'Estimer', icon: (c) => <IconEuro color={c} /> },
+  { id: 'favoris', label: 'Favoris', icon: (c) => <IconHeart size={24} color={c} /> },
   { id: 'plus', label: 'Plus', icon: (c) => <IconMore color={c} /> },
 ];
 
 function TabBar({ tab, onChange, badge }: { tab: Tab; onChange: (t: Tab) => void; badge: number }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
@@ -236,16 +249,16 @@ function TabBar({ tab, onChange, badge }: { tab: Tab; onChange: (t: Tab) => void
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   bar: {
     flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderTopWidth: 1,
     borderTopColor: colors.border,
-    paddingTop: 6,
+    paddingTop: 8, paddingHorizontal: 8,
   },
-  item: { flex: 1, alignItems: 'center', gap: 2, minHeight: 52 },
-  pill: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  item: { flex: 1, alignItems: 'center', gap: 3, minHeight: 56 },
+  pill: { width: 56, height: 32, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   label: { fontSize: 11, fontWeight: '600' },
-  dot: { position: 'absolute', top: 2, right: 12, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.green, borderWidth: 2, borderColor: '#FFFFFF' },
+  dot: { position: 'absolute', top: 2, right: 12, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.green, borderWidth: 2, borderColor: colors.surface },
 });

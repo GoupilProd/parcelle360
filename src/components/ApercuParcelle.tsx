@@ -1,11 +1,15 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { PhotoRue } from './PhotoRue';
 import { ParcelShape } from './ParcelShape';
 import { pointOnSurface, type LngLat } from '../geo/geometry';
-import { colors } from '../theme';
+import { type Palette } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeProvider';
 
 export function ApercuParcelle({ geometry, adressePubliee }: { geometry: GeoJSON.Geometry; adressePubliee: LngLat | null }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const {width} = useWindowDimensions();
   const [mode, setMode] = useState<'plan' | 'rue'>(adressePubliee ? 'rue' : 'plan');
   // Une vue générale est ouverte sur action explicite, jamais utilisée comme
   // indice de classement. Quand une adresse publiée a été vérifiée, elle prime.
@@ -24,20 +28,20 @@ export function ApercuParcelle({ geometry, adressePubliee }: { geometry: GeoJSON
       {mode === 'rue' && point ?
         <PhotoRue point={point} adressePubliee={!!adressePubliee} /> :
         <View style={styles.plan}>
-          <ParcelShape parcel={geometry} width={220} height={118} padding={12} background={colors.surfaceAlt} />
+          <ParcelShape parcel={geometry} width={Math.max(120,Math.min(360,width-84))} height={154} padding={12} background={colors.surfaceAlt} />
           <Text style={styles.caption}>Contour cadastral · IGN</Text>
         </View>}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   root: { gap: 8 },
   tabs: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: 12, padding: 4, gap: 4 },
-  tab: { flex: 1, minHeight: 42, borderRadius: 9, paddingHorizontal: 8, justifyContent: 'center', alignItems: 'center' },
+  tab: { flex: 1, minHeight: 44, borderRadius: 9, paddingHorizontal: 8, justifyContent: 'center', alignItems: 'center' },
   selected: { backgroundColor: colors.primary },
   tabText: { color: colors.textSoft, fontSize: 13, fontWeight: '700', textAlign: 'center' },
-  selectedText: { color: '#FFF' },
+  selectedText: { color: colors.onPrimary },
   plan: { backgroundColor: colors.surfaceAlt, alignItems: 'center', padding: 6, borderRadius: 12 },
   caption: { color: colors.textMuted, fontSize: 11, paddingBottom: 4 },
 });

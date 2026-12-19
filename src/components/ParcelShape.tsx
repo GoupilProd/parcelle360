@@ -1,7 +1,7 @@
 // Dessin vectoriel d'une parcelle (et de ses bâtiments / lots) à l'échelle.
 import Svg, { Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { makeFrame, polygonsOf, toLocal, type LngLat } from '../geo/geometry';
-import { colors } from '../theme';
+import { useTheme } from '../ThemeProvider';
 
 type Shape = { geometry: GeoJSON.Geometry; fill: string; stroke?: string; strokeWidth?: number; opacity?: number };
 
@@ -13,7 +13,7 @@ export function ParcelShape({
   width,
   height,
   padding = 14,
-  background = '#F6EEE3',
+  background,
 }: {
   parcel: GeoJSON.Geometry;
   shapes?: Shape[];
@@ -24,6 +24,7 @@ export function ParcelShape({
   padding?: number;
   background?: string;
 }) {
+  const { colors } = useTheme();
   const polys = polygonsOf(parcel);
   if (!polys.length) return null;
   const f = makeFrame(polys[0][0][0] as LngLat);
@@ -47,8 +48,8 @@ export function ParcelShape({
 
   return (
     <Svg width={width} height={height}>
-      <Rect x={0} y={0} width={width} height={height} rx={10} fill={background} />
-      <Path d={pathOf(parcel)} fill="#FBE6CF" stroke={colors.primary} strokeWidth={2} fillRule="evenodd" />
+      <Rect x={0} y={0} width={width} height={height} rx={10} fill={background ?? colors.parcelBackground} />
+      <Path d={pathOf(parcel)} fill={colors.parcelFill} stroke={colors.selection} strokeWidth={2} fillRule="evenodd" />
       {shapes.map((sh, i) => (
         <Path
           key={i}
@@ -85,3 +86,4 @@ export function ParcelShape({
     </Svg>
   );
 }
+

@@ -3,8 +3,9 @@ import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { searchPlaces, type Place } from '../api/geocode';
 import { parseParcelQuery, parcelLabel, searchParcel, type Parcel } from '../api/cadastre';
-import { colors } from '../theme';
-import { ErrorText, Loading, Note, s as ui } from '../components/ui';
+import { type Palette } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeProvider';
+import { ErrorText, Loading, Note, useUI } from '../components/ui';
 import { IconBack, IconSearch } from '../components/icons';
 import { CriteresView, Segment } from './CriteresView';
 import { AnnonceView } from './AnnonceView';
@@ -19,6 +20,9 @@ type Props = {
 };
 
 export function SearchScreen({ onPickPlace, onPickParcel, onClose, initialMode = 'lieu', sharedUrl, onSharedHandled }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const ui = useUI();
   const insets = useSafeAreaInsets();
   const [mode, setMode] = useState<'lieu' | 'ventes' | 'annonce'>(initialMode);
   const [text, setText] = useState('');
@@ -30,13 +34,12 @@ export function SearchScreen({ onPickPlace, onPickParcel, onClose, initialMode =
 
   useEffect(() => {
     const q = text.trim();
-    setError(null);
-    if (q.length < 3) {
-      setResults([]);
-      setParcel(null);
-      return;
-    }
     const id = ++seq.current;
+    setError(null);
+    setResults([]);
+    setParcel(null);
+    setBusy(false);
+    if (q.length < 3) return;
     const t = setTimeout(async () => {
       setBusy(true);
       try {
@@ -58,7 +61,10 @@ export function SearchScreen({ onPickPlace, onPickParcel, onClose, initialMode =
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 10 }}>
       <View style={{ paddingHorizontal: 16, gap: 12 }}>
-        <Text style={ui.h1}>Recherche</Text>
+        <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
+          <Text style={[ui.h1,{flex:1}]}>Recherche</Text>
+          {onClose && <Pressable onPress={onClose} accessibilityRole="button" style={{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'}} accessibilityLabel="Retour à la carte"><IconBack/></Pressable>}
+        </View>
         <Segment
           options={[['lieu', 'Adresse'], ['ventes', 'Ventes'], ['annonce', 'Annonce']]}
           value={mode}
@@ -66,13 +72,7 @@ export function SearchScreen({ onPickPlace, onPickParcel, onClose, initialMode =
         />
         {mode === 'lieu' && (
         <View style={styles.inputWrap}>
-          {onClose ? (
-            <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Retour">
-              <IconBack />
-            </Pressable>
-          ) : (
-            <IconSearch />
-          )}
+          <IconSearch />
           <TextInput
             autoFocus
             value={text}
@@ -129,12 +129,12 @@ export function SearchScreen({ onPickPlace, onPickParcel, onClose, initialMode =
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   inputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.borderStrong,
@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
   },
   input: { flex: 1, fontSize: 16, color: colors.text },
   item: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 14,

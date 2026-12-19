@@ -1,16 +1,22 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { colors, radius } from '../theme';
+import { type Palette, radius, spacing } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeProvider';
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const s = useUI();
   return <View style={[s.card, style]}>{children}</View>;
 }
 
-export function Eyebrow({ children, color = colors.eyebrow }: { children: ReactNode; color?: string }) {
-  return <Text style={[s.eyebrow, { color }]}>{children}</Text>;
+export function Eyebrow({ children, color }: { children: ReactNode; color?: string }) {
+  const { colors } = useTheme();
+  const s = useUI();
+  return <Text style={[s.eyebrow, { color: color ?? colors.eyebrow }]}>{children}</Text>;
 }
 
 export function Kpi({ label, value, tone }: { label: string; value: string; tone?: 'green' | 'built' }) {
+  const { colors } = useTheme();
+  const s = useUI();
   const bg = tone === 'green' ? colors.greenSoft : colors.surfaceAlt;
   const fg = tone === 'green' ? colors.greenDark : colors.text;
   return (
@@ -44,6 +50,8 @@ export function Button({
   disabled?: boolean;
   accessibilityLabel?: string;
 }) {
+  const { colors } = useTheme();
+  const s = useUI();
   const primary = variant === 'primary';
   return (
     <Pressable
@@ -61,12 +69,13 @@ export function Button({
       ]}
     >
       {icon}
-      {title ? <Text style={[s.btnText, { color: primary ? '#FFFFFF' : colors.primary }]}>{title}</Text> : null}
+      {title ? <Text style={[s.btnText, { color: primary ? colors.onPrimary : colors.primary }]}>{title}</Text> : null}
     </Pressable>
   );
 }
 
 export function Note({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const s = useUI();
   return (
     <View style={[s.note, style]}>
       <Text style={s.noteText}>{children}</Text>
@@ -75,6 +84,7 @@ export function Note({ children, style }: { children: ReactNode; style?: StylePr
 }
 
 export function Row({ k, v }: { k: string; v: ReactNode }) {
+  const s = useUI();
   return (
     <View style={s.row}>
       <Text style={s.rowK}>{k}</Text>
@@ -84,10 +94,12 @@ export function Row({ k, v }: { k: string; v: ReactNode }) {
 }
 
 export function Source({ children }: { children: ReactNode }) {
+  const s = useUI();
   return <Text style={s.source}>{children}</Text>;
 }
 
 export function Loading({ label = 'Chargement…' }: { label?: string }) {
+  const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
       <ActivityIndicator color={colors.primary} />
@@ -97,6 +109,7 @@ export function Loading({ label = 'Chargement…' }: { label?: string }) {
 }
 
 export function ErrorText({ children }: { children: ReactNode }) {
+  const { colors } = useTheme();
   return <Text style={{ color: colors.danger, fontSize: 14, lineHeight: 20 }}>{children}</Text>;
 }
 
@@ -108,22 +121,22 @@ export function Pill({ label, bg, fg }: { label: string; bg: string; fg: string 
   );
 }
 
-export const s = StyleSheet.create({
+const makeUI = (colors: Palette) => StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#E6ECEA',
-    borderRadius: 18,
-    padding: 16,
-    gap: 12,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    gap: 14,
   },
   eyebrow: { fontSize: 11, fontWeight: '700', letterSpacing: 1.1 },
-  h1: { fontSize: 26, fontWeight: '800', color: colors.text, letterSpacing: -0.4 },
+  h1: { fontSize: 28, fontWeight: '800', color: colors.text, letterSpacing: -0.4 },
   h2: { fontSize: 17, fontWeight: '700', color: colors.text },
   sub: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
   kpi: { flex: 1, borderRadius: radius.md, paddingVertical: 10, paddingHorizontal: 12, gap: 3, minWidth: 0 },
   kpiLabel: { fontSize: 12, color: colors.textMuted },
-  kpiValue: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  kpiValue: { fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] },
   dot: { width: 8, height: 8, borderRadius: 2 },
   btn: {
     minHeight: 50,
@@ -146,9 +159,12 @@ export const s = StyleSheet.create({
     gap: 12,
     paddingVertical: 11,
     borderTopWidth: 1,
-    borderTopColor: '#EEF1F0',
+    borderTopColor: colors.border,
   },
   rowK: { fontSize: 14, color: colors.textMuted, flexShrink: 1 },
   rowV: { fontSize: 14, fontWeight: '600', color: colors.text, textAlign: 'right', flexShrink: 1 },
   source: { fontSize: 12, lineHeight: 17, color: colors.textMuted },
 });
+
+
+export function useUI() { return useThemedStyles(makeUI); }

@@ -5,14 +5,16 @@ import type { Parcel } from '../api/cadastre';
 import { fetchRelief } from '../api/relief';
 import { planRelief, type Relief } from '../geo/relief';
 import { ParcelShape } from '../components/ParcelShape';
-import { Button, Card, Kpi, Loading, Note, Row, Source, s as ui } from '../components/ui';
-import { colors } from '../theme';
+import { Button, Card, Kpi, Loading, Note, Row, Source, useUI } from '../components/ui';
+import { useTheme } from '../ThemeProvider';
 
 const fmt = (v: number, precision = 1) => v.toLocaleString('fr-FR', { maximumFractionDigits: precision });
 const metres = (v: number | null) => v == null ? 'Non déterminé' : `${fmt(v)} m`;
 type State = { status: 'loading' } | { status: 'error' } | { status: 'ok'; relief: Relief };
 
 export function ReliefTab({ parcel }: { parcel: Parcel }) {
+  const { colors } = useTheme();
+  const ui = useUI();
   const size = useWindowDimensions();
   const plan = useMemo(() => planRelief(parcel.geometry), [parcel.geometry]);
   const [attempt, setAttempt] = useState(0);
@@ -46,21 +48,21 @@ export function ReliefTab({ parcel }: { parcel: Parcel }) {
         </Card>
       )}
       {relief && (
-        <Card style={{ backgroundColor: colors.primary, borderWidth: 0 }}>
-          <Text style={{ color: colors.accent, fontSize: 14, fontWeight: '700' }}>Dénivelé observé</Text>
-          <Text style={{ color: '#FFFFFF', fontSize: relief.denivele == null ? 25 : 36, fontWeight: '800' }}>
+        <Card style={{ backgroundColor: colors.hero, borderWidth: 0 }}>
+          <Text style={{ color: colors.heroMuted, fontSize: 14, fontWeight: '700' }}>Dénivelé observé</Text>
+          <Text style={{ color: colors.onHero, fontSize: relief.denivele == null ? 25 : 36, fontWeight: '800' }}>
             {metres(relief.denivele)}
           </Text>
           {relief.denivele != null ? (
-            <Text style={{ color: '#E4F2EE', fontSize: 14, lineHeight: 21 }}>
+            <Text style={{ color: colors.heroMuted, fontSize: 14, lineHeight: 21 }}>
               Entre {metres(relief.altitudeMin)} et {metres(relief.altitudeMax)} d’altitude parmi les points mesurés.
             </Text>
           ) : (
-            <Text style={{ color: '#E4F2EE', fontSize: 14, lineHeight: 21 }}>
+            <Text style={{ color: colors.heroMuted, fontSize: 14, lineHeight: 21 }}>
               Trop peu de points valides pour estimer le dénivelé de ce terrain.
             </Text>
           )}
-          <Text style={{ color: colors.accent, fontSize: 13 }}>{relief.validPoints} points valides sur {plan.points.length} interrogés</Text>
+          <Text style={{ color: colors.heroMuted, fontSize: 13 }}>{relief.validPoints} points valides sur {plan.points.length} interrogés</Text>
         </Card>
       )}
       {relief?.partial && (
@@ -109,6 +111,8 @@ export function ReliefTab({ parcel }: { parcel: Parcel }) {
 }
 
 function ProfileChart({ relief }: { relief: Relief }) {
+  const { colors } = useTheme();
+  const ui = useUI();
   const valid = relief.profile.filter(p => p.altitude != null);
   if (!valid.length) return <Note>Aucune altitude disponible sur cette coupe.</Note>;
   const values = valid.map(p => p.altitude!);

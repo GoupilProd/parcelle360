@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import type { LngLat } from '../geo/geometry';
-import { colors } from '../theme';
-import { Button, Card, Note, s as ui } from './ui';
+import { type Palette } from '../theme';
+import { useThemedStyles } from '../ThemeProvider';
+import { Button, Card, Note, useUI } from './ui';
 import { PhotoRue } from './PhotoRue';
 
 type Avis = 'coherent' | 'different' | 'non-evalue';
@@ -19,6 +20,8 @@ export function VerificationVisuelle({ point, annonceDisponible, onOuvrirAnnonce
   annonceDisponible: boolean;
   onOuvrirAnnonce: () => void;
 }) {
+  const styles = useThemedStyles(makeStyles);
+  const ui = useUI();
   const [ouvert, setOuvert] = useState(false);
   const [avis, setAvis] = useState<Avis | null>(null);
   const [historiqueErreur, setHistoriqueErreur] = useState(false);
@@ -55,7 +58,7 @@ export function VerificationVisuelle({ point, annonceDisponible, onOuvrirAnnonce
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   question: {fontSize: 15, fontWeight: '700', color: colors.text},
   small: {fontSize: 12, lineHeight: 17, color: colors.textMuted},
 });
