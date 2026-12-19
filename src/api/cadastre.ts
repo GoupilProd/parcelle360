@@ -21,7 +21,7 @@ type ParcelFeature = {
   properties: Record<string, any>;
 };
 
-function toParcel(f: ParcelFeature): Parcel {
+export function toParcel(f: ParcelFeature): Parcel {
   const p = f.properties;
   const codeInsee = p.code_insee ?? `${p.code_dep ?? ''}${p.code_com ?? ''}`;
   return {
