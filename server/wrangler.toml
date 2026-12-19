@@ -2,3 +2,21 @@ name = "parcelle360-api"
 main = "src/worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
+
+
+# L'IA distante reste désactivée sur les déploiements ordinaires.
+[vars]
+AI_ENABLED = "false"
+
+[ai]
+binding = "AI"
+
+[[ratelimits]]
+name = "AI_RATE_LIMITER"
+namespace_id = "51"
+simple = { limit = 3, period = 60 }
+
+[[ratelimits]]
+name = "AI_GLOBAL_LIMITER"
+namespace_id = "52"
+simple = { limit = 15, period = 60 }

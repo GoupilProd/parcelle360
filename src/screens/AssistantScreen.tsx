@@ -1,20 +1,29 @@
 // Assistant foncier : questions guidées sur la parcelle sélectionnée, réponses tirées des données publiques.
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { parcelLabel, type Parcel } from '../api/cadastre';
 import type { ParcelData } from '../state/useParcelData';
 import { QUESTIONS, repondre, type Question } from '../geo/analyse';
 import { colors } from '../theme';
-import { Card, Eyebrow, Note, Source, s as ui } from '../components/ui';
+import { Button, Card, Eyebrow, Note, Source, s as ui } from '../components/ui';
 import { IconBack } from '../components/icons';
 import { BoutonRapport } from '../components/BoutonRapport';
+import { questionAssociee } from '../geo/questionAssistant';
 
-type Props = { parcel: Parcel | null; data: ParcelData | null; onBack: () => void; backLabel: string };
+type Props = { parcel: Parcel | null; data: ParcelData | null; onBack: () => void; backLabel: string; onAnnonce: () => void };
 
-export function AssistantScreen({ parcel, data, onBack, backLabel }: Props) {
+export function AssistantScreen({ parcel, data, onBack, backLabel, onAnnonce }: Props) {
   const insets = useSafeAreaInsets();
   const [q, setQ] = useState<Question | null>(null);
+  const [texte, setTexte] = useState('');
+  const [message, setMessage] = useState<string | null>(null);
+  useEffect(() => { setQ(null); setTexte(''); setMessage(null); }, [parcel?.idu]);
+  const demander = () => {
+    const identifiee = questionAssociee(texte);
+    setQ(identifiee);
+    setMessage(identifiee ? null : "Je ne sais pas encore répondre à cette question. Essayez l’un des sujets ci-dessous.");
+  };
   const rep = parcel && q ? repondre(q, parcel, data) : null;
 
   return (
@@ -26,6 +35,11 @@ export function AssistantScreen({ parcel, data, onBack, backLabel }: Props) {
       <Eyebrow>ANALYSE GUIDÉE</Eyebrow>
       <Text style={ui.h1}>Assistant foncier</Text>
       <Text style={ui.sub}>Il relit les données publiques de la parcelle et vous les explique, sans rien inventer.</Text>
+      <Card style={{ gap: 8 }}>
+        <Text style={ui.h2}>Vous avez une annonce ?</Text>
+        <Text style={ui.sub}>Extrayez ses indices et vérifiez l’adresse publiée avec les données publiques.</Text>
+        <Button title="Analyser une annonce" onPress={onAnnonce} />
+      </Card>
       {!parcel ? (
         <Note>Touchez d'abord un terrain sur la carte : l'assistant analyse la parcelle sélectionnée.</Note>
       ) : (
@@ -33,6 +47,15 @@ export function AssistantScreen({ parcel, data, onBack, backLabel }: Props) {
           <Text style={{ fontSize: 14, fontWeight: '600', color: colors.textSoft }}>
             Parcelle {parcelLabel(parcel)} · {parcel.communeName}
           </Text>
+          <Card style={{ gap: 8 }}>
+            <Text style={ui.h2}>Posez votre question</Text>
+            <TextInput value={texte} onChangeText={(t) => { setTexte(t); setMessage(null); }} placeholder="Ex. Puis-je agrandir cette maison ?"
+              placeholderTextColor={colors.textMuted} style={styles.input} accessibilityLabel="Votre question sur la parcelle"
+              returnKeyType="search" onSubmitEditing={demander} />
+            <Button title="Chercher une réponse" disabled={!texte.trim()} onPress={demander} />
+            {message && <Note>{message}</Note>}
+            <Text style={ui.sub}>L’assistant local sélectionne le sujet le plus adapté et explique les données disponibles.</Text>
+          </Card>
           {QUESTIONS.map((x) => (
             <View key={x.id} style={{ gap: 8 }}>
               <Pressable
@@ -73,5 +96,7 @@ export function AssistantScreen({ parcel, data, onBack, backLabel }: Props) {
 const styles = StyleSheet.create({
   back: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 44 },
   q: { minHeight: 52, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 14, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.border },
+  input: { minHeight: 48, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, borderRadius: 12, fontSize: 16, color: colors.text },
   alert: { backgroundColor: '#FBE3D6', borderRadius: 10, padding: 10 },
 });
+

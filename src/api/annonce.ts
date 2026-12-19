@@ -9,79 +9,8 @@ import { toParcel, type Parcel } from './cadastre';
 import { fixAxis } from './calques';
 import { geometryAreaM2, pointOnSurface, polygonsOf, type LngLat } from '../geo/geometry';
 
-export type TypeAnnonce = 'maison' | 'terrain' | 'appartement';
-
-export type Annonce = {
-  type: TypeAnnonce | null;
-  terrain: number | null;
-  habitable: number | null;
-  pieces: number | null;
-  prix: number | null;
-  codePostal: string | null;
-  ville: string | null;
-};
-
-const nombre = (s: string) => Number(s.replace(/[\s\u00a0\u202f.]/g, '').replace(',', '.'));
-
-/** Lit les chiffres utiles dans un texte d'annonce collé (titre, critères, description). */
-export function lireAnnonce(texte: string): Annonce {
-  const t = texte.replace(/\u00a0|\u202f/g, ' ');
-  const low = t.toLowerCase();
-  const type: TypeAnnonce | null = /\bterrain à bâtir\b|^\s*terrain\b/.test(low)
-    ? 'terrain'
-    : /\bmaison\b|\bvilla\b|\bpavillon\b|\blongère\b|\blongere\b|\bfermette\b/.test(low)
-      ? 'maison'
-      : /\bappartement\b|\bstudio\b|\bt[1-6]\b/.test(low)
-        ? 'appartement'
-        : /\bterrain\b/.test(low)
-          ? 'terrain'
-          : null;
-
-  const M2 = '(\\d{1,3}(?:[ .]?\\d{3})*(?:,\\d+)?)\\s*(?:m²|m2|m\\b|mètres? carrés)';
-  let terrain: number | null = null;
-  let habitable: number | null = null;
-  const tm =
-    low.match(new RegExp(`(?:surface (?:du )?terrain|terrain(?: de| d'environ| d’environ| clos| arboré| constructible)?)\\s*:?\\s*(?:de\\s*|d'environ\\s*)?${M2}`)) ??
-    low.match(new RegExp(`${M2}\\s*(?:de |d'un )?(?:terrain|jardin|parcelle)`));
-  if (tm) terrain = nombre(tm[1]);
-  const hm =
-    low.match(new RegExp(`(?:surface habitable|surface|habitable)\\s*:?\\s*(?:de\\s*)?${M2}`)) ??
-    low.match(new RegExp(`${M2}\\s*habitables?`));
-  if (hm && nombre(hm[1]) !== terrain) habitable = nombre(hm[1]);
-  if (habitable == null) {
-    // Sinon : la première surface citée qui n'est pas celle du terrain
-    for (const m of low.matchAll(new RegExp(M2, 'g'))) {
-      const v = nombre(m[1]);
-      if (v && v !== terrain && v < 1000) {
-        habitable = v;
-        break;
-      }
-    }
-  }
-  if (type === 'terrain' && terrain == null && habitable != null) {
-    terrain = habitable;
-    habitable = null;
-  }
-  const pm = low.match(/(\d{1,2})\s*pi[eè]ces?/);
-  const prixM = t.match(/(?:^|[^\d])(\d{1,3}(?:[ .]\d{3})+|\d{4,})\s*€/);
-  const cp = t.match(/\b((?:0[1-9]|[1-8]\d|9[0-5]|2[AB])\d{3})\b/);
-  // « Le Rheu 35650 » ou « 35650 Le Rheu »
-  let ville: string | null = null;
-  if (cp) {
-    const before = t.slice(0, cp.index).match(/([A-ZÉÈÀÂÎÔÛÇ][\p{L}'’ -]{1,40})\s*$/u);
-    const after = t.slice((cp.index ?? 0) + cp[0].length).match(/^\s*([A-ZÉÈÀÂÎÔÛÇ][\p{L}'’-]+(?:[ -][\p{L}'’-]+){0,4})/u);
-    ville = (before?.[1] ?? after?.[1] ?? '').trim() || null;
-  }
-  return {
-    type,
-    terrain: terrain && terrain > 0 ? Math.round(terrain) : null,
-    habitable: habitable && habitable > 0 ? Math.round(habitable) : null,
-    pieces: pm ? Number(pm[1]) : null,
-    prix: prixM ? nombre(prixM[1]) : null,
-    codePostal: cp ? cp[1] : null,
-    ville,
-  };
-}
+export { lireAnnonce, type Annonce, type TypeAnnonce } from '../geo/annonceIndices';
+import type { Annonce } from '../geo/annonceIndices';
 
 export type Commune = { code: string; nom: string; codePostal: string };
 
@@ -106,7 +35,7 @@ export async function communesPour(texte: string): Promise<Commune[]> {
 export type Candidate = {
   parcel: Parcel;
   terrain: number;
-  bati: number; // emprise au sol des bâtiments dans la parcelle
+  bati: number | null; // emprise au sol des bâtiments dans la parcelle
   hauteurMax: number | null;
   distance: number | null; // mètres jusqu'au point indiqué par l'annonce
   score: number; // 0 à 100
@@ -218,7 +147,7 @@ export async function chercherParcelles(
   if (!a.terrain) throw new Error('Surface du terrain manquante');
   const marge = Math.max(3, a.terrain * tolerance);
   const parcels = await parcellesDeSurface(codeInsee, a.terrain - marge, a.terrain + marge);
-  const trop = parcels.length >= 150;
+  const trop = parcels.length > 60;
   // On garde les plus proches de la surface annoncée
   const proches = parcels
     .sort((x, y) => Math.abs((x.contenance ?? 0) - a.terrain!) - Math.abs((y.contenance ?? 0) - a.terrain!))
@@ -242,6 +171,7 @@ export async function chercherParcelles(
     let score = 50 * Math.max(0, 1 - ecart / Math.max(tolerance, 0.001));
     if (terrain === a.terrain) raisons.push('Surface du terrain identique');
     else raisons.push(`Terrain de ${terrain.toLocaleString('fr-FR')} m² (annonce : ${a.terrain!.toLocaleString('fr-FR')} m²)`);
+    if (!b) raisons.push('Bâtiments : données indisponibles');
     if (b) {
       if (a.type === 'terrain') {
         // Terrain à bâtir : on attend peu ou pas de bâti
@@ -278,7 +208,7 @@ export async function chercherParcelles(
         raisons.push(`À ${distance >= 1000 ? `${(distance / 1000).toFixed(1).replace('.', ',')} km` : `${distance} m`} du point indiqué par l'annonce`);
       }
     }
-    return { parcel: p, terrain, bati: b?.bati ?? 0, hauteurMax: b?.hauteur ?? null, distance, score: Math.min(100, Math.round(score)), raisons };
+    return { parcel: p, terrain, bati: b?.bati ?? null, hauteurMax: b?.hauteur ?? null, distance, score: Math.min(100, Math.round(score)), raisons };
   });
   candidats.sort((x, y) => y.score - x.score);
   return { candidats: candidats.slice(0, 20), total: parcels.length, tolerance, trop };
