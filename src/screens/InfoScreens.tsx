@@ -15,6 +15,7 @@ const SOURCES: [string, string, string][] = [
   ['Ventes immobilières', 'DVF, DGFiP', 'https://app.dvf.etalab.gouv.fr'],
   ['Permis de construire', 'Sitadel, SDES', 'https://www.statistiques.developpement-durable.gouv.fr/donnees-des-permis-de-construire-et-autres-autorisations-durbanisme'],
   ['Zones inondables', 'Géorisques', 'https://www.georisques.gouv.fr'],
+  ['Photos de rue', 'Panoramax (IGN, OpenStreetMap France)', 'https://panoramax.fr'],
 ];
 
 type MoreProps = { alertesNouvelles: number; onAlertes: () => void; onAssistant: () => void };

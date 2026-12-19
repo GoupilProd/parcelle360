@@ -124,7 +124,7 @@ async function parcelsIn(b: Bounds) {
 }
 
 // Le service WFS renvoie parfois latitude puis longitude : on remet dans l'ordre.
-function fixAxis(g: GeoJSON.Geometry): GeoJSON.Geometry {
+export function fixAxis(g: GeoJSON.Geometry): GeoJSON.Geometry {
   const first = polygonsOf(g)[0]?.[0]?.[0];
   if (!first || !(first[0] > 40 && first[0] < 52 && first[1] > -6 && first[1] < 10)) return g;
   const swap = (rings: GeoJSON.Position[][]) => rings.map((r) => r.map(([x, y]) => [y, x]));

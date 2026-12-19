@@ -5,6 +5,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { FavoritesProvider } from './state/favorites';
 import { AlertesProvider, useAlertes } from './state/alertes';
 import { ComparateurProvider } from './state/comparateur';
+import { useIncomingShare } from 'expo-sharing';
 import { ComparateurScreen } from './screens/ComparateurScreen';
 import { AlertesScreen } from './screens/AlertesScreen';
 import { AssistantScreen } from './screens/AssistantScreen';
@@ -45,7 +46,19 @@ function Root() {
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const [measureRequest, setMeasureRequest] = useState(0);
   const [ces, setCes] = useState<number | null>(null);
-  const [searchMode, setSearchMode] = useState<'lieu' | 'ventes'>('lieu');
+  const [searchMode, setSearchMode] = useState<'lieu' | 'ventes' | 'annonce'>('lieu');
+  const [sharedUrl, setSharedUrl] = useState<string | null>(null);
+  const incoming = useIncomingShare();
+
+  // Une annonce partagée depuis une autre appli (Leboncoin → Partager → Parcelle360)
+  useEffect(() => {
+    const p = incoming.sharedPayloads.find((x) => x.shareType === 'url' || x.shareType === 'text');
+    if (!p?.value) return;
+    setOverlay(null);
+    setSearchMode('annonce');
+    setSharedUrl(p.value);
+    setTab('recherche');
+  }, [incoming.sharedPayloads]);
   const [favPage, setFavPage] = useState<'liste' | 'comparer'>('liste');
   const [plusPage, setPlusPage] = useState<'menu' | 'alertes' | 'assistant'>('menu');
   const { nouvellesTotal } = useAlertes();
@@ -94,6 +107,11 @@ function Root() {
               <SearchScreen
                 key={searchMode}
                 initialMode={searchMode}
+                sharedUrl={sharedUrl}
+                onSharedHandled={() => {
+                  setSharedUrl(null);
+                  incoming.clearSharedPayloads();
+                }}
                 onClose={() => setTab('carte')}
                 onPickParcel={showParcel}
                 onPickPlace={(pl) => {
