@@ -9,7 +9,9 @@ cadastre, bâti, zonage du PLU, risques, diagnostics énergétiques, et estimer 
 - **Calques** sur la carte : potentiel constructible de chaque parcelle, prix de vente au m² (DVF), zonage du PLU, zones inondables.
 - **Recherche** d'une adresse, d'une commune ou d'une parcelle (« Rennes AB 123 », « 35238 AB 123 »).
 - **Toucher un terrain** : surface, surface bâtie, surface libre, zone du PLU.
-- **Fiche parcelle** avec onglets En bref, Relief, Cadastre, Urbanisme, Risques, Énergie (DPE), Ventes (DVF).
+- **Fiche parcelle** avec onglets En bref, Mon projet, Relief, Cadastre, Urbanisme, Risques, Énergie (DPE), Ventes (DVF).
+- **Mon projet** : parcours guidés (achat, terrain, construction, extension, division, rénovation, location). Objectif mémorisé sur l'appareil, accès aux informations pertinentes, proximité des voies, orientation et durée du jour astronomique, implantation rectangulaire interactive, carnet de bâtiments BDNB/RNB et simulation locative à partir de valeurs saisies.
+- **Courbes de niveau estimées** : calque à fort zoom, interpolation à partir d'une grille RGE ALTI ; ne remplace pas un relevé de terrain. Le résultat ne comble jamais les altitudes manquantes.
 - **Relief** : dimensions cadastrales, dénivelé d’après des points RGE ALTI, coupe A–B tracée à l’intérieur de la parcelle, profil et pente moyenne le long de la coupe. Chargement à la demande ; couverture partielle explicitement signalée.
 - **Ventes et estimation** : prix médian au m² autour d'un bien, évolution par année, ventes récentes, fourchette d'estimation.
 - **Potentiel constructible** : emprise encore possible selon un taux d'emprise ajustable (hypothèse par type de zone).
@@ -34,6 +36,8 @@ cadastre, bâti, zonage du PLU, risques, diagnostics énergétiques, et estimer 
 | Parcelles (géométrie, surface) | API Carto IGN, `apicarto.ign.fr/api/cadastre` |
 | Bâtiments (emprise, hauteur) | BD TOPO via WFS Géoplateforme, `data.geopf.fr/wfs` |
 | Altitudes, coupe et relief | RGE ALTI® (IGN), [API de calcul altimétrique](https://cartes.gouv.fr/aide/fr/guides-utilisateur/utiliser-les-services-de-la-geoplateforme/calcul-altimetrique/) Géoplateforme |
+| Voirie (proximité de l’axe) | BD TOPO IGN, WFS Géoplateforme |
+| Groupes de bâtiments, liens RNB | [BDNB, CSTB](https://docs.bdnb.io/api/accueil/api_bdnb.html), API par parcelle |
 | Zonage PLU | API Carto IGN, `apicarto.ign.fr/api/gpu` |
 | Risques | Géorisques, `georisques.gouv.fr/api/v1` |
 | Zones inondables (calque) | Géorisques, WMS `georisques.gouv.fr/services` (EAIP, surfaces inondables TRI) |
@@ -69,3 +73,11 @@ Organisation du code :
 - `src/screens/` : écrans (carte, fiche, division, recherche, favoris…).
 - `src/state/` : favoris et chargement des données d'une parcelle.
 - `server/` : petit serveur Cloudflare Worker pour les ventes DVF (voir son README).
+
+### Limites des outils de projet
+
+- Implantation et voirie : géométrie uniquement, ne déterminent pas les droits de passage, les limites bornées, les servitudes ou la constructibilité.
+- Lumière du jour : estimation astronomique aux solstices, pas de calcul des ombres réelles ni du rayonnement solaire.
+- BDNB : données associées à des groupes de bâtiments, couverture variable. Les diagnostics du logement doivent être vérifiés.
+- Budget locatif : calcul arithmétique sur les hypothèses saisies ; pas de recommandation et pas de prévision de loyer, de crédit ou d'impôts.
+- Les objectifs de projets sont mémorisés localement, pas de compte ni de synchronisation distante dans cette version.
