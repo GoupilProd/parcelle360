@@ -5,8 +5,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { parcelLabel, type Parcel } from '../api/cadastre';
 import type { ParcelData } from '../state/useParcelData';
 import { QUESTIONS, repondre, type Question } from '../geo/analyse';
-import { colors } from '../theme';
-import { Button, Card, Eyebrow, Note, Source, s as ui } from '../components/ui';
+import { type Palette } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeProvider';
+import { Button, Card, Note, Source, useUI } from '../components/ui';
 import { IconBack } from '../components/icons';
 import { BoutonRapport } from '../components/BoutonRapport';
 import { questionAssociee } from '../geo/questionAssistant';
@@ -14,13 +15,19 @@ import { questionAssociee } from '../geo/questionAssistant';
 type Props = { parcel: Parcel | null; data: ParcelData | null; onBack: () => void; backLabel: string; onAnnonce: () => void };
 
 export function AssistantScreen({ parcel, data, onBack, backLabel, onAnnonce }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const ui = useUI();
   const insets = useSafeAreaInsets();
   const [q, setQ] = useState<Question | null>(null);
   const [texte, setTexte] = useState('');
   const [message, setMessage] = useState<string | null>(null);
-  useEffect(() => { setQ(null); setTexte(''); setMessage(null); }, [parcel?.idu]);
+  const [asked, setAsked] = useState('');
+  useEffect(() => { setQ(null); setTexte(''); setMessage(null); setAsked(''); }, [parcel?.idu]);
   const demander = () => {
     const identifiee = questionAssociee(texte);
+    if (!texte.trim()) return;
+    setAsked(texte.trim());
     setQ(identifiee);
     setMessage(identifiee ? null : "Je ne sais pas encore répondre à cette question. Essayez l’un des sujets ci-dessous.");
   };
@@ -32,16 +39,15 @@ export function AssistantScreen({ parcel, data, onBack, backLabel, onAnnonce }: 
         <IconBack />
         <Text style={{ fontSize: 15, fontWeight: '600', color: colors.primary }}>{backLabel}</Text>
       </Pressable>
-      <Eyebrow>ANALYSE GUIDÉE</Eyebrow>
       <Text style={ui.h1}>Assistant foncier</Text>
-      <Text style={ui.sub}>Il relit les données publiques de la parcelle et vous les explique, sans rien inventer.</Text>
+      <Text style={ui.sub}>Posez une question sur les données publiques disponibles pour votre parcelle.</Text>
       <Card style={{ gap: 8 }}>
         <Text style={ui.h2}>Vous avez une annonce ?</Text>
         <Text style={ui.sub}>Extrayez ses indices et vérifiez l’adresse publiée avec les données publiques.</Text>
         <Button title="Analyser une annonce" onPress={onAnnonce} />
       </Card>
       {!parcel ? (
-        <Note>Touchez d'abord un terrain sur la carte : l'assistant analyse la parcelle sélectionnée.</Note>
+        <Note>Touchez d’abord un terrain sur la carte : l’assistant analyse la parcelle sélectionnée.</Note>
       ) : (
         <>
           <Text style={{ fontSize: 14, fontWeight: '600', color: colors.textSoft }}>
@@ -53,38 +59,36 @@ export function AssistantScreen({ parcel, data, onBack, backLabel, onAnnonce }: 
               placeholderTextColor={colors.textMuted} style={styles.input} accessibilityLabel="Votre question sur la parcelle"
               returnKeyType="search" onSubmitEditing={demander} />
             <Button title="Chercher une réponse" disabled={!texte.trim()} onPress={demander} />
-            {message && <Note>{message}</Note>}
-            <Text style={ui.sub}>L’assistant local sélectionne le sujet le plus adapté et explique les données disponibles.</Text>
+            <Text style={ui.sub}>Réponses guidées à partir des données locales, pas une expertise juridique ou immobilière.</Text>
           </Card>
-          {QUESTIONS.map((x) => (
-            <View key={x.id} style={{ gap: 8 }}>
-              <Pressable
-                onPress={() => setQ(q === x.id ? null : x.id)}
-                style={[styles.q, q === x.id && { borderColor: colors.primary, borderWidth: 2 }]}
-                accessibilityState={{ expanded: q === x.id }}
-              >
-                <Text style={{ fontSize: 15, fontWeight: '600', color: colors.text }}>{x.label}</Text>
-              </Pressable>
-              {q === x.id && rep && (
-                <Card style={{ backgroundColor: colors.accentSoft, borderWidth: 0, gap: 8 }}>
-                  {rep.alertes.map((a) => (
-                    <View key={a} style={styles.alert}>
-                      <Text style={{ fontSize: 14, lineHeight: 20, color: '#7A2E0E', fontWeight: '600' }}>{a}</Text>
-                    </View>
-                  ))}
-                  {rep.lignes.map((l) => (
-                    <Text key={l} style={{ fontSize: 14, lineHeight: 21, color: colors.text }}>
-                      {l}
-                    </Text>
-                  ))}
-                  {rep.sources.length > 0 && <Text style={{ fontSize: 12, color: colors.textSoft }}>Sources : {rep.sources.join(', ')}</Text>}
-                </Card>
-              )}
+          {!!asked && (
+            <View style={{gap:10}}>
+              <View style={{alignSelf:'flex-end',maxWidth:'90%',backgroundColor:colors.primary,borderRadius:18,borderBottomRightRadius:4,padding:12}}>
+                <Text style={{color:colors.onPrimary,fontSize:15,lineHeight:21,fontWeight:'600'}}>{asked}</Text>
+              </View>
+              <Card style={{borderTopLeftRadius:4}}>
+                <Text style={{fontWeight:'700',fontSize:14,color:colors.primary}}>Assistant Parcelle360</Text>
+                {message && <Text style={ui.sub}>{message}</Text>}
+                {rep && <>
+                  {rep.alertes.map((a) => <View key={a} style={styles.alert}><Text style={{fontSize:14,lineHeight:20,color:colors.warn,fontWeight:'600'}}>{a}</Text></View>)}
+                  {rep.lignes.map((l) => <Text key={l} style={{fontSize:14,lineHeight:21,color:colors.text}}>{l}</Text>)}
+                  {rep.sources.length > 0 && <Source>Sources : {rep.sources.join(', ')}</Source>}
+                </>}
+              </Card>
             </View>
+          )}
+          <Text style={ui.h2}>Questions suggérées</Text>
+          {QUESTIONS.map(x => (
+            <Pressable key={x.id} onPress={()=>{setQ(x.id);setAsked(x.label);setMessage(null);}}
+              style={[styles.q, q === x.id && {borderColor:colors.primary,backgroundColor:colors.accentSoft}]}
+              accessibilityRole="button" accessibilityState={{selected:q===x.id}}>
+              <Text style={{fontSize:15,fontWeight:'600',color:colors.text,flex:1}}>{x.label}</Text>
+              <Text style={{color:colors.primary,fontSize:20}}>›</Text>
+            </Pressable>
           ))}
           {data && <BoutonRapport parcel={parcel} data={data} />}
           <Source>
-            Les réponses sont calculées sur l'appareil à partir des données chargées. Elles ne remplacent pas l'avis d'un notaire, d'un
+            Les réponses sont calculées sur l’appareil à partir des données chargées. Elles ne remplacent pas l’avis d’un notaire, d’un
             géomètre ou de la mairie.
           </Source>
         </>
@@ -93,10 +97,10 @@ export function AssistantScreen({ parcel, data, onBack, backLabel, onAnnonce }: 
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   back: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 44 },
-  q: { minHeight: 52, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 14, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.border },
+  q: { minHeight: 52, flexDirection:'row', alignItems:'center', gap:10, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   input: { minHeight: 48, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, borderRadius: 12, fontSize: 16, color: colors.text },
-  alert: { backgroundColor: '#FBE3D6', borderRadius: 10, padding: 10 },
+  alert: { backgroundColor: colors.warnSoft, borderRadius: 10, padding: 10 },
 });
 

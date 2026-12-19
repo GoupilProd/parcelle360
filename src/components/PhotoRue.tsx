@@ -5,12 +5,15 @@ import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, Text, View } 
 import { photoVers, type PhotoRue as Photo } from '../api/panoramax';
 import { googleStreetViewUrl, mapillaryMapUrl, kartaViewMapUrl } from '../geo/streetView';
 import type { LngLat } from '../geo/geometry';
-import { colors } from '../theme';
+import { type Palette } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeProvider';
 import { Button } from './ui';
 
 type Etat = { key: string; type: 'loading' | 'none' | 'error' } | { key: string; type: 'ready'; photo: Photo };
 
 export function PhotoRue({ point, adressePubliee = false }: { point: LngLat | null; adressePubliee?: boolean }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const key = point ? point.join(',') : '';
   const [state, setState] = useState<Etat>({ key: '', type: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -89,7 +92,7 @@ export function PhotoRue({ point, adressePubliee = false }: { point: LngLat | nu
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   root: { gap: 7 },
   imageWrap: { aspectRatio: 16 / 9, overflow: 'hidden', borderRadius: 12, backgroundColor: colors.surfaceAlt },
   image: { width: '100%', height: '100%' },

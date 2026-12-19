@@ -8,8 +8,8 @@ import { buildingGroups, type BdnbResult } from '../api/bdnb';
 import { daylightAtSolstices, rentalScenario, simulatePlacement } from '../geo/projet';
 import { pointOnSurface } from '../geo/geometry';
 import { ParcelShape } from '../components/ParcelShape';
-import { Button, Card, Kpi, Loading, Note, Row, Source, s as ui } from '../components/ui';
-import { colors } from '../theme';
+import { Button, Card, Kpi, Loading, Note, Row, Source, useUI } from '../components/ui';
+import { useTheme } from '../ThemeProvider';
 
 type Target='infos'|'relief'|'urba'|'risques'|'energie'|'ventes';
 type Goal='acheter'|'terrain'|'construire'|'agrandir'|'diviser'|'renover'|'louer';
@@ -31,12 +31,15 @@ const checks:Record<Goal,Step[]>={
   louer:[{title:'Marché local',description:'Voir les prix de vente observés ; le loyer est à renseigner séparément.',target:'ventes'},{title:'DPE du logement',description:'Vérifier le diagnostic exact et les obligations applicables.',target:'energie'},{title:'Risques',description:'Consulter les informations du secteur.',target:'risques'}],
 };
 function Toggle({title,onPress,selected}:{title:string;onPress:()=>void;selected:boolean}){
+  const { colors } = useTheme();
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{selected}}
     style={{padding:12,borderRadius:12,borderWidth:1,borderColor:selected?colors.primary:colors.border,backgroundColor:selected?colors.accentSoft:colors.surface,minHeight:46,justifyContent:'center'}}>
     <Text style={{color:colors.primary,fontWeight:selected?'800':'600',fontSize:14}}>{title}</Text>
   </Pressable>;
 }
 export function ProjectTab({parcel,data,onOpen,onDivision}:{parcel:Parcel;data:ParcelData|null;onOpen:(target:Target)=>void;onDivision:()=>void}){
+  const { colors } = useTheme();
+  const ui = useUI();
   const [goal,setGoal]=useState<Goal|null>(null);
   const selected=useRef(false);
   const key='parcelle360:projet:'+parcel.idu;
@@ -85,6 +88,8 @@ export function ProjectTab({parcel,data,onOpen,onDivision}:{parcel:Parcel;data:P
 }
 
 function RoadCard({parcel}:{parcel:Parcel}){
+  const { colors } = useTheme();
+  const ui = useUI();
   const [state,setState]=useState<RoadResult|null>(null);
   const [error,setError]=useState(false);
   const [attempt,setAttempt]=useState(0);
@@ -109,6 +114,8 @@ function RoadCard({parcel}:{parcel:Parcel}){
 }
 
 function SunCard({parcel}:{parcel:Parcel}){
+  const { colors } = useTheme();
+  const ui = useUI();
   const center=pointOnSurface(parcel.geometry);
   const sun=center?daylightAtSolstices(center[1]):null;
   if(!sun)return <Note>Orientation et durée du jour non déterminées.</Note>;
@@ -127,6 +134,8 @@ function SunCard({parcel}:{parcel:Parcel}){
 }
 
 function PlacementCard({parcel,data}:{parcel:Parcel;data:ParcelData|null}){
+  const { colors } = useTheme();
+  const ui = useUI();
   const {width:screenWidth}=useWindowDimensions();
   const [width,setWidth]=useState(8),[depth,setDepth]=useState(10),[angle,setAngle]=useState(0);
   const [east,setEast]=useState(0),[north,setNorth]=useState(0);
@@ -151,7 +160,7 @@ function PlacementCard({parcel,data}:{parcel:Parcel;data:ParcelData|null}){
       <Text style={{fontWeight:'700',color:colors.primary,fontSize:12,marginBottom:4}}>↑ NORD</Text>
       <ParcelShape parcel={parcel.geometry} width={chartWidth} height={220} padding={16} shapes={[
         ...(buildings??[]).map(b=>({geometry:b.geometry,fill:colors.built,opacity:0.8})),
-        {geometry:placement.geometry,fill:conflict?'#D65C4C':colors.accent,stroke:conflict?colors.danger:colors.primary,strokeWidth:2,opacity:.85}
+        {geometry:placement.geometry,fill:conflict?colors.danger:colors.accent,stroke:conflict?colors.danger:colors.primary,strokeWidth:2,opacity:.85}
       ]}/>
     </View>
     <View style={{flexDirection:'row',gap:8}}><Kpi label="Emprise simulée" value={fmt(placement.areaM2,0)+' m²'} tone="green"/></View>
@@ -167,6 +176,8 @@ function PlacementCard({parcel,data}:{parcel:Parcel;data:ParcelData|null}){
 }
 
 function BuildingCard({parcel}:{parcel:Parcel}){
+  const { colors } = useTheme();
+  const ui = useUI();
   const [result,setResult]=useState<BdnbResult|null>(null),[error,setError]=useState(false),[busy,setBusy]=useState(false);
   const fetch=()=>{setBusy(true);setError(false);buildingGroups(parcel.idu).then(setResult).catch(()=>setError(true)).finally(()=>setBusy(false));};
   return <Card>
@@ -192,6 +203,8 @@ function BuildingCard({parcel}:{parcel:Parcel}){
 }
 
 function BudgetCard(){
+  const { colors } = useTheme();
+  const ui = useUI();
   const fields=[['purchase','Prix d’achat (€)'],['fees','Frais d’acquisition (€)'],['works','Travaux (€)'],['rent','Loyer mensuel envisagé (€)'],['expenses','Charges mensuelles non récupérées (€)'],['vacant','Mois sans loyer par an']] as const;
   const [v,setV]=useState({purchase:'',fees:'',works:'',rent:'',expenses:'',vacant:''});
   const result=Object.values(v).every(s=>s.trim()!=='')?rentalScenario({

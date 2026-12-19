@@ -9,13 +9,16 @@ type WebHandle = { injectJavaScript: (js: string) => void };
 const WebView = RNWebView as unknown as ComponentType<WebViewProps & { ref?: Ref<WebHandle> }>;
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { interpreterPage, SCRIPT_LECTURE, type AnnonceLue, type PageLue } from '../api/annoncePage';
-import { colors } from '../theme';
+import { type Palette } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeProvider';
 import { Button } from './ui';
 import { IconClose } from './icons';
 
 type Props = { url: string; onClose: () => void; onRead: (a: AnnonceLue) => void };
 
 export function AnnonceBrowser({ url, onClose, onRead }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const web = useRef<WebHandle>(null);
   const [loading, setLoading] = useState(true);
@@ -49,7 +52,7 @@ export function AnnonceBrowser({ url, onClose, onRead }: Props) {
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: '#FFFFFF', paddingTop: insets.top }}>
+      <View style={{ flex: 1, backgroundColor: colors.surface, paddingTop: insets.top }}>
         <View style={styles.bar}>
           <Pressable onPress={onClose} style={styles.close} accessibilityLabel="Fermer">
             <IconClose size={22} color={colors.text} />
@@ -95,12 +98,12 @@ export function AnnonceBrowser({ url, onClose, onRead }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   host: { fontSize: 15, fontWeight: '700', color: colors.text },
   hint: { fontSize: 12, color: colors.textMuted },
-  footer: { paddingHorizontal: 16, paddingTop: 12, gap: 8, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: '#FFFFFF' },
+  footer: { paddingHorizontal: 16, paddingTop: 12, gap: 8, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface },
   error: { fontSize: 13, color: colors.danger },
   small: { fontSize: 12, color: colors.textMuted, textAlign: 'center' },
 });

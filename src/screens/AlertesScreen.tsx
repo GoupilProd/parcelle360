@@ -6,14 +6,18 @@ import { rechercherVentes, resumeCriteres } from '../api/criteres';
 import { formatEuros, type Vente } from '../api/ventes';
 import type { Place } from '../api/geocode';
 import { useAlertes, type Alerte } from '../state/alertes';
-import { colors } from '../theme';
-import { Button, Card, ErrorText, Eyebrow, Loading, Note, s as ui } from '../components/ui';
+import { type Palette } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeProvider';
+import { Button, Card, ErrorText, Eyebrow, Loading, Note, useUI } from '../components/ui';
 import { IconBack } from '../components/icons';
 import { descVente, formatMois } from './CriteresView';
 
 type Props = { onBack: () => void; onCreate: () => void; onShowOnMap: (p: Place) => void };
 
 export function AlertesScreen({ onBack, onCreate, onShowOnMap }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const ui = useUI();
   const insets = useSafeAreaInsets();
   const { alertes, verification, verifier } = useAlertes();
   return (
@@ -25,12 +29,12 @@ export function AlertesScreen({ onBack, onCreate, onShowOnMap }: Props) {
       <Eyebrow>VEILLE IMMOBILIÈRE</Eyebrow>
       <Text style={ui.h1}>Mes alertes</Text>
       <Text style={ui.sub}>
-        Vos recherches de ventes enregistrées. Elles sont relancées à chaque ouverture de l'appli, et les ventes jamais vues
+        Vos recherches de ventes enregistrées. Elles sont relancées à chaque ouverture de l’appli, et les ventes jamais vues
         apparaissent ici comme nouvelles.
       </Text>
       {alertes.length === 0 ? (
         <>
-          <Note>Aucune alerte pour l'instant. Lancez une recherche dans Recherche → Ventes par critères, puis touchez « Créer une alerte ».</Note>
+          <Note>Aucune alerte pour l’instant. Lancez une recherche dans Recherche → Ventes par critères, puis touchez « Créer une alerte ».</Note>
           <Button title="Faire une recherche" onPress={onCreate} />
         </>
       ) : (
@@ -43,14 +47,16 @@ export function AlertesScreen({ onBack, onCreate, onShowOnMap }: Props) {
         </>
       )}
       <Note>
-        Les ventes (DVF) sont publiées par l'État deux fois par an, avec quelques mois de décalage : une alerte se réveille surtout
-        à ces dates-là. L'appli ne vous envoie pas de notification : ouvrez-la pour voir les nouveautés.
+        Les ventes (DVF) sont publiées par l’État deux fois par an, avec quelques mois de décalage : une alerte se réveille surtout
+        à ces dates-là. L’appli ne vous envoie pas de notification : ouvrez-la pour voir les nouveautés.
       </Note>
     </ScrollView>
   );
 }
 
 function AlerteCard({ a, onShowOnMap }: { a: Alerte; onShowOnMap: (p: Place) => void }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { supprimer, basculer, marquerVues } = useAlertes();
   const [open, setOpen] = useState(false);
   const [ventes, setVentes] = useState<Vente[] | null>(null);
@@ -88,7 +94,7 @@ function AlerteCard({ a, onShowOnMap }: { a: Alerte; onShowOnMap: (p: Place) => 
           accessibilityRole="switch"
           accessibilityState={{ checked: a.actif }}
           accessibilityLabel="Alerte active"
-          style={[styles.switch, { backgroundColor: a.actif ? colors.primary : '#B9C4C0', justifyContent: a.actif ? 'flex-end' : 'flex-start' }]}
+          style={[styles.switch, { backgroundColor: a.actif ? colors.primary : colors.switchOff, justifyContent: a.actif ? 'flex-end' : 'flex-start' }]}
         >
           <View style={styles.knob} />
         </Pressable>
@@ -138,16 +144,17 @@ function AlerteCard({ a, onShowOnMap }: { a: Alerte; onShowOnMap: (p: Place) => 
         </View>
       ) : (
         <Pressable onPress={() => setConfirm(true)} hitSlop={8}>
-          <Text style={{ color: colors.danger, fontWeight: '600', fontSize: 14 }}>Supprimer l'alerte</Text>
+          <Text style={{ color: colors.danger, fontWeight: '600', fontSize: 14 }}>Supprimer l’alerte</Text>
         </Pressable>
       )}
     </Card>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   back: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 44 },
   switch: { width: 52, height: 32, borderRadius: 16, padding: 3, flexDirection: 'row' },
-  knob: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFFFFF' },
-  vente: { flexDirection: 'row', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#EEF1F0' },
+  knob: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.onPhoto },
+  vente: { flexDirection: 'row', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.border },
 });
+

@@ -7,8 +7,9 @@ import { parcelLabel, type Parcel } from '../api/cadastre';
 import { ventesAutour, formatEuros, type VentesResult } from '../api/ventes';
 import type { ParcelData } from '../state/useParcelData';
 import type { LngLat } from '../geo/geometry';
-import { colors } from '../theme';
-import { Card, ErrorText, Eyebrow, Loading, Note, Source, s as ui } from '../components/ui';
+import { type Palette } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeProvider';
+import { Card, ErrorText, Eyebrow, Loading, Note, Source, useUI } from '../components/ui';
 import { Evolution } from '../components/Ventes';
 
 type TypeEstim = 'maison' | 'appartement' | 'terrain';
@@ -16,6 +17,9 @@ type TypeEstim = 'maison' | 'appartement' | 'terrain';
 type Props = { parcel: Parcel | null; data: ParcelData | null };
 
 export function EstimationScreen({ parcel, data }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const ui = useUI();
   const insets = useSafeAreaInsets();
   const parcelAddress = data?.address.status === 'ok' && data.address.data ? data.address.data.label : null;
   const [place, setPlace] = useState<{ label: string; center: LngLat } | null>(null);
@@ -169,25 +173,25 @@ export function EstimationScreen({ parcel, data }: Props) {
       {place && result && !busy && (
         <>
           {stat ? (
-            <Card style={{ backgroundColor: colors.primary, borderWidth: 0 }}>
+            <Card style={{ backgroundColor: colors.hero, borderWidth: 0 }}>
               <Eyebrow color="#C4DDD5">ESTIMATION INDICATIVE</Eyebrow>
               {estimate ? (
                 <>
-                  <Text style={{ color: '#FFFFFF', fontSize: 34, fontWeight: '800' }}>≈ {formatEuros(roundPrice(estimate.mid))}</Text>
-                  <Text style={{ color: colors.accentSoft, fontSize: 14 }}>
+                  <Text style={{ color: colors.onHero, fontSize: 34, fontWeight: '800' }}>≈ {formatEuros(roundPrice(estimate.mid))}</Text>
+                  <Text style={{ color: colors.heroMuted, fontSize: 14 }}>
                     Fourchette : {formatEuros(roundPrice(estimate.low))} à {formatEuros(roundPrice(estimate.high))}
                   </Text>
                 </>
               ) : (
-                <Text style={{ color: '#FFFFFF', fontSize: 16 }}>{result.r.couverture?.complete === false ? 'Données partielles : estimation non disponible.' : stat.nombre < 5 ? 'Moins de 5 ventes comparables : estimation insuffisamment fiable.' : 'Indiquez une surface valide pour obtenir un prix.'}</Text>
+                <Text style={{ color: colors.onHero, fontSize: 16 }}>{result.r.couverture?.complete === false ? 'Données partielles : estimation non disponible.' : stat.nombre < 5 ? 'Moins de 5 ventes comparables : estimation insuffisamment fiable.' : 'Indiquez une surface valide pour obtenir un prix.'}</Text>
               )}
-              <Text style={{ color: colors.accentSoft, fontSize: 13, lineHeight: 19 }}>
+              <Text style={{ color: colors.heroMuted, fontSize: 13, lineHeight: 19 }}>
                 Prix médian {stat.medianeM2.toLocaleString('fr-FR')} €/m² (de {stat.bas.toLocaleString('fr-FR')} à{' '}
                 {stat.haut.toLocaleString('fr-FR')} €/m² pour la moitié des ventes), calculé sur {stat.nombre} ventes à moins de{' '}
                 {result.rayon >= 1000 ? `${result.rayon / 1000} km` : `${result.rayon} m`} depuis {new Date().getFullYear() - 5}.
               </Text>
               {stat.nombre < 8 && (
-                <Text style={{ color: '#F5D9A8', fontSize: 13 }}>Peu de ventes comparables : estimation fragile.</Text>
+                <Text style={{ color: colors.heroMuted, fontSize: 13 }}>Peu de ventes comparables : estimation fragile.</Text>
               )}
             </Card>
           ) : (
@@ -195,8 +199,8 @@ export function EstimationScreen({ parcel, data }: Props) {
           )}
           {stat && <Evolution stat={stat} label={type === 'maison' ? 'maisons' : type === 'appartement' ? 'appartements' : 'terrains'} />}
           <Source>
-            Estimation statistique à partir des ventes DVF (DGFiP). Elle ne tient compte ni de l'état, ni de l'étage, ni des
-            prestations du bien, et ne remplace pas l'avis d'un notaire ou d'un agent immobilier.
+            Estimation statistique à partir des ventes DVF (DGFiP). Elle ne tient compte ni de l’état, ni de l’étage, ni des
+            prestations du bien, et ne remplace pas l’avis d’un notaire ou d’un agent immobilier.
           </Source>
         </>
       )}
@@ -208,7 +212,7 @@ function roundPrice(v: number) {
   return v >= 100000 ? Math.round(v / 5000) * 5000 : Math.round(v / 1000) * 1000;
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   input: {
     height: 48,
     borderWidth: 1,
@@ -217,11 +221,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     fontSize: 15,
     color: colors.text,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
   },
-  suggestion: { paddingVertical: 8, gap: 2, borderTopWidth: 1, borderTopColor: '#EEF1F0' },
-  segment: { flexDirection: 'row', backgroundColor: '#F1F5F3', borderRadius: 12, padding: 4, gap: 4 },
-  segBtn: { flex: 1, height: 38, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: '#FFFFFF' },
+  suggestion: { paddingVertical: 8, gap: 2, borderTopWidth: 1, borderTopColor: colors.border },
+  segment: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: 12, padding: 4, gap: 4 },
+  segBtn: { flex: 1, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  segOn: { backgroundColor: colors.surface },
   segText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
 });
+

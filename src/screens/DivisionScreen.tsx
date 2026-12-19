@@ -6,16 +6,17 @@ import { feature, featureCollection } from '@turf/helpers';
 import { parcelLabel, type Parcel } from '../api/cadastre';
 import type { Building } from '../api/batiments';
 import { divideParcel, formatM, formatM2, geometryAreaM2, pointOnSurface } from '../geo/geometry';
-import { colors } from '../theme';
-import { Card, Eyebrow, Source, s as ui } from '../components/ui';
+import { type Palette } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeProvider';
+import { Card, Eyebrow, Source, useUI } from '../components/ui';
 import { IconBack } from '../components/icons';
 import { ParcelShape } from '../components/ParcelShape';
 
-const LOT_COLORS = [
-  { fill: '#E4F2EE', stroke: colors.primary, text: colors.primary },
-  { fill: '#E3F5EC', stroke: colors.green, text: colors.greenDark },
-  { fill: '#E6EEFB', stroke: '#3B6FD8', text: '#1E3F8A' },
-  { fill: '#FBEFE6', stroke: '#C46A1C', text: '#7A3A08' },
+const lotColors = (colors: Palette) => [
+  { fill: colors.accentSoft, stroke: colors.primary, text: colors.primary },
+  { fill: colors.greenSoft, stroke: colors.green, text: colors.greenDark },
+  { fill: colors.blueSoft, stroke: colors.blue, text: colors.blue },
+  { fill: colors.warnSoft, stroke: colors.built, text: colors.warn },
 ];
 const LETTERS = ['A', 'B', 'C', 'D'];
 const MIN_LOT_M2 = 150;
@@ -23,6 +24,10 @@ const MIN_LOT_M2 = 150;
 type Props = { parcel: Parcel; buildings: Building[]; ces: number | null; onBack: () => void };
 
 export function DivisionScreen({ parcel, buildings, ces, onBack }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const ui = useUI();
+  const LOT_COLORS = lotColors(colors);
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [count, setCount] = useState(2);
@@ -169,10 +174,10 @@ export function DivisionScreen({ parcel, buildings, ces, onBack }: Props) {
               <View
                 style={[
                   styles.badge,
-                  { backgroundColor: c.ok === null ? '#FDF1DC' : c.ok ? colors.greenSoft : colors.dangerSoft },
+                  { backgroundColor: c.ok === null ? colors.warnSoft : c.ok ? colors.greenSoft : colors.dangerSoft },
                 ]}
               >
-                <Text style={{ fontWeight: '800', color: c.ok === null ? '#7A4B00' : c.ok ? colors.greenDark : colors.danger }}>
+                <Text style={{ fontWeight: '800', color: c.ok === null ? colors.warn : c.ok ? colors.greenDark : colors.danger }}>
                   {c.ok === null ? '!' : c.ok ? '✓' : '✕'}
                 </Text>
               </View>
@@ -188,7 +193,7 @@ export function DivisionScreen({ parcel, buildings, ces, onBack }: Props) {
         ) : null}
         <Source>
           Simulation indicative. Une division réelle passe par un géomètre-expert et une déclaration préalable ou un permis
-          d'aménager en mairie.
+          d’aménager en mairie.
         </Source>
       </ScrollView>
     </View>
@@ -196,6 +201,8 @@ export function DivisionScreen({ parcel, buildings, ces, onBack }: Props) {
 }
 
 function Stepper({ label, value, onMinus, onPlus }: { label: string; value: string; onMinus: () => void; onPlus: () => void }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.ctrlRow}>
       <Text style={styles.ctrlLabel}>{label}</Text>
@@ -212,7 +219,7 @@ function Stepper({ label, value, onMinus, onPlus }: { label: string; value: stri
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -228,9 +235,9 @@ const styles = StyleSheet.create({
   title: { fontSize: 18, fontWeight: '700', color: colors.text },
   ctrlRow: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4, paddingTop: 10, gap: 8 },
   ctrlLabel: { fontSize: 14, color: colors.textSoft, flex: 1 },
-  segment: { flexDirection: 'row', backgroundColor: '#F1F5F3', borderRadius: 12, padding: 4, gap: 4 },
-  segBtn: { width: 44, height: 36, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: '#FFFFFF' },
+  segment: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: 12, padding: 4, gap: 4 },
+  segBtn: { width: 44, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  segOn: { backgroundColor: colors.surface },
   segText: { fontSize: 15, fontWeight: '700', color: colors.textMuted },
   stepBtn: {
     width: 44,
@@ -243,6 +250,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   stepText: { fontSize: 20, fontWeight: '700', color: colors.primary },
-  check: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 11, borderTopWidth: 1, borderTopColor: '#EEF1F0' },
+  check: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 11, borderTopWidth: 1, borderTopColor: colors.border },
   badge: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
 });
+

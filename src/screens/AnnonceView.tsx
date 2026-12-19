@@ -23,16 +23,16 @@ import {
   type Recherche,
 } from "../api/annonce";
 import { parcelLabel, type Parcel } from "../api/cadastre";
-import { colors } from "../theme";
+import { type Palette } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeProvider';
 import {
   Button,
   Card,
   ErrorText,
-  Eyebrow,
   Loading,
   Note,
   Source,
-  s as ui,
+  useUI,
 } from "../components/ui";
 import { ApercuParcelle } from "../components/ApercuParcelle";
 import { VerificationVisuelle } from "../components/VerificationVisuelle";
@@ -58,6 +58,9 @@ export function AnnonceView({
   sharedUrl,
   onSharedHandled,
 }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const ui = useUI();
   const [texte, setTexte] = useState("");
   const [browserUrl, setBrowserUrl] = useState<string | null>(null);
   const [adresse, setAdresse] = useState("");
@@ -279,11 +282,11 @@ export function AnnonceView({
       keyboardShouldPersistTaps="handled"
     >
       <Text style={ui.sub}>
-        Collez ou partagez une annonce (Leboncoin, SeLoger…). Lisez ses indices, vérifiez une adresse publiée ou comparez les surfaces avec le cadastre.
+        Collez le lien ou le texte d’une annonce pour comparer ses informations au cadastre.
       </Text>
 
       <Card style={{ gap: 10 }}>
-        <Eyebrow>1. L'ANNONCE</Eyebrow>
+        <Text style={ui.h2}>Analyser une annonce</Text>
         <TextInput
           value={texte}
           onChangeText={changerTexte}
@@ -314,13 +317,13 @@ export function AnnonceView({
         )}
         {!lien && (
           <Text style={{ fontSize: 12, color: colors.textMuted }}>
-            Astuce : dans l'appli Leboncoin, touchez Partager puis Parcelle360
-            sur une annonce, elle s'ouvrira directement ici.
+            Astuce : dans l’appli Leboncoin, touchez Partager puis Parcelle360
+            sur une annonce, elle s’ouvrira directement ici.
           </Text>
         )}
         {!lienSeul && texte.trim().length >= 10 && (
           <>
-            <Note>Facultatif : l'IA distante peut repérer les passages utiles du texte. Le bouton envoie au maximum 6 000 octets de texte à Cloudflare, après retrait automatique des liens, e-mails et numéros de téléphone courants. Ne collez pas de données personnelles.</Note>
+            <Note>Facultatif : l’IA distante peut repérer les passages utiles du texte. Le bouton envoie au maximum 6 000 octets de texte à Cloudflare, après retrait automatique des liens, e-mails et numéros de téléphone courants. Ne collez pas de données personnelles.</Note>
             {iaCodeRequis && <TextInput value={iaCode} onChangeText={setIaCode} placeholder="Code d’accès privé" secureTextEntry autoCapitalize="none" style={styles.input} />}
             <Button title={iaBusy ? "Analyse en cours…" : "Repérer les indices avec l’IA"} variant="secondary" disabled={iaBusy} onPress={analyserIA} />
             {iaMessage && <Note>{iaMessage}</Note>}
@@ -357,14 +360,14 @@ export function AnnonceView({
         {lu && !lu.terrain && lu.type !== "appartement" && (
           <Note>
             Aucune surface de terrain trouvée dans le texte : saisissez-la
-            ci-dessous si l'annonce la donne.
+            ci-dessous si l’annonce la donne.
           </Note>
         )}
         {lu?.type === "appartement" && (
           <Note>
-            C'est un appartement : il partage la parcelle de son immeuble, la
+            C’est un appartement : il partage la parcelle de son immeuble, la
             surface du terrain ne permet pas de le retrouver. Cherchez plutôt
-            l'adresse dans « Adresse ».
+            l’adresse dans « Adresse ».
           </Note>
         )}
       </Card>
@@ -383,7 +386,7 @@ export function AnnonceView({
           <View style={{gap: 6}}>
             <Text style={styles.label}>Adresse trouvée dans la BAN</Text>
             <Text style={ui.sub}>{adresseResultat.label}</Text>
-            <Note>La BAN confirme l'existence de cette adresse, pas que le bien est effectivement à vendre à cet endroit.</Note>
+            <Note>La BAN confirme l’existence de cette adresse, pas que le bien est effectivement à vendre à cet endroit.</Note>
             <VerificationVisuelle key={adresseResultat.label + adresseResultat.center.join(',')} point={adresseResultat.center}
               annonceDisponible={!!(sourceUrl || lien)} onOuvrirAnnonce={() => setBrowserUrl(sourceUrl || lien)} />
             {idAdresse && <Text style={ui.sub}>Cette adresse figure aussi dans une parcelle de la liste cadastrale ci-dessous.</Text>}
@@ -393,8 +396,8 @@ export function AnnonceView({
       </Card>
 
       <Card style={{ gap: 12 }}>
-        <Eyebrow>2. VÉRIFIEZ LES INFORMATIONS</Eyebrow>
-        <Note>Pas d'adresse publique ? Comparez les caractéristiques cadastrales. Les résultats ne prouvent pas la localisation du logement.</Note>
+        <Text style={ui.h2}>Vérifier les critères</Text>
+        <Note>Pas d’adresse publique ? Comparez les caractéristiques cadastrales. Les résultats ne prouvent pas la localisation du logement.</Note>
         <Segment
           options={[
             ["maison", "Maison"],
@@ -530,8 +533,8 @@ export function AnnonceView({
               c.niveau === "proche" && res.complete
                 ? ["Caractéristiques proches", colors.greenDark, colors.greenSoft]
                 : c.niveau === "insuffisant"
-                  ? ["Données insuffisantes", colors.textMuted, "#F1F5F3"]
-                  : ["À vérifier", "#7A4700", "#FFF1DB"];
+                  ? ["Données insuffisantes", colors.textMuted, colors.surfaceAlt]
+                  : ["À vérifier", colors.warn, colors.warnSoft];
             const adresseDansParcelle = idAdresse === c.parcel.idu ? adresseResultat : null;
             return (
               <View key={c.parcel.idu} style={styles.cand}>
@@ -570,13 +573,13 @@ export function AnnonceView({
             );
           })}
           {res.candidats.length > 0 && (
-            <Note>Les vues de rue montrent les environs publics et ne changent pas le classement. Les surfaces proches ne prouvent pas l'adresse de l'annonce.</Note>
+            <Note>Les vues de rue montrent les environs publics et ne changent pas le classement. Les surfaces proches ne prouvent pas l’adresse de l’annonce.</Note>
           )}
           <Source>
             Recherche sur la surface cadastrale (Parcellaire Express, IGN) et le
             bâti (BD TOPO). Les annonces donnent des surfaces approximatives :
             le résultat est une piste, pas une certitude. Aucun nom de
-            propriétaire n'est affiché.
+            propriétaire n’est affiché.
           </Source>
         </>
       )}
@@ -612,7 +615,7 @@ function sameName(a: string, b: string): boolean {
   return n(a) === n(b);
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   input: {
     minHeight: 48,
     borderWidth: 1,
@@ -621,25 +624,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     fontSize: 16,
     color: colors.text,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.surface,
   },
   field: { flex: 1, gap: 6, minWidth: 0 },
   label: { fontSize: 13, fontWeight: "600", color: colors.text },
   suggestion: {
     paddingVertical: 10,
     borderTopWidth: 1,
-    borderTopColor: "#EEF1F0",
+    borderTopColor: colors.border,
   },
   cand: {
     gap: 12,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 14,
+    borderRadius: 20,
     padding: 12,
   },
   badge: { borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5 },
-  candTitle: {fontSize: 17, fontWeight: "800", color: colors.text},
+  candTitle: {fontSize: 19, fontWeight: "800", color: colors.text},
   critere: {gap: 3, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 7},
   metrics: {flexDirection: "row", gap: 8, flexWrap: "wrap"},
   metric: {flex: 1, minWidth: 105, backgroundColor: colors.surfaceAlt, borderRadius: 10, padding: 10, gap: 3},

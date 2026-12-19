@@ -2,8 +2,9 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { TYPE_LABEL, formatEuros, type StatType, type Vente, type VentesResult } from '../api/ventes';
-import { colors } from '../theme';
-import { Card, Note, s as ui } from './ui';
+import { type Palette } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeProvider';
+import { Card, Note, useUI } from './ui';
 
 type Filtre = 'tous' | 'maison' | 'appartement' | 'terrain';
 const FILTRES: { id: Filtre; label: string }[] = [
@@ -14,6 +15,8 @@ const FILTRES: { id: Filtre; label: string }[] = [
 ];
 
 export function PrixSecteur({ result }: { result: VentesResult }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const items = (['maison', 'appartement', 'terrain'] as const).filter((t) => result.stats[t]);
   if (!items.length) return <Note>Pas assez de ventes avec un prix au m² fiable dans ce rayon.</Note>;
   return (
@@ -36,6 +39,8 @@ export function PrixSecteur({ result }: { result: VentesResult }) {
 
 /** Petit graphique en barres du prix médian au m² par année. */
 export function Evolution({ stat, label }: { stat: StatType; label: string }) {
+  const { colors } = useTheme();
+  const ui = useUI();
   const years = Object.entries(stat.parAnnee).filter(([, v]) => v.nombre >= 3);
   if (years.length < 2) return null;
   const max = Math.max(...years.map(([, v]) => v.medianeM2));
@@ -59,9 +64,14 @@ export function Evolution({ stat, label }: { stat: StatType; label: string }) {
 }
 
 export function ListeVentes({ ventes, highlight }: { ventes: Vente[]; highlight?: string }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const [filtre, setFiltre] = useState<Filtre>('tous');
   const [n, setN] = useState(15);
-  const list = ventes.filter((v) => (filtre === 'tous' ? v.type !== 'autre' : v.type === filtre));
+  const list = ventes.filter((v) => (filtre === 'tous' ? v.type !== 'autre' : v.type === filtre)).sort((a,b) => {
+    const group = highlight ? Number(b.parcelles.includes(highlight)) - Number(a.parcelles.includes(highlight)) : 0;
+    return group || b.date.localeCompare(a.date);
+  });
   return (
     <View style={{ gap: 10 }}>
       <View style={styles.segment}>
@@ -90,6 +100,8 @@ export function ListeVentes({ ventes, highlight }: { ventes: Vente[]; highlight?
 }
 
 function VenteCard({ v, mine }: { v: Vente; mine: boolean }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const details = [
     v.surface ? `${Math.round(v.surface)} m²` : null,
     v.pieces ? `${v.pieces} p.` : null,
@@ -100,7 +112,12 @@ function VenteCard({ v, mine }: { v: Vente; mine: boolean }) {
     .join(' · ');
   return (
     <View style={[styles.vente, mine && { borderColor: colors.primary, borderWidth: 2 }]}>
+      <View style={{width:7,alignItems:'center',paddingTop:4}}>
+        <View style={{width:7,height:7,borderRadius:4,backgroundColor:colors.primary}}/>
+        <View style={{width:1,flex:1,backgroundColor:colors.border}}/>
+      </View>
       <View style={{ flex: 1, gap: 3 }}>
+        <Text style={{color:colors.textMuted,fontSize:12,fontWeight:'600'}}>{new Date(v.date).toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}</Text>
         <Text style={styles.venteTitle}>
           {TYPE_LABEL[v.type]}
           {v.terrainABatir ? ' à bâtir' : ''}
@@ -114,7 +131,6 @@ function VenteCard({ v, mine }: { v: Vente; mine: boolean }) {
       <View style={{ alignItems: 'flex-end', gap: 3 }}>
         <Text style={styles.ventePrice}>{formatEuros(v.valeur)}</Text>
         {v.prixM2 ? <Text style={styles.venteMeta}>{v.prixM2.toLocaleString('fr-FR')} €/m²</Text> : null}
-        <Text style={styles.venteMeta}>{new Date(v.date).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' })}</Text>
       </View>
     </View>
   );
@@ -124,20 +140,20 @@ function capitalizeWords(s: string) {
   return s.toLowerCase().replace(/(^|\s|-)(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   statBox: { flex: 1, backgroundColor: colors.accentSoft, borderRadius: 12, padding: 12, gap: 2, minWidth: 0 },
   statLabel: { fontSize: 12, color: colors.textSoft },
   statValue: { fontSize: 17, fontWeight: '800', color: colors.text },
   statSub: { fontSize: 12, color: colors.textMuted },
-  segment: { flexDirection: 'row', backgroundColor: '#F1F5F3', borderRadius: 12, padding: 4, gap: 4 },
-  segBtn: { flex: 1, height: 36, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: '#FFFFFF' },
+  segment: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: 12, padding: 4, gap: 4 },
+  segBtn: { flex: 1, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  segOn: { backgroundColor: colors.surface },
   segText: { fontSize: 13, fontWeight: '600', color: colors.textMuted },
   vente: {
     flexDirection: 'row',
     gap: 12,
     padding: 12,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
@@ -147,3 +163,4 @@ const styles = StyleSheet.create({
   ventePrice: { fontSize: 15, fontWeight: '700', color: colors.text },
   more: { alignItems: 'center', paddingVertical: 12 },
 });
+

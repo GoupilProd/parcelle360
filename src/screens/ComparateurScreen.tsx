@@ -9,8 +9,9 @@ import { useComparateur, MAX_COMPARAISON } from '../state/comparateur';
 import { useFavorites } from '../state/favorites';
 import { potentielDe } from '../geo/analyse';
 import { formatM2 } from '../geo/geometry';
-import { colors } from '../theme';
-import { Button, Note, Source, s as ui } from '../components/ui';
+import { type Palette } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeProvider';
+import { Button, Note, Source, useUI } from '../components/ui';
 import { ParcelShape } from '../components/ParcelShape';
 import { IconBack, IconClose } from '../components/icons';
 
@@ -29,7 +30,7 @@ type Ligne = { label: string; best?: 'max' | 'min'; cell: (p: Parcel, d: ParcelD
 const pending: Cell = { text: '…' };
 
 const LIGNES: Ligne[] = [
-  { label: 'Terrain', best: 'max', cell: (p, d) => { const t = p.contenance ?? d?.computedAreaM2 ?? 0; return { text: formatM2(t), score: t }; } },
+  { label: 'Terrain', best: 'max', cell: (p, d) => { const t = p.contenance ?? d?.computedAreaM2 ?? 0; return t > 0 ? { text: formatM2(t), score: t } : { text: 'Non renseignée' }; } },
   {
     label: 'Surface bâtie',
     cell: (p, d) => {
@@ -62,7 +63,7 @@ const LIGNES: Ligne[] = [
       if (!d || d.risks.status === 'loading') return pending;
       if (d.risks.status === 'error') return { text: '—' };
       const n = d.risks.data.items.filter((i) => i.tone === 'high' || i.tone === 'mid');
-      return { text: n.length ? n.map((i) => i.name.replace('Retrait-gonflement des argiles', 'Argiles')).join(', ') : 'Aucun', score: n.length };
+      return { text: n.length ? n.map((i) => i.name.replace('Retrait-gonflement des argiles', 'Argiles')).join(', ') : 'Aucun dans la réponse', score: n.length };
     },
   },
   {
@@ -106,6 +107,9 @@ const LIGNES: Ligne[] = [
 ];
 
 export function ComparateurScreen({ onBack, onOpen }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const ui = useUI();
   const insets = useSafeAreaInsets();
   const { items, remove, toggle, has, clear } = useComparateur();
   const { favorites } = useFavorites();
@@ -123,7 +127,7 @@ export function ComparateurScreen({ onBack, onOpen }: Props) {
         <Text style={{ fontSize: 15, fontWeight: '600', color: colors.primary }}>Favoris</Text>
       </Pressable>
       <Text style={ui.h1}>Comparateur</Text>
-      <Text style={ui.sub}>Jusqu'à {MAX_COMPARAISON} parcelles côte à côte. En vert, la meilleure valeur de chaque ligne.</Text>
+      <Text style={ui.sub}>Jusqu’à {MAX_COMPARAISON} parcelles côte à côte. En vert, la meilleure valeur de chaque ligne.</Text>
 
       {items.length === 0 ? (
         <Note>Ajoutez des parcelles depuis leur fiche (« Ajouter au comparateur ») ou depuis vos favoris ci-dessous.</Note>
@@ -184,17 +188,17 @@ export function ComparateurScreen({ onBack, onOpen }: Props) {
       {items.length > 0 && <Button variant="secondary" title="Vider le comparateur" onPress={clear} />}
       <Source>
         Mêmes sources et mêmes hypothèses que la fiche : potentiel estimé selon le type de zone, ventes DVF à moins de 500 m, DPE à
-        l'adresse la plus proche.
+        l’adresse la plus proche.
       </Source>
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   back: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 44 },
-  table: { backgroundColor: '#FFFFFF', borderRadius: 18, borderWidth: 1, borderColor: '#E6ECEA', paddingVertical: 8 },
+  table: { backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: colors.border, paddingVertical: 8 },
   row: { flexDirection: 'row', alignItems: 'stretch', paddingHorizontal: 8 },
-  line: { borderTopWidth: 1, borderTopColor: '#EEF1F0' },
+  line: { borderTopWidth: 1, borderTopColor: colors.border },
   labelCol: { width: 92, paddingVertical: 10, paddingRight: 6 },
   label: { fontSize: 12, color: colors.textMuted },
   col: { flex: 1, minWidth: 0, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 8 },
@@ -203,5 +207,6 @@ const styles = StyleSheet.create({
   head: { fontSize: 13, fontWeight: '700', color: colors.text, textAlign: 'center' },
   headSub: { fontSize: 11, color: colors.textMuted, textAlign: 'center' },
   remove: { position: 'absolute', top: 2, right: 0, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  fav: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 12 },
+  fav: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 12 },
 });
+

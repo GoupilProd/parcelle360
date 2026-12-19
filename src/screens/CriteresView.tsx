@@ -5,14 +5,18 @@ import { searchPlaces, type Place } from '../api/geocode';
 import { rechercherVentes, resumeCriteres, type Criteres, type Lieu, type TypeRecherche } from '../api/criteres';
 import { formatEuros, TYPE_LABEL, type Vente } from '../api/ventes';
 import { useAlertes } from '../state/alertes';
-import { colors } from '../theme';
-import { Button, Card, ErrorText, Eyebrow, Loading, Note, Source, s as ui } from '../components/ui';
+import { type Palette } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeProvider';
+import { Button, Card, ErrorText, Eyebrow, Loading, Note, Source, useUI } from '../components/ui';
 
 type Props = { onShowOnMap: (p: Place) => void };
 
 const RAYONS = [500, 1000, 1500];
 
 export function CriteresView({ onShowOnMap }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const ui = useUI();
   const { creer } = useAlertes();
   const [lieu, setLieu] = useState<Lieu | null>(null);
   const [query, setQuery] = useState('');
@@ -86,7 +90,7 @@ export function CriteresView({ onShowOnMap }: Props) {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-      <Text style={ui.sub}>Retrouvez les ventes réelles (DVF) qui correspondent à vos critères, autour d'une commune ou d'une adresse.</Text>
+      <Text style={ui.sub}>Retrouvez les ventes réelles (DVF) qui correspondent à vos critères, autour d’une commune ou d’une adresse.</Text>
       <Card style={{ gap: 12 }}>
         <Eyebrow>OÙ</Eyebrow>
         {lieu ? (
@@ -156,7 +160,7 @@ export function CriteresView({ onShowOnMap }: Props) {
         <Button title="Rechercher les ventes" onPress={lancer} disabled={!lieu || busy} />
       </Card>
 
-      {!lieu && <Note>Choisissez d'abord une commune ou une adresse : la recherche se fait dans un rayon de 1,5 km au plus.</Note>}
+      {!lieu && <Note>Choisissez d’abord une commune ou une adresse : la recherche se fait dans un rayon de 1,5 km au plus.</Note>}
       {busy && <Loading label="Recherche des ventes…" />}
       {error && <ErrorText>{error}</ErrorText>}
 
@@ -226,6 +230,8 @@ export function formatMois(iso: string): string {
 }
 
 export function Segment({ options, value, onChange }: { options: [string, string][]; value: string; onChange: (v: string) => void }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.segment}>
       {options.map(([v, label]) => (
@@ -237,7 +243,7 @@ export function Segment({ options, value, onChange }: { options: [string, string
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   input: {
     height: 48,
     borderWidth: 1,
@@ -246,23 +252,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     fontSize: 16,
     color: colors.text,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
   },
-  suggestion: { paddingVertical: 8, gap: 2, borderTopWidth: 1, borderTopColor: '#EEF1F0' },
+  suggestion: { paddingVertical: 8, gap: 2, borderTopWidth: 1, borderTopColor: colors.border },
   grid: { flexDirection: 'row', gap: 10 },
   field: { flex: 1, gap: 6, minWidth: 0 },
   label: { fontSize: 13, fontWeight: '600', color: colors.text },
-  segment: { flexDirection: 'row', backgroundColor: '#F1F5F3', borderRadius: 12, padding: 4, gap: 4 },
+  segment: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: 12, padding: 4, gap: 4 },
   segBtn: { flex: 1, height: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: '#FFFFFF' },
+  segOn: { backgroundColor: colors.surface },
   segText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
   vente: {
     flexDirection: 'row',
     gap: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 12,
     padding: 12,
   },
 });
+
