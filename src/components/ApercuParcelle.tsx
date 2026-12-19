@@ -17,7 +17,7 @@ export function ApercuParcelle({ geometry, adressePubliee }: { geometry: GeoJSON
   return (
     <View style={styles.root}>
       <View style={styles.tabs}>
-        {([['plan','Plan cadastral'], ['rue','Vue de rue']] as const).map(([v, titre]) => (
+        {([['rue','Google / Vue de rue'], ['plan','Plan cadastral']] as const).map(([v, titre]) => (
           <Pressable key={v} disabled={v === 'rue' && !point} accessibilityRole="tab"
             accessibilityState={{ selected: mode === v, disabled: v === 'rue' && !point }}
             onPress={() => setMode(v)} style={[styles.tab, mode === v && styles.selected]}>

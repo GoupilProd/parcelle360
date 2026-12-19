@@ -73,3 +73,50 @@ test('liens Mapillary et KartaView centrés sur le point confirmé, sans clé', 
     assert.equal(kartaViewMapUrl(p),null);
   }
 });
+
+test('aperçu Google officiel : coordonnées valides et HTTPS uniquement', async () => {
+  const { googlePreviewUrl } = await import('../src/geo/streetView.ts');
+  const u = new URL(googlePreviewUrl('https://api.example.org', [-1.67,48.11]));
+  assert.equal(u.pathname, '/v1/street-view');
+  assert.equal(u.searchParams.get('lat'), '48.110000');
+  assert.equal(u.searchParams.get('lon'), '-1.670000');
+  assert.equal(u.searchParams.has('key'), false);
+  assert.equal(googlePreviewUrl('http://api.example.org', [-1.67,48.11]), null);
+  assert.equal(googlePreviewUrl('https://api.example.org', [-1.67,90]), null);
+});
+
+test('Maps Embed : désactivé sans les deux réglages, aucun secret dans la config publique', async () => {
+  const { streetViewRoute } = await import('../server/src/streetview.js');
+  const config = new Request('https://api.example.org/v1/street-view/config');
+  const page = new Request('https://api.example.org/v1/street-view?lat=48&lon=-1');
+  for (const env of [{}, { GOOGLE_STREETVIEW_ENABLED: 'true' }, { GOOGLE_MAPS_EMBED_KEY: 'test_only_fake_key_not_valid' }]) {
+    assert.deepEqual(await streetViewRoute(config, env).json(), { enabled: false });
+    assert.equal(streetViewRoute(page, env).status, 503);
+  }
+  const enabled = { GOOGLE_STREETVIEW_ENABLED: 'true', GOOGLE_MAPS_EMBED_KEY: 'test_only_fake_key_not_valid' };
+  const response = streetViewRoute(config, enabled);
+  assert.deepEqual(await response.json(), { enabled: true });
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+});
+
+test('Maps Embed : iframe Google seul, pas de requête image hors API ni orientation', async () => {
+  const { streetViewRoute } = await import('../server/src/streetview.js');
+  const env = { GOOGLE_STREETVIEW_ENABLED: 'true', GOOGLE_MAPS_EMBED_KEY: 'test_only_fake_key_not_valid' };
+  const r = streetViewRoute(new Request('https://api.example.org/v1/street-view?lat=48.11&lon=-1.67'), env);
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('cache-control'),'no-store');
+  assert.match(r.headers.get('content-security-policy'), /frame-src https:\/\/www\.google\.com/);
+  const html = await r.text();
+  const url = new URL(html.match(/<iframe[^>]+src="([^"]+)"/)[1].replaceAll('&amp;', '&'));
+  assert.equal(url.host,'www.google.com');
+  assert.equal(url.pathname,'/maps/embed/v1/streetview');
+  assert.equal(url.searchParams.get('location'),'48.110000,-1.670000');
+  assert.equal(url.searchParams.get('radius'),'50');
+  assert.equal(url.searchParams.has('heading'),false);
+  assert.match(html,/referrerpolicy="strict-origin-when-cross-origin"/);
+  assert.doesNotMatch(html,/<script|<img/);
+  for (const query of ['lat=&lon=1','lat=90&lon=2','lat=2&lon=NaN','lat=2&lon=181','lat=2%22&lon=1']) {
+    assert.equal(streetViewRoute(new Request('https://api.example.org/v1/street-view?'+query),env).status,400);
+  }
+  assert.equal(streetViewRoute(new Request('https://api.example.org/v1/street-view',{method:'POST'}),env).status,405);
+});
