@@ -9,7 +9,10 @@ cadastre, bâti, zonage du PLU, risques, diagnostics énergétiques, et estimer 
 - **Calques** sur la carte : potentiel constructible de chaque parcelle, prix de vente au m² (DVF), zonage du PLU, zones inondables.
 - **Recherche** d'une adresse, d'une commune ou d'une parcelle (« Rennes AB 123 », « 35238 AB 123 »).
 - **Toucher un terrain** : surface, surface bâtie, surface libre, zone du PLU.
-- **Fiche parcelle** avec onglets Potentiel, Infos, Urbanisme, Risques, Énergie (DPE), Ventes (DVF).
+- **Fiche parcelle** avec onglets En bref, Mon projet, Relief, Cadastre, Urbanisme, Risques, Énergie (DPE), Ventes (DVF).
+- **Mon projet** : parcours guidés (achat, terrain, construction, extension, division, rénovation, location). Objectif mémorisé sur l'appareil, accès aux informations pertinentes, proximité des voies, orientation et durée du jour astronomique, implantation rectangulaire interactive, carnet de bâtiments BDNB/RNB et simulation locative à partir de valeurs saisies.
+- **Courbes de niveau estimées** : calque à fort zoom, interpolation à partir d'une grille RGE ALTI ; ne remplace pas un relevé de terrain. Le résultat ne comble jamais les altitudes manquantes.
+- **Relief** : dimensions cadastrales, dénivelé d’après des points RGE ALTI, coupe A–B tracée à l’intérieur de la parcelle, profil et pente moyenne le long de la coupe. Chargement à la demande ; couverture partielle explicitement signalée.
 - **Ventes et estimation** : prix médian au m² autour d'un bien, évolution par année, ventes récentes, fourchette d'estimation.
 - **Potentiel constructible** : emprise encore possible selon un taux d'emprise ajustable (hypothèse par type de zone).
 - **Division parcellaire** : 2 à 4 lots, orientation et taille de la limite réglables, contrôle des bâtiments coupés.
@@ -22,6 +25,7 @@ cadastre, bâti, zonage du PLU, risques, diagnostics énergétiques, et estimer 
 - **Rapport PDF** de la parcelle, à enregistrer ou envoyer depuis le menu de partage.
 - **Bâtiments en 3D** (bouton « 3D » de la carte) : hauteurs BD TOPO, couleur selon l'usage, carte inclinée.
 - **Comparateur** : jusqu'à 3 parcelles côte à côte (Favoris → Comparer, ou depuis la fiche).
+- **Retrouver la parcelle d'une annonce** (Recherche → Annonce) : on colle le texte d'une annonce (Leboncoin…), l'appli lit la commune et les surfaces et cherche les parcelles du cadastre qui correspondent (surface du terrain, puis bâti comparé à la surface habitable). On peut aussi partager l'annonce depuis l'appli Leboncoin (Partager → Parcelle360) ou coller son lien : elle s'ouvre dans une fenêtre de navigation intégrée, et le bouton « Utiliser cette annonce » lit la page affichée (une seule page, à la demande, jamais en arrière-plan).
 
 ## Sources de données (gratuites, sans clé, Licence Ouverte 2.0)
 
@@ -31,11 +35,15 @@ cadastre, bâti, zonage du PLU, risques, diagnostics énergétiques, et estimer 
 | Adresses (recherche, adresse la plus proche) | Géoplateforme IGN, `data.geopf.fr/geocodage` |
 | Parcelles (géométrie, surface) | API Carto IGN, `apicarto.ign.fr/api/cadastre` |
 | Bâtiments (emprise, hauteur) | BD TOPO via WFS Géoplateforme, `data.geopf.fr/wfs` |
+| Altitudes, coupe et relief | RGE ALTI® (IGN), [API de calcul altimétrique](https://cartes.gouv.fr/aide/fr/guides-utilisateur/utiliser-les-services-de-la-geoplateforme/calcul-altimetrique/) Géoplateforme |
+| Voirie (proximité de l’axe) | BD TOPO IGN, WFS Géoplateforme |
+| Groupes de bâtiments, liens RNB | [BDNB, CSTB](https://docs.bdnb.io/api/accueil/api_bdnb.html), API par parcelle |
 | Zonage PLU | API Carto IGN, `apicarto.ign.fr/api/gpu` |
 | Risques | Géorisques, `georisques.gouv.fr/api/v1` |
 | Zones inondables (calque) | Géorisques, WMS `georisques.gouv.fr/services` (EAIP, surfaces inondables TRI) |
 | DPE | ADEME, `data.ademe.fr` (jeu `dpe03existant`) |
 | Permis de construire | Sitadel (SDES), API DiDo `data.statistiques.developpement-durable.gouv.fr` |
+| Photos de rue (annonce) | Panoramax, `api.panoramax.xyz` (photos sous licences libres, auteur affiché) |
 | Ventes (DVF) | serveur parcelle360 (`server/`, Cloudflare Worker) qui lit `app.dvf.etalab.gouv.fr` par section |
 
 Aucun nom de propriétaire n'est affiché.
@@ -65,3 +73,11 @@ Organisation du code :
 - `src/screens/` : écrans (carte, fiche, division, recherche, favoris…).
 - `src/state/` : favoris et chargement des données d'une parcelle.
 - `server/` : petit serveur Cloudflare Worker pour les ventes DVF (voir son README).
+
+### Limites des outils de projet
+
+- Implantation et voirie : géométrie uniquement, ne déterminent pas les droits de passage, les limites bornées, les servitudes ou la constructibilité.
+- Lumière du jour : estimation astronomique aux solstices, pas de calcul des ombres réelles ni du rayonnement solaire.
+- BDNB : données associées à des groupes de bâtiments, couverture variable. Les diagnostics du logement doivent être vérifiés.
+- Budget locatif : calcul arithmétique sur les hypothèses saisies ; pas de recommandation et pas de prévision de loyer, de crédit ou d'impôts.
+- Les objectifs de projets sont mémorisés localement, pas de compte ni de synchronisation distante dans cette version.

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { parcelLabel, type Parcel } from '../api/cadastre';
@@ -15,10 +15,14 @@ import { Evolution, ListeVentes, PrixSecteur } from '../components/Ventes';
 import { permisTitre } from '../api/permis';
 import { BoutonRapport } from '../components/BoutonRapport';
 import { useComparateur } from '../state/comparateur';
+import { ReliefTab } from './ReliefTab';
+import { ProjectTab } from './ProjectTab';
 
-type Tab = 'potentiel' | 'infos' | 'urba' | 'risques' | 'energie' | 'ventes';
+type Tab = 'potentiel' | 'projet' | 'relief' | 'infos' | 'urba' | 'risques' | 'energie' | 'ventes';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'potentiel', label: 'En bref' },
+  { id: 'projet', label: 'Mon projet' },
+  { id: 'relief', label: 'Relief' },
   { id: 'infos', label: 'Cadastre' },
   { id: 'urba', label: 'Urbanisme' },
   { id: 'risques', label: 'Risques' },
@@ -39,6 +43,15 @@ type Props = {
 export function FicheScreen({ parcel, data, onBack, onDivision, onMeasure, onAssistant, onComparer }: Props) {
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>('potentiel');
+  const contentScroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => { contentScroll.current?.scrollTo({ y: 0, animated: false }); }, [tab]);
+  const [reliefVisitedFor, setReliefVisitedFor] = useState<string | null>(null);
+  const [projectVisitedFor, setProjectVisitedFor] = useState<string | null>(null);
+  const openTab = (next: Tab) => {
+    if (next === 'relief') setReliefVisitedFor(parcel.idu);
+    if (next === 'projet') setProjectVisitedFor(parcel.idu);
+    setTab(next);
+  };
   const { isFavorite, toggle } = useFavorites();
   const comp = useComparateur();
   const zoning = data?.zoning.status === 'ok' ? data.zoning.data : null;
@@ -86,7 +99,7 @@ export function FicheScreen({ parcel, data, onBack, onDivision, onMeasure, onAss
           {TABS.map((t) => (
             <Pressable
               key={t.id}
-              onPress={() => setTab(t.id)}
+              onPress={() => openTab(t.id)}
               accessibilityRole="tab"
               accessibilityState={{ selected: tab === t.id }}
               style={[styles.tab, tab === t.id && styles.tabOn]}
@@ -96,7 +109,9 @@ export function FicheScreen({ parcel, data, onBack, onDivision, onMeasure, onAss
           ))}
         </ScrollView>
       </View>
-      <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: Math.max(40, insets.bottom + 16) }}>
+      <ScrollView ref={contentScroll} keyboardShouldPersistTaps="handled" style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: Math.max(40, insets.bottom + 16) }}>
+        {tab === 'potentiel' && <Button title="Étudier mon projet" onPress={() => openTab('projet')} />}
+        {tab === 'potentiel' && <Button title="Voir le relief et les dimensions" variant="secondary" onPress={() => openTab('relief')} />}
         {tab === 'potentiel' && (
           <PotentielTab
             key={parcel.idu}
@@ -124,6 +139,16 @@ export function FicheScreen({ parcel, data, onBack, onDivision, onMeasure, onAss
               )}
             </View>
             <BoutonRapport parcel={parcel} data={data} ces={cesValue} />
+          </View>
+        )}
+        {(tab === 'projet' || projectVisitedFor === parcel.idu) && (
+          <View style={tab === 'projet' ? { gap: 14 } : { display: 'none' }}>
+            <ProjectTab key={parcel.idu} parcel={parcel} data={data} onOpen={openTab} onDivision={() => onDivision(cesValue)} />
+          </View>
+        )}
+        {(tab === 'relief' || reliefVisitedFor === parcel.idu) && (
+          <View style={tab === 'relief' ? { gap: 14 } : { display: 'none' }}>
+            <ReliefTab key={parcel.idu} parcel={parcel} />
           </View>
         )}
         {tab === 'infos' && <InfosTab parcel={parcel} data={data} terrain={terrain} />}

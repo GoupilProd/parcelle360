@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { parcelAt, parcelLabel, type Parcel } from '../api/cadastre';
 import type { ParcelData } from '../state/useParcelData';
 import { useFavorites } from '../state/favorites';
+import { useContours } from '../state/useContours';
 import { ATTRIBUTION, BASE_STYLE, INONDATION_TILES, LABEL_FONT, TILES } from '../map/tiles';
 import {
   contains,
@@ -44,13 +45,14 @@ type Props = {
 const MIN_PARCEL_ZOOM = 15;
 
 // Calques thématiques : zoom minimal pour les charger (sinon trop de données d'un coup)
-type CalqueId = 'bat3d' | 'pot' | 'prix' | 'plu' | 'inond';
+type CalqueId = 'bat3d' | 'pot' | 'prix' | 'plu' | 'inond' | 'relief';
 const CALQUES: { id: CalqueId; label: string; minZoom: number; hint: string }[] = [
   { id: 'bat3d', label: 'Bâtiments 3D', minZoom: 15.5, hint: 'les bâtiments en 3D' },
   { id: 'pot', label: 'Simulation', minZoom: 16.5, hint: 'le potentiel des parcelles' },
   { id: 'prix', label: 'Prix au m²', minZoom: 14.5, hint: 'les prix de vente' },
   { id: 'plu', label: 'Urbanisme', minZoom: 14, hint: 'le zonage du PLU' },
   { id: 'inond', label: 'Inondation', minZoom: 0, hint: '' },
+  { id: 'relief', label: 'Courbes de niveau', minZoom: 15.5, hint: 'les courbes de niveau' },
 ];
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 type Loaded = { box: Bounds; fills: GeoJSON.FeatureCollection; labels: GeoJSON.FeatureCollection };
@@ -70,8 +72,9 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
   const [measureMode, setMeasureMode] = useState<'distance' | 'surface'>('distance');
   const [points, setPoints] = useState<LngLat[]>([]);
   const { isFavorite, toggle } = useFavorites();
-  const [on, setOn] = useState<Record<CalqueId, boolean>>({ bat3d: false, pot: false, prix: false, plu: false, inond: false });
+  const [on, setOn] = useState<Record<CalqueId, boolean>>({ bat3d: false, pot: false, prix: false, plu: false, inond: false, relief: false });
   const [view, setView] = useState<{ bounds: Bounds; zoom: number } | null>(null);
+  const contours = useContours(on.relief, view);
   const [plu, setPlu] = useState<(Loaded & { zones: ZonePlu[] }) | null>(null);
   const [pot, setPot] = useState<Loaded | null>(null);
   const [prix, setPrix] = useState<Loaded | null>(null);
@@ -263,6 +266,7 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
   if (on.pot) legend.push({ title: 'Emprise simulée', items: [[POT_COLORS['Élevé'], 'Élevé'], [POT_COLORS.Moyen, 'Moyen'], [POT_COLORS.Faible, 'Faible'], [POT_COLORS.Nul, 'Très faible'], [POT_COLORS['Indéterminé'], 'Non déterminé']] });
   if (on.prix) legend.push({ title: 'Ventes DVF, prix au m² vs médiane du secteur', items: [[PRIX_COLORS.bas, 'Sous'], [PRIX_COLORS.moyen, 'Proche'], [PRIX_COLORS.haut, 'Au-dessus']] });
   if (on.plu) legend.push({ title: 'Zonage PLU', items: [[ZONE_COLORS.U, 'Urbaine'], [ZONE_COLORS.AU, 'À urbaniser'], [ZONE_COLORS.A, 'Agricole'], [ZONE_COLORS.N, 'Naturelle']] });
+  if (on.relief) legend.push({ title: contours.phase === 'loading' ? 'Relief IGN : chargement…' : contours.phase === 'error' ? 'Relief indisponible' : contours.phase === 'zoom' ? 'Zoomez pour voir le relief' : contours.result && contours.result.measured < 3 ? 'Relief non couvert' : contours.result ? `Courbes estimées tous les ${contours.result.intervalM} m${contours.result.partial ? ' · données partielles' : ''}${!contours.result.lines.features.length ? ' · aucune courbe à cet intervalle' : ''}` : 'Courbes de niveau estimées', items: [['#98623D', 'RGE ALTI · interpolation']] });
   if (on.inond) legend.push({ title: 'Zones inondables (Géorisques)', items: [['#7E95DA', 'Zone inondable connue']] });
 
   return (
@@ -303,6 +307,12 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
         <RasterSource id="cadastre" tiles={[TILES.cadastre]} tileSize={256} minzoom={13} maxzoom={19}>
           <Layer id="cadastre" type="raster" layout={{ visibility: cadastre ? 'visible' : 'none' }} />
         </RasterSource>
+        <GeoJSONSource id="courbes-relief" data={contours.result?.lines ?? EMPTY}>
+          <Layer id="courbes-relief-trait" type="line" paint={{ 'line-color': '#98623D', 'line-width': 1.4, 'line-opacity': 0.9 }} />
+          <Layer id="courbes-relief-altitude" type="symbol" minzoom={16.5}
+            layout={{ 'text-field': ['get', 'label'], 'text-font': LABEL_FONT, 'text-size': 11, 'symbol-placement': 'line' }}
+            paint={{ 'text-color': '#784B2A', 'text-halo-color': '#FFFFFF', 'text-halo-width': 1.5 }} />
+        </GeoJSONSource>
         <GeoJSONSource id="potentiel" data={on.pot && pot ? pot.fills : EMPTY}>
           <Layer id="pot-fill" type="fill" filter={['==', ['get', 'nul'], 0]} paint={{ 'fill-color': ['get', 'color'], 'fill-opacity': 0.5 }} />
           <Layer id="pot-line" type="line" paint={{ 'line-color': ['get', 'color'], 'line-width': 1.2 }} />
