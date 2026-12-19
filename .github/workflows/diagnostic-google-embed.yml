@@ -1,4 +1,4 @@
-name: Vérification Google Maps Embed — clé actualisée
+name: Vérification complète du panorama Parcelle360
 
 on:
   push:
@@ -16,66 +16,89 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Tester Maps Embed avec le domaine Parcelle360
+      - name: Tester le serveur et le panorama Google
         env:
           GOOGLE_MAPS_KEY: ${{ secrets.GOOGLE_MAPS_KEY }}
         run: |
           python3 - <<'PY'
-          import os, re, urllib.request, urllib.parse, urllib.error, sys
+          import os, re, hmac, json, urllib.request, urllib.parse, urllib.error, sys
+          from html.parser import HTMLParser
           key = os.environ.get("GOOGLE_MAPS_KEY", "")
           if not re.fullmatch(r"[A-Za-z0-9_-]{20,100}", key):
-              print("Secret absent ou format inattendu.")
+              print("Secret GitHub absent ou invalide.")
               sys.exit(1)
-          print("Secret présent (valeur non affichée).")
-          url = "https://www.google.com/maps/embed/v1/streetview?" + urllib.parse.urlencode({
-              "key": key, "location": "46.414382,10.013988",
-          })
+          origin = "https://parcelle360-api.digidix44600.workers.dev"
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
                   return None
-          # Une seule requête, exclusivement vers Google, avec le domaine prévu.
-          # Aucun test de domaine tiers et pas de redirection ni affichage de l'URL.
           opener = urllib.request.build_opener(NoRedirect())
-          req = urllib.request.Request(url, headers={
-              "User-Agent": "Mozilla/5.0",
-              "Accept": "text/html",
-              "Referer": "https://parcelle360-api.digidix44600.workers.dev/",
-          })
-          try:
-              with opener.open(req, timeout=15) as res:
-                  status = res.status
-                  content = res.read(65536).decode("utf-8", "ignore").lower()
-                  if "google maps platform rejected your request" in content:
-                      print("Requête refusée par Google.")
-                      sys.exit(1)
-          except urllib.error.HTTPError as error:
-              print("Google a renvoyé HTTP " + str(error.code))
-              # Examiner uniquement des motifs connus. Ne jamais journaliser le
-              # corps, URL, en-têtes ou exception bruts (la clé pourrait y figurer).
+          def fetch(label, url, headers={}, maxbytes=65536):
+              # Ne journaliser ni URL, ni corps, ni exception brute.
               try:
-                  msg = error.read(32768).decode("utf-8", "ignore").lower()
-                  if any(s in msg for s in ("api key not valid", "invalid api key", "api key is invalid", "api_key_invalid", "provided api key is invalid")):
-                      print("Diagnostic : clé non valide.")
-                  elif any(s in msg for s in ("referer is not allowed", "referrer is not allowed", "api_key_http_referrer_blocked", "referer restriction", "referrer restriction", "http referrer is restricted", "referer not allowed")):
-                      print("Diagnostic : restriction du site web.")
-                  elif any(s in msg for s in ("api_key_service_blocked", "not authorized to use this api", "not authorized to use maps", "api keys with referer restrictions", "api not activated")):
-                      print("Diagnostic : autorisation API insuffisante.")
-                  elif any(s in msg for s in ("service_disabled", "has not been used in project", "api is not enabled", "maps embed api is not activated", "api is disabled")):
-                      print("Diagnostic : API non activée.")
-                  elif any(s in msg for s in ("billing_not_enabled", "billing has not been enabled", "billing is disabled", "billing account")):
-                      print("Diagnostic : configuration de facturation à vérifier.")
-                  elif "google maps platform rejected your request" in msg:
-                      print("Diagnostic : Google Maps a refusé la requête, motif non identifié.")
-                  else:
-                      print("Diagnostic : réponse HTTP sans motif Google reconnu.")
+                  with opener.open(urllib.request.Request(url, headers=headers), timeout=15) as res:
+                      print(label + " : HTTP " + str(res.status))
+                      return res.read(maxbytes), res.headers
+              except urllib.error.HTTPError as error:
+                  print(label + " : HTTP " + str(error.code))
               except Exception:
-                  print("Diagnostic : motif non disponible.")
+                  print(label + " : erreur réseau.")
               sys.exit(1)
+          try:
+              root, _ = fetch("Service de données existant", origin + "/v1")
+              if json.loads(root).get("service") != "parcelle360":
+                  print("Réponse du service existant inattendue.")
+                  sys.exit(1)
+              config, _ = fetch("Configuration Street View", origin + "/v1/street-view/config")
+              if json.loads(config).get("enabled") is not True:
+                  print("Panorama non activé.")
+                  sys.exit(1)
+              print("Panorama activé sur Cloudflare.")
+              # Coordonnées publiques utilisées dans les exemples de Google,
+              # pas de donnée de l'utilisateur ni de recherche de logement.
+              page, headers = fetch("Page de visionneuse", origin + "/v1/street-view?lat=46.414382&lon=10.013988")
+              if "no-store" not in headers.get("Cache-Control", "").lower():
+                  print("Politique de cache inattendue.")
+                  sys.exit(1)
+              class Frames(HTMLParser):
+                  def __init__(self):
+                      super().__init__()
+                      self.frames = []
+                  def handle_starttag(self, tag, attrs):
+                      if tag == "iframe":
+                          self.frames.append(dict(attrs))
+              parser = Frames()
+              parser.feed(page.decode("utf-8", "ignore"))
+              if len(parser.frames) != 1:
+                  print("Visionneuse officielle non trouvée.")
+                  sys.exit(1)
+              frame = parser.frames[0]
+              url = frame.get("src", "")
+              parts = urllib.parse.urlsplit(url)
+              q = urllib.parse.parse_qs(parts.query)
+              if not (parts.scheme == "https" and parts.netloc == "www.google.com"
+                      and parts.path == "/maps/embed/v1/streetview"
+                      and q.get("location") == ["46.414382,10.013988"]
+                      and frame.get("referrerpolicy") == "strict-origin-when-cross-origin"):
+                  print("URL de visionneuse inattendue.")
+                  sys.exit(1)
+              if not hmac.compare_digest(q.get("key", [""])[0], key):
+                  print("La clé Cloudflare diffère du secret GitHub.")
+                  sys.exit(1)
+              print("Clé Cloudflare identique au secret GitHub (valeur non affichée).")
+              # Requête Google explicitement autorisée par le propriétaire ;
+              # exclusivement la visionneuse officielle approuvée ci-dessus.
+              body, _ = fetch("Google Maps Embed", url, {
+                  "User-Agent": "Mozilla/5.0",
+                  "Accept": "text/html",
+                  "Referer": origin + "/",
+              })
+              if b"google maps platform rejected your request" in body.lower():
+                  print("Requête refusée par Google.")
+                  sys.exit(1)
+              print("Vérification HTTP complète réussie. Rendu visuel sur téléphone à confirmer.")
+          except SystemExit:
+              raise
           except Exception:
-              print("Test réseau non concluant.")
+              print("Réponse non conforme, détail non affiché.")
               sys.exit(1)
-          print("Google a renvoyé HTTP " + str(status))
-          if not 200 <= status < 300:
-              sys.exit(1)
-          print("Réponse HTTP favorable. Reste à vérifier les restrictions de la clé dans Google Cloud et le rendu sur appareil.")
           PY
