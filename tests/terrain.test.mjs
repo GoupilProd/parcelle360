@@ -80,7 +80,7 @@ test('Lot cadastral distinct des huit exemples de développement',()=>{
 // Mesure réseau informative sur demande, pour éviter de solliciter les services à chaque compilation.
 // Relance manuelle avec PARCELLE_BENCH=1 et Node >= 22.15.
 // Une indisponibilité de l’IGN ou de l’ADEME doit rester visible.
-if (process.env.PARCELLE_BENCH === '1' || process.env.GITHUB_REF === 'refs/heads/v0.11.0-apprentissage') {
+if (process.env.PARCELLE_BENCH === '1') {
   test('Mesure sur les services publics avec la recherche de production', async () => {
     const {registerHooks} = await import('node:module');
     const {existsSync} = await import('node:fs');
