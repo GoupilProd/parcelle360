@@ -2,37 +2,56 @@ import { useEffect, useRef, useState } from 'react';
 import { Image, Linking, Text, View } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import { photoVers, type PhotoRue } from '../api/panoramax';
+import { indiceScene, lireScene, choisirPhoto, retirerPhoto, maximumPhotos, type Album, type Reference } from '../geo/scenePhoto';
 import { comparaisonPhoto } from '../geo/indicesPhoto';
 import type { LngLat } from '../geo/geometry';
 import { Button, Card, Note, Source, useUI } from './ui';
 
-export type Reference = { jpeg:string; labels:string[] };
 const vision = requireOptionalNativeModule<{
   photo(): Promise<Reference | null>;
+  modelePresent?(): Promise<boolean>;
+  installerModele?(): Promise<boolean>;
+  retirerModele?(): Promise<boolean>;
+  indicesVisuels?(jpeg:string): Promise<Record<string,number>>;
   vueRue(url:string): Promise<Reference>;
 }>('LectureDpe');
 
-type Props = { point: LngLat|null; reference: Reference|null; change: (v:Reference|null)=>void };
-export function PhotoCompare({point,reference,change}: Props) {
+type Props = { secondaire:number|null; point: LngLat|null; album:Album; update:(v:Album)=>void };
+export function PhotoCompare({point,album,update,secondaire}: Props) {
+  const reference = album.photos[album.position];
+  const change = (photo: Reference) => update({...album,
+    photos:album.photos.map((v,i)=>i===album.position ? photo : v)});
   const ui = useUI();
   const mounted = useRef(false);
+  const [installe, setInstalle] = useState<boolean|null>(null);
+  const [operation, setOperation] = useState('');
+  const [erreur, setErreur] = useState('');
   useEffect(() => {
     mounted.current = true;
+    vision?.modelePresent?.().then(v=>{ if (mounted.current) setInstalle(v); }).catch(()=>{});
     return () => { mounted.current = false; };
   }, []);
   const [busy, setBusy] = useState(false);
   const [message,setMessage] = useState('');
   const [street,setStreet] = useState<PhotoRue|null>(null);
   if (!vision?.photo || !vision.vueRue || !point) return null;
+  const afficher = (nouvelAlbum:Album) => {
+    setStreet(null);
+    setErreur('');
+    setMessage('');
+    update(nouvelAlbum);
+  };
   const compare = async (choose:boolean) => {
     if (busy) return;
     setBusy(true);
     try {
       const ref = choose ? await vision.photo() : reference;
       if (!ref || !mounted.current) return;
-      change(ref);
+      if (choose) { afficher(choisirPhoto(album,ref)); return; }
+      setErreur('');
       setMessage('');
       setStreet(null);
+
       const photo = await photoVers(point);
       if (!mounted.current) return;
       if (!photo) {
@@ -44,14 +63,54 @@ export function PhotoCompare({point,reference,change}: Props) {
       if (mounted.current) setMessage(comparaisonPhoto(ref.labels, scene.labels));
     } catch {
       setMessage('Analyse indisponible. Vérifiez les images ou essayez une autre photo.');
-    } finally { setBusy(false); }
+    } finally { if (mounted.current) setBusy(false); }
+  };
+  const analyser = async (retrait=false) => {
+    if (!reference || busy || !vision.indicesVisuels || !vision.installerModele || !vision.retirerModele) return;
+    setBusy(true);
+    setErreur('');
+    try {
+      if (retrait) {
+        setOperation('Suppression…');
+        await vision.retirerModele();
+        if (mounted.current) {
+          setInstalle(false);
+          update({...album,photos:album.photos.map(({jpeg,labels})=>({jpeg,labels}))});
+        }
+        return;
+      }
+      if (!installe) {
+        setOperation('Téléchargement du modèle…');
+        await vision.installerModele();
+        if (!mounted.current) return;
+        setInstalle(true);
+      }
+      setOperation('Analyse sur le téléphone…');
+      const scores = await vision.indicesVisuels(reference.jpeg);
+      if (mounted.current) change({...reference,indice:indiceScene(scores),choix:undefined});
+    } catch {
+      if (mounted.current) setErreur(retrait ? 'Suppression impossible.' : installe
+        ? 'Analyse indisponible sur cet appareil. Vérifiez la mémoire disponible.'
+        : 'Téléchargement ou analyse impossible. Vérifiez le réseau et l’espace libre.');
+      const etat = await vision.modelePresent?.().catch(()=>null);
+      if (mounted.current) setInstalle(etat ?? null);
+    } finally {
+      if (mounted.current) { setOperation(''); setBusy(false); }
+    }
   };
   if (!reference && !busy && !message) return <>
-    <Button title="Comparer avec une photo de l’annonce" variant="secondary" onPress={()=>compare(true)}/>
-    <Source>Choisissez une photo extérieure. L’IA la compare sur ce téléphone avec une vue Panoramax. Votre photo reste sur l’appareil.</Source>
+    <Button title="Choisir une photo de l’annonce" variant="secondary" onPress={()=>compare(true)}/>
+    <Source>Centrez un élément extérieur. Votre photo reste sur le téléphone. La comparaison avec Panoramax se lance séparément.</Source>
   </>;
   return <Card style={{gap:9}}>
     <Text style={ui.h2}>Comparaison photo · bêta</Text>
+    {album.photos.length > 1 && <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8}}>
+      <Button title="Précédente" variant="secondary" disabled={busy || album.position===0}
+        onPress={()=>afficher({...album,position:album.position-1})}/>
+      <Text style={ui.sub}>{album.position+1} / {album.photos.length}</Text>
+      <Button title="Suivante" variant="secondary" disabled={busy || album.position===album.photos.length-1}
+        onPress={()=>afficher({...album,position:album.position+1})}/>
+    </View>}
     {reference && <View style={{flexDirection:'row',gap:8}}>
       <View style={{flex:1,gap:5}}>
         <Image accessibilityLabel="Photo choisie" source={{uri:'data:image/jpeg;base64,'+reference.jpeg}} style={{width:'100%',height:144,borderRadius:6}} resizeMode="contain"/>
@@ -63,10 +122,32 @@ export function PhotoCompare({point,reference,change}: Props) {
         <Text accessibilityRole="link" style={[ui.sub,{textDecorationLine:'underline'}]} onPress={()=>Linking.openURL(street.lien).catch(()=>setMessage('Ouverture impossible.'))}>© {street.auteur || 'Panoramax'} · {street.licence || 'Voir la licence'} ↗</Text>
       </View>}
     </View>}
+    {reference && installe !== null && <View style={{gap:7}}>
+      <Text style={ui.h2}>Indices sur la photo de l’annonce</Text>
+      {reference.indice !== undefined &&
+        <Note>{lireScene(reference.indice,secondaire,reference.choix)}</Note>}
+      {(reference.indice==='garage' || reference.indice==='abri') && !busy &&
+        (reference.choix
+          ? <Button title="Modifier mon observation" variant="secondary" onPress={()=>change({...reference,choix:undefined})}/>
+          : <>
+            <Button title="Je vois un garage fermé" variant="secondary" onPress={()=>change({...reference,choix:'garage'})}/>
+            <Button title="Je vois un abri ouvert" variant="secondary" onPress={()=>change({...reference,choix:'ouvert'})}/>
+            <Button title="Écarter cet indice" variant="secondary" onPress={()=>change({...reference,choix:'incertain'})}/>
+          </>)}
+      {!installe && <Source>Option locale · 89 Mo depuis Hugging Face. Seul le modèle est téléchargé. Android peut vider son cache.</Source>}
+      {!!erreur && <Note>{erreur}</Note>}
+      {!!operation && <Text accessibilityLiveRegion="polite" style={ui.sub}>{operation}</Text>}
+      {!busy && (!installe || reference.indice === undefined) &&
+        <Button title={installe?'Analyser le centre de la photo':'Télécharger et analyser · 89 Mo'} onPress={()=>analyser()}/>}
+      {installe && !busy && <Button title="Supprimer le modèle local" variant="secondary" onPress={()=>analyser(true)}/>}
+      <Source>Un seul indice proposé au centre de l’image. Une absence de détection ne permet pas d’exclure un équipement.</Source>
+    </View>}
     {!!message && <Note>{message}</Note>}
-    <Source>La vue peut montrer une maison voisine. Comparez les ouvertures, la toiture et la clôture. Ces indices ne changent pas le classement.</Source>
-    {(busy || reference) && <Button disabled={busy} title={busy?'Analyse en cours…':'Comparer cette parcelle'} onPress={()=>compare(false)}/>}
-    {!busy && <Button variant="secondary" title={reference?'Changer la photo':'Réessayer'} onPress={()=>compare(true)}/>}
-    {!busy && reference && <Button variant="secondary" title="Effacer ma photo" onPress={()=>{change(null);setStreet(null);setMessage('');}}/>}
+    <Source>Panoramax peut montrer une maison voisine. Les indices ne modifient pas le classement.</Source>
+    {!operation && (busy || reference) && <Button disabled={busy} title={busy?'Chargement…':'Comparer avec Panoramax'} onPress={()=>compare(false)}/>}
+    {!busy && album.photos.length < maximumPhotos && <Button variant="secondary" title={reference?'Ajouter une photo':'Réessayer'} onPress={()=>compare(true)}/>}
+    {!busy && reference && <Button variant="secondary" title="Effacer cette photo" onPress={()=>afficher(retirerPhoto(album))}/>}
+    {!busy && album.photos.length>1 && <Button variant="secondary" title="Effacer toutes les photos"
+      onPress={()=>afficher({photos:[],position:0})}/>}
   </Card>;
 }
