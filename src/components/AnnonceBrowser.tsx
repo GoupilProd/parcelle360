@@ -34,6 +34,7 @@ export function AnnonceBrowser({ url, onClose, onRead }: Props) {
     }
   })();
 
+  const leboncoin = /^(?:m\.)?leboncoin\.fr$/i.test(host);
   const [preview, setPreview] = useState<AnnonceLue | null>(null);
   const currentRef = useRef(url);
   const pending = useRef<{ id: string; url: string } | null>(null);
@@ -161,8 +162,8 @@ export function AnnonceBrowser({ url, onClose, onRead }: Props) {
             </>
           ) : (
             <>
-              <Button title={reading ? 'Lecture de la fiche…' : 'Lire cette annonce'} disabled={reading || loading} onPress={startRead} />
-              <Text style={styles.small}>Seul le descriptif du bien affiché est lu. Vous vérifiez les critères avant la recherche.</Text>
+              <Button title={reading ? (leboncoin ? 'Ouverture et lecture des rubriques…' : 'Lecture de la fiche…') : 'Lire cette annonce'} disabled={reading || loading} onPress={startRead} />
+              <Text style={styles.small}>{leboncoin ? 'Les rubriques reconnues seront dépliées. Vérifiez ensuite les informations détectées.' : 'Seul le descriptif du bien affiché est lu. Vous vérifiez les critères avant la recherche.'}</Text>
             </>
           )}
         </View>

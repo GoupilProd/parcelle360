@@ -98,3 +98,91 @@ test('JSON-LD : seule la fiche courante complète le descriptif', () => {
   assert.deepEqual([a.habitable,a.terrain,a.dpe,a.ville],[80,430,'D','Le Rheu']);
   assert.doesNotMatch(data.text,/240/);
 });
+
+// Horloge contrôlée pour simuler l’insertion différée du contenu dans la WebView.
+function deplier(html, action, href='https://www.leboncoin.fr/ad/ventes_immobilieres/123') {
+  const {document}=parseHTML('<html><body><main><h1>Maison à vendre</h1>'+html+'</main></body></html>');
+  const queue=[], clicks=[], messages=[];
+  let now=0;
+  const window={location:{href},setTimeout(fn,delay){queue.push({at:now+delay,fn});},
+    ReactNativeWebView:{postMessage:v=>messages.push(JSON.parse(v))}};
+  for (const button of document.querySelectorAll('button,summary,[role="button"]')) {
+    button.addEventListener('click',()=>{
+      clicks.push(button.id);
+      action?.(button,document,window);
+    });
+  }
+  runInNewContext(fabriquerScriptLecture(TITRE_RECOMMANDATION.source,'essai'),{document,window,URL,Date:{now:()=>now}});
+  while(queue.length) {
+    const task=queue.sort((a,b)=>a.at-b.at).shift();
+    now=task.at;
+    assert.ok(now<8000);
+    task.fn();
+  }
+  assert.equal(messages.length,1);
+  return {clicks,page:messages[0]};
+}
+
+test('Leboncoin ouvre la description et les critères différés avant une seule lecture',()=>{
+  const {clicks,page}=deplier(
+    '<section><h2>Description</h2><button id="desc">Voir plus</button></section>'+
+    '<section><h2>Les informations clés</h2><button id="more"><span>Voir les 9 critères supplémentaires</span></button></section>'+
+    '<h2>Annonces similaires</h2><button id="other">Voir les 5 critères supplémentaires</button>'+suggestion,
+    (button,doc,w)=>{
+      const parent=button.parentElement;
+      button.remove();
+      parent.setAttribute('aria-busy','true');
+      w.setTimeout(()=>{
+        parent.removeAttribute('aria-busy');
+        parent.innerHTML+=button.id==='desc'?'<p>DPE : C</p><p>GES : B</p>':
+          '<dl><dt>Surface habitable</dt><dd>103 m²</dd><dt>Surface totale du terrain</dt><dd>724 m²</dd><dt>Nombre de pièces</dt><dd>5</dd></dl>';
+      },950);
+    });
+  assert.deepEqual(clicks,['desc','more']);
+  const a=lireAnnonce(page.text);
+  assert.deepEqual([a.terrain,a.habitable,a.dpe,a.ges,a.pieces],[724,103,'C','B',5]);
+  assert.equal(page.suggestionsIgnorees,true);
+  assert.equal(page.partial,false);
+});
+test('Leboncoin ignore contact, liens, galerie, formulaire et menus déjà ouverts',()=>{
+  const {clicks}=deplier('<button>Contacter</button><button>Voir tout</button><button>Voir le détail du prix</button>'+
+    '<section><h2>Photos</h2><button>Voir plus</button></section>'+
+    '<a href="/detail"><button>Voir tous les critères</button></a>'+
+    '<form><button>Voir les 8 critères supplémentaires</button></form>'+
+    '<button aria-expanded="true">Voir les 6 critères supplémentaires</button>'+
+    '<section class="similar"><button>Voir tous les critères</button></section>');
+  assert.deepEqual(clicks,[]);
+});
+test('Un échec de dépliage reste partiel et ne provoque pas de boucle',()=>{
+  const {clicks,page}=deplier('<p>Maison 110 m²</p><button id="a">Voir les 6 critères supplémentaires</button>');
+  assert.deepEqual(clicks,['a']);
+  assert.equal(page.partial,true);
+});
+test('Une navigation pendant le chargement invalide la lecture',()=>{
+  const {clicks,page}=deplier('<button id="a">Voir tous les critères</button>',(_el,_doc,w)=>{w.location.href+='/autre';});
+  assert.deepEqual(clicks,['a']);
+  assert.ok(page.error);
+  assert.equal(page.text,undefined);
+});
+test('Aucune ouverture automatique sur une autre origine ou une recherche',()=>{
+  for(const url of ['https://leboncoin.fr.exemple.fr/ad/ventes_immobilieres/123','https://www.leboncoin.fr/recherche']) {
+    assert.deepEqual(deplier('<button>Voir les 7 critères supplémentaires</button>',null,url).clicks,[]);
+  }
+});
+test('Déplier le diagnostic sans refermer les autres rubriques',()=>{
+  const {page,clicks}=deplier('<button id="dpe" aria-expanded="false">Diagnostic énergétique</button><div hidden><img alt="Classe énergie f"><p>305 kWh/m²/an</p></div>',
+    (button,doc)=>{button.setAttribute('aria-expanded','true');doc.querySelector('div').removeAttribute('hidden');});
+  assert.deepEqual(clicks,['dpe']);
+  assert.equal(lireAnnonce(page.text).dpe,'F');
+  assert.equal(lireAnnonce(page.text).kwh,305);
+});
+test('Bouton retiré avant l’arrivée du descriptif dans un simple bloc',()=>{
+  const {clicks,page}=deplier('<div><h2>Description</h2><div><button id="suite">Voir plus</button></div></div>',
+    (button,doc,w)=>{
+      button.remove();
+      w.setTimeout(()=>{doc.querySelector('div').innerHTML+='<p>Terrain 705 m²</p>';},1400);
+    });
+  assert.deepEqual(clicks,['suite']);
+  assert.equal(lireAnnonce(page.text).terrain,705);
+  assert.equal(page.partial,false);
+});
