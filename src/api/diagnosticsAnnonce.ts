@@ -1,5 +1,5 @@
 import { getJson, qs } from './http';
-import { lireDiagnostic, type Diagnostic } from '../geo/diagnosticAnnonce';
+import { diagnosticUnique, lireDiagnostic, type Diagnostic } from '../geo/diagnosticAnnonce';
 import { pointInGeometry } from './calques';
 import type { Parcel } from './cadastre';
 
@@ -20,15 +20,15 @@ export async function diagnosticsAnnonce(code: string) {
   return { liste, partiel: !!data.next || (data.total ?? Infinity) > data.results.length };
 }
 
-export function associer(liste: Diagnostic[], parcelles: Parcel[]) {
-  const parParcelle = new Map<string, Diagnostic | null>();
+export function associer(liste: Diagnostic[], parcelles: Parcel[], date?: string | null) {
+  const groups = new Map<string, Diagnostic[]>();
   for (const d of liste) {
     const matches = parcelles.filter(p => pointInGeometry(d.point, p.geometry));
     if (matches.length !== 1) continue;
     const id = matches[0].idu;
-    // Plusieurs diagnostics distincts : aucun choix opportuniste parmi eux.
-    if (!parParcelle.has(id)) parParcelle.set(id,d);
-    else if (parParcelle.get(id)?.id !== d.id) parParcelle.set(id,null);
+    const rows = groups.get(id) ?? [];
+    rows.push(d);
+    groups.set(id, rows);
   }
-  return parParcelle;
+  return new Map([...groups].map(([id,rows]) => [id, diagnosticUnique(rows, date)] as const));
 }

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler, FlatList, Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { PhotoCompare, type Reference } from './PhotoCompare';
+import type { Annonce } from '../geo/annonceIndices';
 import type { Candidate, Commune, Recherche } from '../api/annonce';
 import { parcelLabel, type Parcel } from '../api/cadastre';
 import { DPE_COLORS } from '../api/dpe';
@@ -42,7 +44,7 @@ function Match({item}: {item:Candidate}) {
   const { colors:c } = useTheme();
   const {ok,total,fraction} = concordants(item);
   return <View style={{gap:6}}>
-    <Text style={{color:c.text,fontSize:14,fontWeight:'600'}}>{total ? ok + (ok===1?' critère sur ':' critères sur ') + total : 'Données insuffisantes'}</Text>
+    <Text style={{color:c.text,fontSize:14,fontWeight:'600'}}>{total ? ok + (ok===1?' critère compatible sur ':' critères compatibles sur ') + total : 'Données insuffisantes'}</Text>
     {fraction != null && <View style={{height:5,borderRadius:3,backgroundColor:c.accentSoft}}>
       <View style={{height:5,borderRadius:3,width:(fraction*100 + '%') as `${number}%`,backgroundColor:c.primary}}/>
     </View>}
@@ -68,10 +70,10 @@ function Thumbnail({item,large=false}: {item:Candidate;large?:boolean}) {
   </View>;
 }
 
-type Props = { result:Recherche; commune:Commune; onEdit:()=>void; onPick:(p:Parcel)=>void;
+type Props = { annonce:Annonce; result:Recherche; commune:Commune; onEdit:()=>void; onPick:(p:Parcel)=>void;
   publishedId:string|null; point?:LngLat; address?:string };
 
-export function HeritageResults({result,commune,onEdit,onPick,publishedId,point,address}:Props) {
+export function HeritageResults({annonce,result,commune,onEdit,onPick,publishedId,point,address}:Props) {
   const {colors:c} = useTheme();
   const ui=useUI();
   const scroll=useBottomScroll();
@@ -81,12 +83,14 @@ export function HeritageResults({result,commune,onEdit,onPick,publishedId,point,
   const [selected,select]=useState('');
   const [other,compare]=useState('');
   const [choice,retain]=useState('');
+  const [reference,change] = useState<Reference|null>(null);
   const [details,expand]=useState(false);
   useEffect(()=>{
     const back=BackHandler.addEventListener('hardwareBackPress',()=>{onEdit();return true;});
     return ()=>back.remove();
   },[onEdit]);
   const list=result.candidats.filter(v=>!removed.includes(v.parcel.idu));
+  const retained = list.find(v=>v.parcel.idu===choice);
   const index=Math.max(0,list.findIndex(v=>v.parcel.idu===selected));
   const second=autreIndice(list.length,index,list.findIndex(v=>v.parcel.idu===other));
   const active=list[index];
@@ -110,6 +114,7 @@ export function HeritageResults({result,commune,onEdit,onPick,publishedId,point,
         <Text style={{color:c.primary,fontWeight:'700'}}>Modifier</Text>
       </Pressable>
     </View>
+    {retained && retained!==active && <Button variant="secondary" title={'Revoir la piste retenue · '+refOf(retained)} onPress={()=>{go(list.indexOf(retained));setMode('Galerie');}}/>}
     {!!active && <>
       <View style={[row,{gap:0,borderBottomWidth:1,borderBottomColor:c.borderStrong}]}>
         {tabs.map(t=><Pressable key={t} accessibilityRole="tab" accessibilityState={{selected:t===mode}}
@@ -125,10 +130,14 @@ export function HeritageResults({result,commune,onEdit,onPick,publishedId,point,
             <Thumbnail item={v} large/><Text style={heading}>{refOf(v)}</Text><Match item={v}/>
           </Pressable>)}
         </View>
-        {[...metrics,...extra].map(name=><View key={name} style={{gap:4}}>
-          <View style={row}><View style={[line,{flex:1,paddingTop:0}]}/><Text style={ui.sub}>{name}</Text><View style={[line,{flex:1,paddingTop:0}]}/></View>
+        {[...metrics,...extra].map(name=>{
+          const value = name==='Terrain' ? surface(annonce.terrain) : name==='Habitable' ? surface(annonce.habitable)
+            : name==='DPE' ? annonce.dpe : name==='GES' ? annonce.ges : name==='Emprise' ? null
+            : name===extra[1] ? annonce.kwh : name===extra[2] ? annonce.co2 : annonce.dateDpe?.split('-').reverse().join('/');
+          return <View key={name} style={{gap:4}}>
+          <View style={row}><View style={[line,{flex:1,paddingTop:0}]}/><Text style={[ui.sub,{flexShrink:1,textAlign:'center'}]}>{name==='Emprise'?'Emprise totale IGN':name}{value!=null && value!=='—'?' · annonce '+value:''}</Text><View style={[line,{flex:1,paddingTop:0}]}/></View>
           <View style={row}>{pair.map(v=><Metric key={v.parcel.idu} item={v} name={name}/>)}</View>
-        </View>)}
+        </View>;})}
         <View style={row}>{pair.map((v,k)=><Button key={v.parcel.idu} style={{flex:1}} variant={k?'secondary':'primary'} title={'Voir '+refOf(v)} onPress={()=>onPick(v.parcel)}/>)}</View>
         {list.length>2 && <>
           <Text style={ui.h2}>Comparer {refOf(active)} avec</Text>
@@ -166,6 +175,9 @@ export function HeritageResults({result,commune,onEdit,onPick,publishedId,point,
             <Text style={{color:c.primary,fontWeight:'700'}}>{details?'Masquer':'Détails'} {details?'−':'+'}</Text>
           </Pressable>
         </View>
+        {active.criteres.some(k=>k.etat==='a_verifier') && <Text style={{color:c.warn,fontWeight:'600'}}>
+          À vérifier · {active.criteres.filter(k=>k.etat==='a_verifier').map(k=>k.nom).join(', ')}
+        </Text>}
         {details && active.criteres.map(k=><View key={k.nom} style={line}>
           <Text style={{fontWeight:'700',color:k.etat==='a_verifier'?c.warn:c.text}}>{k.nom} · {k.etat==='proche'?'Compatible':k.etat==='inconnu'?'Non évalué':'À vérifier'}</Text>
           <Text style={ui.sub}>{k.detail}</Text>
@@ -175,7 +187,9 @@ export function HeritageResults({result,commune,onEdit,onPick,publishedId,point,
           <View style={row}><Metric item={active} name={name}/></View>
         </View>)}</View>
         <Button title="Voir la parcelle  →" onPress={()=>onPick(active.parcel)}/>
-        <Text style={ui.sub}>Emprise au sol · {surface(active.bati)}</Text>
+        <Text style={ui.sub}>Emprise totale au sol · {surface(active.bati)}</Text>
+        {mode==='Galerie' && annonce.type==='maison' && <PhotoCompare key={active.parcel.idu} point={location} reference={reference} change={change}/>}
+        {retained===active && <Note>Piste retenue pour cette recherche. Utilisez le cœur pour la garder dans vos favoris.</Note>}
         <View style={row}>
           <Button style={{flex:1}} variant="secondary" title={choice===active.parcel.idu?'Retenue ✓':'Retenir'} onPress={()=>retain(choice===active.parcel.idu?'':active.parcel.idu)}/>
           <Button style={{flex:1}} variant="secondary" title="Écarter" onPress={()=>{

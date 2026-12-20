@@ -4,6 +4,14 @@ export type EtatCritere = 'proche' | 'a_verifier' | 'inconnu';
 export type Critere = { nom: string; etat: EtatCritere; detail: string };
 export type Niveau = 'proche' | 'partiel' | 'insuffisant';
 
+// Réduire l’avantage d’un terrain exact quand une maison peut être comparée
+// à un diagnostic. Même pondération avant et après le chargement du bâti.
+export function pointsTerrain(ratio: number, maison: boolean) {
+  if (!Number.isFinite(ratio)) return 0;
+  if (!maison) return 45 * Math.max(0, 1 - ratio);
+  return Math.max(-36, 36 - 20 * ratio);
+}
+
 export function concordance(input: {
   terrain: number;
   terrainAnnonce: number | null;
@@ -38,13 +46,13 @@ export function concordance(input: {
         `${Math.round(bati!)} m² d’emprise au sol recensée. L’usage des bâtiments reste à vérifier.`,
     });
   }
-  let score = contenanceOfficielle ? 45 * Math.max(0, 1 - ratio) : 0;
+  let score = contenanceOfficielle ? pointsTerrain(ratio, type === 'maison') : 0;
   if (batiConnu && (type === 'maison' || type === 'terrain')) score += batiProche ? 10 : -25;
   if (type === 'maison') {
     if (input.emprise) {
       const mesure = input.principale;
       const delta = mesure == null ? null : Math.abs(mesure - input.emprise) / input.emprise;
-      if (delta !== null) score += delta <= .12 ? 18 : delta <= .25 ? 5 : -12;
+      if (delta !== null) score += delta <= .12 ? 24 : delta <= .25 ? 5 : -20;
       criteres.push({ nom: 'Emprise de la maison', etat: delta === null ? 'inconnu' : delta <= .12 ? 'proche' : 'a_verifier',
         detail: mesure == null ? 'Bâtiment principal non identifié.' : 'Annonce ' + input.emprise + ' m² · bâtiment résidentiel IGN ' + Math.round(mesure) + ' m²' });
     }
