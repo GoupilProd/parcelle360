@@ -3,6 +3,7 @@
 // la personne colle le texte de l'annonce (ou saisit les chiffres), et l'appli cherche dans le cadastre
 // les parcelles de la commune dont la surface correspond, puis indique le bâti recensé.
 // La surface habitable n'est jamais déduite d'une emprise ou du nombre d'étages.
+import { ordonnerVingt } from '../geo/formeParcelle';
 import { avecEgalites } from '../geo/heritage';
 import { associer, diagnosticsAnnonce } from './diagnosticsAnnonce';
 import { comparerDiagnostic, pistesEnergie, rechercheEnergie } from '../geo/diagnosticAnnonce';
@@ -242,7 +243,7 @@ export async function chercherParcelles(
       'Diagnostic comparable pour ' + utilises + ' parcelle(s) sur ' + proches.length + '. ' +
       (donnees.partiel ? 'Données ADEME partielles. ' : '') +
       'Un point d’adresse dans le contour reste un indice à vérifier.',
-    candidats: avecEgalites(candidats).slice(0, 20),
+    candidats: ordonnerVingt(avecEgalites(candidats), a.type, a.terrain),
     total: toutes.length,
     chargees: toutes.length,
     examinees: proches.length,
