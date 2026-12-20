@@ -2,7 +2,7 @@
   "expo": {
     "name": "parcelle360",
     "slug": "parcelle360",
-    "version": "0.12.0",
+    "version": "0.13.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -17,7 +17,7 @@
     },
     "android": {
       "package": "fr.parcelle360.app",
-      "versionCode": 19,
+      "versionCode": 20,
       "adaptiveIcon": {
         "backgroundColor": "#123C38",
         "foregroundImage": "./assets/android-icon-foreground.png",
