@@ -41,6 +41,42 @@ test('Autres formulations · Genay, Aumale, Sucy-en-Brie et Rai',()=>{
   assert.deepEqual([rai.terrain,rai.habitable],[651,null]);
 });
 
+// Lot de contrôle indépendant. Les surfaces sont fournies pour isoler
+// le classement. Le numéro et la section servent uniquement après le tri.
+// Les sources sont identifiées par leur URL publique.
+const controle = [
+  ["Ruffec Charente","16292","AI",71,937,122.79,"https://avoventes.fr/enchere/maison-dhabitation-en-cours-de-renovation-a-ruffec-charente"],
+  ["Livry-Gargan","93046","A",5322,385,151.28,"https://avoventes.fr/enchere/maison-a-livry-gargan-1"],
+  ["Pontivy","56178","BI",42,501,92.16,"https://avoventes.fr/enchere/vente-aux-encheres-maison-dhabitation-a-pontivy-56"],
+  ["Besançon","25056","IL",154,631,91.86,"https://avoventes.fr/enchere/maison-a-besancon"],
+  ["Marcq Yvelines","78364","U",488,1004,237.47,"https://avoventes.fr/enchere/maison-a-marcq"],
+  ["Lerm-et-Musset","33239","B",277,3000,74.13,"https://avoventes.fr/enchere/maison-dhabitation-a-lerm-et-musset"],
+  ["Genté","16151","C",26,2590,149.52,"https://avoventes.fr/enchere/maison-a-gente"],
+  ["Marsannay-la-Côte","21390","BA",548,201,103.3,"https://avoventes.fr/enchere/une-maison-dhabitation-a-marsannay-la-cote"],
+  ["Frouard","54215","AO",56,229,67.6,"https://avoventes.fr/enchere/une-maison-a-usage-dhabitation-a-frouard"],
+  ["Mantes-la-Ville","78362","AT",708,400,130.56,"https://avoventes.fr/enchere/une-maison-dhabitation-a-mantes-la-ville-2"],
+  ["Nîmes","30189","LM",165,344,98.27,"https://avoventes.fr/enchere/maison-elevee-dun-etage-sur-rez-de-chaussee-avec-garage-attenant"],
+  ["Lévignacq","40154","D",362,1032,86.03,"https://avoventes.fr/enchere/maison-a-levignacq"],
+  ["Gauciel","27280","C",156,909,105.21,"https://avoventes.fr/enchere/maison-a-gauciel"],
+  ["Le Cannet-des-Maures","83031","G",1039,857,156.31,"https://avoventes.fr/enchere/maison-a-cannet-des-maures"],
+  ["Clarac Haute-Garonne","31147","ZA",164,1932,95,"https://avoventes.fr/enchere/maison-a-usage-dhabitation-avec-garage-et-jardin-autour-a-clarac"],
+  ["Champigny-sur-Marne","94017","BR",5,589,108.2,"https://avoventes.fr/enchere/un-pavillon-dhabitation-a-champigny-sur-marne-1"],
+  ["Étréchy Essonne","91226","AB",648,813,106.29,"https://encheres-publiques.com/fr/encheres/immobilier/maisons/etrechy-91/une-maison-situee-route-chauffour-etrechy_121960"],
+  ["Nemours","77333","AY",26,350,369.45,"https://encheres-publiques.com/fr/encheres/immobilier/maisons/nemours-77/une-maison-situee-rue-paris-nemours_122137"],
+  ["Rolleville","76534","B",10,510,76.2,"https://encheres-publiques.com/fr/encheres/immobilier/maisons/rolleville-76/une-maison-situee-cite-coussin-rolleville_121474"],
+  ["Cognac","16102","AD",143,120,114.4,"https://encheres-publiques.com/fr/encheres/immobilier/maisons/cognac-16/une-maison-situee-rue-jules-brisson-cognac_123187"],
+  ["Saint-Brandan","22277","ZH",330,1052,70,"https://encheres-publiques.com/fr/encheres/immobilier/maisons/saint-brandan-22/une-maison-individuelle-situee-lanvia-saint-brandan_116653"],
+  ["Saint-Martin-d’Hères","38421","AL",395,766,147.44,"https://encheres-publiques.com/fr/encheres/immobilier/maisons/saint-martin-d-heres-38/une-maison-situee-rue-georges-bellemain-saint-martin-heres_105559"],
+];
+test('Lot cadastral distinct des huit exemples de développement',()=>{
+  const keys=new Set(cas.map(x=>x[1]));
+  for(const [,code,section,numero,terrain,habitable] of controle){
+    assert.ok(!keys.has(code) && /^\d{5}$/.test(code));
+    assert.ok(section && numero>0 && terrain>0 && habitable>0);
+    keys.add(code);
+  }
+});
+
 // Mesure réseau informative sur demande, pour éviter de solliciter les services à chaque compilation.
 // Relance manuelle avec PARCELLE_BENCH=1 et Node >= 22.15.
 // Une indisponibilité de l’IGN ou de l’ADEME doit rester visible.
@@ -76,9 +112,9 @@ if (process.env.PARCELLE_BENCH === '1') {
       return res;
     };
     try {
-      for (const [nom,code,section,numero,,,texte] of cas) {
+      for (const [nom,code,section,numero,terrain,habitable] of controle) {
         try {
-          const r=await chercherParcelles(code,lireAnnonce(texte),.05);
+          const r=await chercherParcelles(code,{type:'maison',terrain,habitable},.05);
           const i=r.candidats.findIndex(c=>c.parcel.section===section && Number(c.parcel.numero)===numero);
           const target=r.candidats[i];
           console.log('MESURE',JSON.stringify({nom,nb:r.total,examines:r.examinees,bati:r.batiDisponibles,

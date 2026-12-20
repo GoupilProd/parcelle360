@@ -1,7 +1,8 @@
 import { useBottomScroll } from '../components/BottomScroll';
 // Retrouver la parcelle d'une annonce : on colle le texte de l'annonce, l'appli en tire la commune
 // et les surfaces, puis cherche les parcelles du cadastre qui correspondent.
-import { useEffect, useRef, useState } from "react";
+import { suggererHabitable } from "../geo/indicesSurface";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { requireOptionalNativeModule } from "expo";
 import { rechercheEnergie } from "../geo/diagnosticAnnonce";
 import { lireEnergie, adresseComplete, dateDpeISO, isolerTexteAnnonce } from "../geo/annonceIndices";
@@ -135,6 +136,14 @@ export function AnnonceView({
   const setTol = critere(updateTol);
   const setInfos = critere(updateInfos);
 
+  const [ignoreSurface, setIgnoreSurface] = useState(false);
+  const proposition = useMemo(() => {
+    if (!lu || type !== "maison" || ignoreSurface || habitable.trim()) return null;
+    const suggestion = suggererHabitable(isolerTexteAnnonce(texte).texte, lu);
+    if (suggestion && suggestion.valeur === Number(terrain.replace(",", "."))) return null;
+    return suggestion;
+  }, [lu, type, ignoreSurface, habitable, texte, terrain]);
+
   const changerTexte = (value: string) => {
     version.current++;
     iaVersion.current++;
@@ -208,6 +217,7 @@ export function AnnonceView({
     setAdresseMessage(null);
     setLuDepuis(source);
     setLu(a);
+    setIgnoreSurface(false);
     setScan("");
     setRes(null);
     setError(null);
@@ -489,6 +499,16 @@ export function AnnonceView({
           )}
         </View>
         {type === "maison" && <>
+          {proposition && <View style={{gap:8}}>
+            <Text style={ui.h2}>Surface habitable possible · {proposition.valeur.toLocaleString("fr-FR")} m²</Text>
+            <Text style={ui.sub}>Le modèle a repéré cet extrait. Vérifiez qu’il concerne bien le logement.</Text>
+            <Text selectable style={styles.label}>« {proposition.extrait} »</Text>
+            <Button title="Utiliser cette surface" onPress={() => {
+              setHabitable(String(proposition.valeur));
+              setIgnoreSurface(true);
+            }} />
+            <Button variant="secondary" title="Ignorer" onPress={() => setIgnoreSurface(true)} />
+          </View>}
           <Text style={ui.h2}>Diagnostic énergétique</Text>
           {!!lecteur && <Button title={lecture ? "Lecture en cours…" : "Lire une capture du DPE"} variant="secondary" disabled={lecture} onPress={lireCapture} />}
           {!!scan && <Card style={{gap:8}}>
