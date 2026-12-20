@@ -80,7 +80,7 @@ test('Lot cadastral distinct des huit exemples de développement',()=>{
 // Mesure réseau informative sur demande, pour éviter de solliciter les services à chaque compilation.
 // Relance manuelle avec PARCELLE_BENCH=1 et Node >= 22.15.
 // Une indisponibilité de l’IGN ou de l’ADEME doit rester visible.
-if (process.env.PARCELLE_BENCH === '1') {
+if (process.env.PARCELLE_BENCH === '1' || process.env.GITHUB_REF === 'refs/heads/v0.12.0-cadastre') {
   test('Mesure sur les services publics avec la recherche de production', async () => {
     const {registerHooks} = await import('node:module');
     const {existsSync} = await import('node:fs');
@@ -93,7 +93,9 @@ if (process.env.PARCELLE_BENCH === '1') {
       return next(id,ctx);
     }});
     const {chercherParcelles}=await import('../src/api/annonce.ts');
+    const {mesureDvf}=await import('../benchmarks/dvf.mjs');
     hooks.deregister();
+    await mesureDvf(controle.map(row=>row[1])).catch(e=>console.log('DVF erreur',e.name));
     const original=globalThis.fetch;
     let next=0;
     const failures={};

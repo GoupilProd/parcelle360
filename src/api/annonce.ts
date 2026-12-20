@@ -13,6 +13,7 @@ import { parcelAt, toParcel, type Parcel } from './cadastre';
 import { fixAxis, pointInGeometry } from './calques';
 import { geometryAreaM2, polygonsOf, type LngLat } from '../geo/geometry';
 import type { Annonce } from '../geo/annonceIndices';
+import { collecter } from '../geo/pagesCadastre';
 import { pointsTerrain, concordance, nombreResultats, pageComplete, type Critere, type Niveau } from '../geo/concordance';
 
 export { lireAnnonce, type Annonce, type TypeAnnonce } from '../geo/annonceIndices';
@@ -53,34 +54,38 @@ export type Candidate = {
 
 type Feat = { geometry: GeoJSON.Geometry | null; properties: Record<string, any> };
 
-async function parcellesDeSurface(codeInsee: string, min: number, max: number): Promise<{ parcelles: Parcel[]; total: number | null; complete: boolean }> {
-  const data = await getJson<{ features: Feat[]; numberMatched?: number | string }>(
-    `https://data.geopf.fr/wfs/ows?${qs({
-      SERVICE: 'WFS',
-      VERSION: '2.0.0',
-      REQUEST: 'GetFeature',
-      TYPENAMES: 'CADASTRALPARCELS.PARCELLAIRE_EXPRESS:parcelle',
-      OUTPUTFORMAT: 'application/json',
-      SRSNAME: 'CRS:84',
-      COUNT: 150,
-      CQL_FILTER: `code_insee='${codeInsee.replace(/[^0-9AB]/gi, '')}' AND contenance BETWEEN ${Math.floor(min)} AND ${Math.ceil(max)}`,
-    })}`,
-    30000,
-  );
-  const out: Parcel[] = [];
-  if (!Array.isArray(data.features)) throw new Error('Réponse cadastrale invalide');
-  const ids = new Set<string>();
-  for (const f of data.features) {
-    if (!f.geometry) continue;
-    const g = fixAxis(f.geometry);
-    if (g.type !== 'Polygon' && g.type !== 'MultiPolygon') continue;
-    const parcel = toParcel({ geometry: g, properties: f.properties });
-    if (ids.has(parcel.idu)) continue;
-    ids.add(parcel.idu);
-    out.push(parcel);
-  }
-  return { parcelles: out, total: nombreResultats(data.numberMatched),
-    complete: pageComplete(data.numberMatched, data.features.length, 150) && out.length === data.features.length };
+async function parcellesDeSurface(codeInsee:string, min:number, max:number) {
+  return collecter(min,max,(min+max)/2,async (debut,fin,offset)=>{
+    const limit=750;
+    const data = await getJson<{ features: Feat[]; numberMatched?: number | string }>(
+      `https://data.geopf.fr/wfs/ows?${qs({
+        SERVICE: 'WFS',
+        VERSION: '2.0.0',
+        REQUEST: 'GetFeature',
+        TYPENAMES: 'CADASTRALPARCELS.PARCELLAIRE_EXPRESS:parcelle',
+        OUTPUTFORMAT: 'application/json',
+        SRSNAME: 'CRS:84',
+        COUNT: limit, STARTINDEX: offset || undefined,
+        CQL_FILTER: `code_insee='${codeInsee.replace(/[^0-9AB]/gi, '')}' AND contenance BETWEEN ${debut} AND ${fin}`,
+      })}`,
+      30000,
+    );
+    const out: Parcel[] = [];
+    if (!Array.isArray(data.features)) throw new Error('Réponse cadastrale invalide');
+    const ids = new Set<string>();
+    for (const f of data.features) {
+      if (!f.geometry) continue;
+      const g = fixAxis(f.geometry);
+      if (g.type !== 'Polygon' && g.type !== 'MultiPolygon') continue;
+      const parcel = toParcel({ geometry: g, properties: f.properties });
+      if (ids.has(parcel.idu)) continue;
+      ids.add(parcel.idu);
+      out.push(parcel);
+    }
+    const total=nombreResultats(data.numberMatched);
+    return {lots:out,brut:data.features.length,
+      fin:total==null ? data.features.length<limit : offset+data.features.length>=total};
+  });
 }
 
 function bbox(g: GeoJSON.Geometry): [number, number, number, number] {
@@ -199,8 +204,12 @@ export async function chercherParcelles(
     const ecart = a.terrain && p.contenance ? Math.abs(p.contenance - a.terrain) : Infinity;
     return comparerDiagnostic(a,liens.get(p.idu) ?? null).points + pointsTerrain(ecart/marge, a.type === 'maison');
   };
-  const proches = toutes.map(p => ({p,score:pretri(p)}))
-    .sort((x,y) => y.score-x.score).slice(0,60).map(x => x.p);
+  // Réserver des places pour les contenances exactes malgré un diagnostic
+  // différent (ancien logement ou point d’adresse voisin).
+  const exactes = toutes.filter(p=>a.terrain && p.contenance===Math.round(a.terrain))
+    .sort((x,y)=>pretri(y)-pretri(x)).slice(0,30);
+  const tries = toutes.map(p => ({p,score:pretri(p)})).sort((x,y)=>y.score-x.score);
+  const proches = [...new Set([...exactes,...tries.map(x=>x.p)])].slice(0,60);
   let done = 0;
   const batis = await parLots(proches, 6, async (p) => {
     try { return await batiDe(p); }
