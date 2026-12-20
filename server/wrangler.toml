@@ -3,17 +3,7 @@ main = "src/worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
 
-
-# L'IA distante reste désactivée sur les déploiements ordinaires.
+# Conserver le secret GOOGLE_MAPS_EMBED_KEY côté Cloudflare.
+# Le service IA utilise exclusivement wrangler.beta.toml.
 [vars]
-AI_ENABLED = "false"
-
-[ai]
-binding = "AI"
-
-[[ratelimits]]
-name = "AI_RATE_LIMITER"
-namespace_id = "51"
-simple = { limit = 3, period = 60 }
-
-
+GOOGLE_STREETVIEW_ENABLED = "true"

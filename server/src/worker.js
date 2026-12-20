@@ -9,7 +9,6 @@
 // Aucune donnée nominative n'existe dans DVF ; les réponses ne doivent pas être
 // indexées par les moteurs de recherche (conditions de réutilisation DVF).
 
-import { analyserAnnonce } from './assistant.js';
 import { streetViewRoute } from './streetview.js';
 
 const DVF = 'https://app.dvf.etalab.gouv.fr/api/mutations3';
@@ -34,7 +33,6 @@ export default {
         return new Response('User-agent: *\nDisallow: /\n', { headers: { 'Content-Type': 'text/plain' } });
       }
       if (url.pathname === '/v1/street-view/config' || url.pathname === '/v1/street-view') return streetViewRoute(request, env);
-      if (url.pathname === '/v1/assistant/annonce') return await analyserAnnonce(request, env);
       if (url.pathname === '/v1/ventes') return await ventes(url, ctx);
       return json({ erreur: 'Route inconnue' }, 404);
     } catch (e) {
@@ -118,7 +116,7 @@ async function ventes(url, ctx) {
       source: 'DVF (DGFiP) via app.dvf.etalab.gouv.fr',
     },
     200,
-    { 'Cache-Control': 'public, max-age=3600' },
+    { 'Cache-Control': couverture.complete ? 'public, max-age=3600' : 'no-store' },
   );
 }
 
@@ -133,10 +131,13 @@ async function sectionsAround(lon, lat, rayon) {
   const res = await fetch(`${APICARTO}?geom=${encodeURIComponent(geom)}`, { cf: { cacheTtl: DAY, cacheEverything: true } });
   if (!res.ok) throw new Error(`Cadastre indisponible (${res.status})`);
   const data = await res.json();
+  if (!Array.isArray(data?.features)) throw new Error('Réponse cadastrale invalide');
   const seen = new Map();
-  for (const f of data.features ?? []) {
+  for (const f of data.features) {
     const p = f.properties ?? {};
     const insee = p.code_insee ?? `${p.code_dep}${p.code_com}`;
+    if (!/^(?:[0-9]{5}|2[AB][0-9]{3})$/.test(insee) || !String(p.section ?? '').trim())
+      throw new Error('Section cadastrale invalide');
     const code = `${p.com_abs ?? '000'}${String(p.section).padStart(2, '0')}`;
     seen.set(`${insee}/${code}`, { insee, code: `${insee}/${code}` });
   }
@@ -146,7 +147,7 @@ async function sectionsAround(lon, lat, rayon) {
 /** Ventes résumées d'une section, en cache un jour. */
 async function sectionSales(section, ctx) {
   const cache = typeof caches !== 'undefined' ? caches.default : null;
-  const key = new Request(`https://cache.parcelle360.local/dvf/v2/${section.code}`);
+  const key = new Request(`https://cache.parcelle360.local/dvf/v3/${section.code}`);
   if (cache) {
     const hit = await cache.match(key);
     if (hit) return hit.json();
