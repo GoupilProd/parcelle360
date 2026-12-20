@@ -12,7 +12,7 @@ import { parcelAt, toParcel, type Parcel } from './cadastre';
 import { fixAxis, pointInGeometry } from './calques';
 import { geometryAreaM2, polygonsOf, type LngLat } from '../geo/geometry';
 import type { Annonce } from '../geo/annonceIndices';
-import { concordance, nombreResultats, pageComplete, type Critere, type Niveau } from '../geo/concordance';
+import { pointsTerrain, concordance, nombreResultats, pageComplete, type Critere, type Niveau } from '../geo/concordance';
 
 export { lireAnnonce, type Annonce, type TypeAnnonce } from '../geo/annonceIndices';
 
@@ -192,10 +192,10 @@ export async function chercherParcelles(
   });
   for (const p of ajouts) if (p) pool.set(p.idu,p);
   const toutes = [...pool.values()];
-  const liens = associer(liste, toutes);
+  const liens = associer(liste, toutes, donnees?.partiel ? null : a.dateDpe);
   const pretri = (p: Parcel) => {
     const ecart = a.terrain && p.contenance ? Math.abs(p.contenance - a.terrain) : Infinity;
-    return comparerDiagnostic(a,liens.get(p.idu) ?? null).points + 45 * Math.max(0,1-ecart/marge);
+    return comparerDiagnostic(a,liens.get(p.idu) ?? null).points + pointsTerrain(ecart/marge, a.type === 'maison');
   };
   const proches = toutes.map(p => ({p,score:pretri(p)}))
     .sort((x,y) => y.score-x.score).slice(0,60).map(x => x.p);

@@ -348,7 +348,7 @@ export function AnnonceView({
   const showing = !!res && !busy && !!commune;
   useEffect(() => { onResults(showing); }, [onResults, showing]);
   if (res && !busy && commune) return (
-    <HeritageResults result={res} commune={commune} onPick={onPickParcel}
+    <HeritageResults annonce={criteres} result={res} commune={commune} onPick={onPickParcel}
       onEdit={()=>setRes(null)} publishedId={idAdresse} point={adresseResultat?.center} address={adresseResultat?.label}/>
   );
 

@@ -12,8 +12,11 @@ export type Diagnostic = {
   ges: string | null;
 };
 
-const mesure = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null;
-const classe = (v: unknown) => typeof v === 'string' && /^[A-G]$/.test(v) ? v : null;
+const mesure = (v: unknown) => {
+  const n = typeof v === 'string' && /^\d+(?:[.,]\d+)?$/.test(v.trim()) ? Number(v.trim().replace(',','.')) : v;
+  return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : null;
+};
+const classe = (v: unknown) => typeof v === 'string' && /^[A-G]$/i.test(v.trim()) ? v.trim().toUpperCase() : null;
 
 export function lireDiagnostic(r: Record<string, unknown>, code: string): Diagnostic | null {
   if (r.code_insee_ban !== code || String(r.type_batiment).toLowerCase() !== 'maison'
@@ -25,8 +28,17 @@ export function lireDiagnostic(r: Record<string, unknown>, code: string): Diagno
   return { point: [lon,lat], id: String(r.numero_dpe),
     habitable: mesure(r.surface_habitable_logement) || null,
     kwh: mesure(r.conso_5_usages_par_m2_ep), co2: mesure(r.emission_ges_5_usages_par_m2),
-    dateDpe: typeof r.date_etablissement_dpe === 'string' ? r.date_etablissement_dpe : null,
+    dateDpe: typeof r.date_etablissement_dpe === 'string' ? r.date_etablissement_dpe.match(/^\d{4}-\d{2}-\d{2}(?=T|$)/)?.[0] ?? null : null,
     dpe: classe(r.etiquette_dpe), ges: classe(r.etiquette_ges) };
+}
+
+// Une date explicite peut lever une ambiguïté. Ne jamais choisir le DPE
+// qui maximise le score simplement parce que ses valeurs nous arrangent.
+export function diagnosticUnique(rows: Diagnostic[], date?: string | null): Diagnostic | null {
+  const distinct = [...new Map(rows.map(d => [d.id,d])).values()];
+  if (distinct.length === 1) return distinct[0];
+  const exact = date ? distinct.filter(d => d.dateDpe === date) : [];
+  return exact.length === 1 ? exact[0] : null;
 }
 
 export function comparerDiagnostic(a: Annonce, d: Diagnostic | null) {
@@ -37,11 +49,16 @@ export function comparerDiagnostic(a: Annonce, d: Diagnostic | null) {
     if (cible == null || valeur == null) return;
     const delta = Math.abs(cible - valeur);
     const proche = delta <= marge;
-    points += proche ? poids : delta <= marge * 3 ? 0 : -poids * 0.55;
+    if (key === 'habitable') {
+      const ratio = delta / cible;
+      points += proche ? poids : ratio <= .10 ? 8 : ratio <= .20 ? -9 : -32;
+    } else {
+      points += proche ? poids : delta <= marge * 3 ? 0 : -poids * .65;
+    }
     criteres.push({ nom, etat: proche ? 'proche' : 'a_verifier',
       detail: 'Annonce ' + cible + ' · ADEME ' + valeur.toLocaleString('fr-FR') + ' ' + unite });
   };
-  mesureComparee('habitable', 'Surface habitable', 'm²', 25, Math.max(3, (a.habitable ?? 0) * .05));
+  mesureComparee('habitable', 'Surface habitable', 'm²', 32, Math.max(3, (a.habitable ?? 0) * .05));
   mesureComparee('kwh', 'Énergie primaire', 'kWh/m²/an', 18, 1);
   mesureComparee('co2', 'Émissions', 'kg CO₂/m²/an', 14, 1);
   for (const [key, nom, poids] of [['dateDpe','Date du DPE',16],['dpe','Classe énergie',5],['ges','Classe climat',4]] as const) {
