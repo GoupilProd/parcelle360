@@ -203,7 +203,7 @@ export function HeritageResults({annonce,result,commune,onEdit,onPick,publishedI
     {!active && <Note>{removed.length?'Toutes les pistes ont été écartées.':!result.complete?'Recherche incomplète. Réessayez dans quelques instants.':'Aucune piste trouvée. Vérifiez la commune et les critères ou élargissez la tolérance.'}</Note>}
     {!!removed.length && <Button title={'Réafficher les pistes écartées ('+removed.length+')'} variant="secondary" onPress={()=>exclude([])}/>}
     <Source>— Donnée indisponible. Les vues des environs et les points d’adresse ne confirment pas le bien.</Source>
-    <Source>{result.examinees} parcelles examinées · bâti disponible pour {result.batiDisponibles}. {result.diagnostics}</Source>
+    <Source>{result.chargees} parcelles repérées · {result.examinees} examinées en détail · bâti disponible pour {result.batiDisponibles}. {result.diagnostics}</Source>
     <Source>Cadastre et bâti IGN · Diagnostics ADEME · Street View Google selon disponibilité · Vignettes Panoramax ou contours cadastraux.</Source>
   </ScrollView>;
 }

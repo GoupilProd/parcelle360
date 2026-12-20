@@ -93,7 +93,9 @@ if (process.env.PARCELLE_BENCH === '1') {
       return next(id,ctx);
     }});
     const {chercherParcelles}=await import('../src/api/annonce.ts');
+    const {mesureDvf}=await import('../benchmarks/dvf.mjs');
     hooks.deregister();
+    await mesureDvf(controle.map(row=>row[1])).catch(e=>console.log('DVF erreur',e.name));
     const original=globalThis.fetch;
     let next=0;
     const failures={};
