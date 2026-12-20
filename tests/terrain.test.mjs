@@ -82,7 +82,7 @@ if (process.env.PARCELLE_BENCH === '1') {
           const i=r.candidats.findIndex(c=>c.parcel.section===section && Number(c.parcel.numero)===numero);
           const target=r.candidats[i];
           console.log('MESURE',JSON.stringify({nom,nb:r.total,examines:r.examinees,bati:r.batiDisponibles,
-            rang:i<0?null:i+1,exAequo:target?r.candidats.filter(c=>c.score===target.score).length:null,
+            rang:i<0?null:i+1,exAequo:target?.exAequo ?? null,
             complet:r.complete,diag:r.diagnostics}));
         } catch(e) { console.log('MESURE',nom,'indisponible',e.message); }
       }

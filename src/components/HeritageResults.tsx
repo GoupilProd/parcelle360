@@ -45,6 +45,7 @@ function Match({item}: {item:Candidate}) {
   const {ok,total,fraction} = concordants(item);
   return <View style={{gap:6}}>
     <Text style={{color:c.text,fontSize:14,fontWeight:'600'}}>{total ? ok + (ok===1?' critère compatible sur ':' critères compatibles sur ') + total : 'Données insuffisantes'}</Text>
+    {!!item.exAequo && item.exAequo > 1 && <Text style={{color:c.warn,fontSize:13,fontWeight:"600"}}>{item.exAequo} parcelles à égalité dans la recherche initiale</Text>}
     {fraction != null && <View style={{height:5,borderRadius:3,backgroundColor:c.accentSoft}}>
       <View style={{height:5,borderRadius:3,width:(fraction*100 + '%') as `${number}%`,backgroundColor:c.primary}}/>
     </View>}

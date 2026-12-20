@@ -3,6 +3,7 @@
 // la personne colle le texte de l'annonce (ou saisit les chiffres), et l'appli cherche dans le cadastre
 // les parcelles de la commune dont la surface correspond, puis indique le bâti recensé.
 // La surface habitable n'est jamais déduite d'une emprise ou du nombre d'étages.
+import { avecEgalites } from '../geo/heritage';
 import { associer, diagnosticsAnnonce } from './diagnosticsAnnonce';
 import { comparerDiagnostic, pistesEnergie, rechercheEnergie } from '../geo/diagnosticAnnonce';
 import { intersect } from '@turf/intersect';
@@ -37,6 +38,7 @@ export async function communesPour(texte: string): Promise<Commune[]> {
 }
 
 export type Candidate = {
+  exAequo?: number;
   logement: { kwh:number|null; co2:number|null; dateDpe:string|null; habitable: number | null; dpe: string | null; ges: string | null } | null;
   parcel: Parcel;
   terrain: number;
@@ -231,7 +233,7 @@ export async function chercherParcelles(
       'Diagnostic comparable pour ' + utilises + ' parcelle(s) sur ' + proches.length + '. ' +
       (donnees.partiel ? 'Données ADEME partielles. ' : '') +
       'Un point d’adresse dans le contour reste un indice à vérifier.',
-    candidats: candidats.slice(0, 20),
+    candidats: avecEgalites(candidats).slice(0, 20),
     total: toutes.length,
     chargees: toutes.length,
     examinees: proches.length,
