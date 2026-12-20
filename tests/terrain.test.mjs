@@ -30,10 +30,21 @@ test('Unités cadastrales et cas ambigus',()=>{
   assert.equal(lireAnnonce('Terrain 656 m² soit 6a 56ca').terrain,656);
 });
 
-// Mesure réseau informative sur la branche de validation uniquement.
+test('Autres formulations · Genay, Aumale, Sucy-en-Brie et Rai',()=>{
+  const genay=lireAnnonce('Maison sur terrain cadastré, d’une surface de 16 ares et 55 centiares. Surface habitable de 106,55m².');
+  assert.deepEqual([genay.terrain,genay.habitable],[1655,106.55]);
+  const aumale=lireAnnonce('Maison. Surface habitable 152,04m². Sur un terrain de 48 ares 09 centiares.');
+  assert.deepEqual([aumale.terrain,aumale.habitable],[4809,152.04]);
+  const sucy=lireAnnonce('Maisonnette avec jardin. Surface habitable (Loi Boutin - hors autres surfaces) : 26,2 m². Contenance de 02 ares 94 centiares.');
+  assert.deepEqual([sucy.type,sucy.terrain,sucy.habitable],['maison',294,26.2]);
+  const rai=lireAnnonce('Maison individuelle. Surface habitable (Loi Carrez - hors garage, buanderie et grenier) : 121,10 m². Contenance de 00 hectare 06 ares 51 centiares.');
+  assert.deepEqual([rai.terrain,rai.habitable],[651,null]);
+});
+
+// Mesure réseau informative sur demande, pour éviter de solliciter les services à chaque compilation.
 // Relance manuelle avec PARCELLE_BENCH=1 et Node >= 22.15.
 // Une indisponibilité de l’IGN ou de l’ADEME doit rester visible.
-if (process.env.PARCELLE_BENCH === '1' || process.env.GITHUB_REF === 'refs/heads/v0.10.1-mesure') {
+if (process.env.PARCELLE_BENCH === '1') {
   test('Mesure sur les services publics avec la recherche de production', async () => {
     const {registerHooks} = await import('node:module');
     const {existsSync} = await import('node:fs');
