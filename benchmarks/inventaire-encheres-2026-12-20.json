@@ -1,0 +1,31 @@
+{
+  "source": "Encheres-Publiques.com / data.gouv.fr, licence ouverte 2.0",
+  "sha256": "547f4f797ca4e54a5d55fc078c3af21545f66870707e37b015bc489846e4a500",
+  "colonnes": [
+    "Date de vente",
+    "Organisateur_id",
+    "Organisateur_nom",
+    "Categorie",
+    "Adresse",
+    "Url"
+  ],
+  "lignes": 14550,
+  "categories": {
+    "maisons": 3750,
+    "autres-biens-immobiliers": 687,
+    "locaux-commerciaux": 589,
+    "terrains": 484,
+    "immeubles": 392,
+    "entrepots-locaux-activites": 295,
+    "biens-exception": 35,
+    "appartements": 7784,
+    "parkings": 531,
+    "non_renseignee": 3
+  },
+  "urls_distinctes": 14550,
+  "urls_maisons_distinctes": 3750,
+  "maisons_sans_url": 0,
+  "annonces_entrainement_validees": 0,
+  "parcelles_annonces_confirmees": 0,
+  "limite": "Index de résultats; pas un corpus de descriptions ou de références cadastrales vérifiées."
+}
