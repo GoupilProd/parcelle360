@@ -1,0 +1,85 @@
+{
+  "source": "DVF geolocalisees 2024 + Cadastre Etalab latest",
+  "seed": "Parcelle360-DVF-V2-2024",
+  "objectif": 500,
+  "departements": {
+    "13": {
+      "n": 100,
+      "communes": 5,
+      "sources_ok": 5,
+      "connues": 100,
+      "dans_marge": 99,
+      "top1_unique": 0,
+      "top3_pire_rang": 1,
+      "top20_pire_rang": 27,
+      "top60_pire_rang": 65,
+      "source_echec": 0,
+      "sha256_dvf": "f63c4f7d7f73ed4ed366256a5ba935d2a5fbb7a0e60459fa4f9e1bed38238828"
+    },
+    "14": {
+      "n": 100,
+      "communes": 5,
+      "sources_ok": 5,
+      "connues": 100,
+      "dans_marge": 97,
+      "top1_unique": 1,
+      "top3_pire_rang": 2,
+      "top20_pire_rang": 35,
+      "top60_pire_rang": 76,
+      "source_echec": 0,
+      "sha256_dvf": "5bc8813768c2accc860e2cc7c2b4fb316f49d46ee3f03563a3249b491b820eb9"
+    },
+    "59": {
+      "n": 100,
+      "communes": 5,
+      "sources_ok": 5,
+      "connues": 99,
+      "dans_marge": 98,
+      "top1_unique": 2,
+      "top3_pire_rang": 3,
+      "top20_pire_rang": 35,
+      "top60_pire_rang": 77,
+      "source_echec": 0,
+      "sha256_dvf": "efcae3011817abce7622bc0ae27bf63690dc060833fda0939b9827d9ff771357"
+    },
+    "63": {
+      "n": 100,
+      "communes": 5,
+      "sources_ok": 5,
+      "connues": 100,
+      "dans_marge": 99,
+      "top1_unique": 0,
+      "top3_pire_rang": 0,
+      "top20_pire_rang": 27,
+      "top60_pire_rang": 76,
+      "source_echec": 0,
+      "sha256_dvf": "fe6d4a4035be1bdc8ae960fa6ec9e331b23907eaddd3b401f3160417e4ff4bcd"
+    },
+    "69": {
+      "n": 100,
+      "communes": 5,
+      "sources_ok": 5,
+      "connues": 100,
+      "dans_marge": 99,
+      "top1_unique": 0,
+      "top3_pire_rang": 0,
+      "top20_pire_rang": 26,
+      "top60_pire_rang": 81,
+      "source_echec": 0,
+      "sha256_dvf": "3d8873a4c67335b0c0ad625594f411b8fe68a144fd1815da23eba0a0840d632e"
+    }
+  },
+  "total": {
+    "n": 500,
+    "communes": 25,
+    "sources_ok": 25,
+    "connues": 499,
+    "dans_marge": 492,
+    "top1_unique": 3,
+    "top3_pire_rang": 6,
+    "top20_pire_rang": 150,
+    "top60_pire_rang": 375,
+    "source_echec": 0
+  },
+  "limite": "filtre contenance uniquement; pas des annonces"
+}

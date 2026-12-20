@@ -43,3 +43,7 @@ Dans le scénario avec résumé, 62 des 63 suggestions correspondent à la fiche
 - `node --experimental-strip-types --test tests/surface-modele.test.mjs` rejoue le classement des mentions éligibles avec les indicateurs gelés. Dans `controle.jsonl`, chaque ligne contient les deux scénarios. Chacun indique le statut initial de l’habitable (1 exact, 0 absent, -1 différent), la concordance du terrain et les couples indice de valeur et masque. L’indice zéro correspond à la référence et les autres sont locaux à chaque fiche. Le modèle ne reçoit pas les statuts. Ne pas réutiliser ces données pour ajuster les poids.
 - `node --experimental-strip-types benchmarks/evaluer.mjs fichier.jsonl` évalue le lecteur complet sur de nouvelles données locales. Chaque ligne doit fournir group égal à test, h et g numériques en m², title pour le titre, desc pour la description seule et all pour l’ensemble hors tableau. Les textes initiaux ne sont pas redistribués.
 - `PARCELLE_BENCH=1 node --experimental-strip-types --test tests/terrain.test.mjs` lance séparément la mesure réseau avec Node 22.15 ou plus récent. La commune et les surfaces sont fournies, sans DPE ni photo. La section et le numéro sont comparés après classement. Les sources publiques peuvent évoluer.
+
+## Suite du corpus
+
+Voir [CORPUS-V2.md](CORPUS-V2.md) pour le protocole d'import, l'inventaire des enchères ouvertes et le contrôle indépendant de 500 ventes DVF (contenance seule, pas le classement complet).
