@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Image, Linking, Text, View } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import { photoVers, type PhotoRue } from '../api/panoramax';
-import { communs } from '../geo/indicesPhoto';
+import { comparaisonPhoto } from '../geo/indicesPhoto';
 import type { LngLat } from '../geo/geometry';
 import { Button, Card, Note, Source, useUI } from './ui';
 
@@ -41,9 +41,7 @@ export function PhotoCompare({point,reference,change}: Props) {
       }
       setStreet(photo);
       const scene = await vision.vueRue(photo.thumb);
-      const shared = communs(ref.labels, scene.labels);
-      setMessage(shared.length ? 'Éléments en commun détectés par l’IA · ' + shared.join(', ') :
-        'Aucun indice commun détecté. L’angle de vue ou la végétation peuvent masquer la façade.');
+      if (mounted.current) setMessage(comparaisonPhoto(ref.labels, scene.labels));
     } catch {
       setMessage('Analyse indisponible. Vérifiez les images ou essayez une autre photo.');
     } finally { setBusy(false); }

@@ -1,3 +1,4 @@
+import {Buffer} from 'node:buffer';
 import {execFileSync} from 'node:child_process';
 import {gunzipSync} from 'node:zlib';
 import {associer, diagnosticsAnnonce} from '../src/api/diagnosticsAnnonce.ts';
