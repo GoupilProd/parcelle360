@@ -1,0 +1,6 @@
+/photos/
+__pycache__/
+*.onnx
+*.bin
+*.zip
+facade.b64

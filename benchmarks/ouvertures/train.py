@@ -1,5 +1,6 @@
 """Détecteur local pour les façades CMP. Sources et protocole dans la notice."""
 import random
+import sys
 import time
 import zipfile
 import xml.etree.ElementTree as ET
@@ -46,7 +47,7 @@ def model():
     return nn.Sequential(*net)
 
 
-def sample(row):
+def sample(row, oblique=False):
     _, gray, boxes = row
     h,w = gray.shape
     scale = random.uniform(.75,1.45) * SIZE / max(h,w)
@@ -58,17 +59,30 @@ def sample(row):
         dy = random.uniform(.4,.96)*CROP-(y1+y2)*.5*b
     if random.random()<.5:
         dx,a = CROP-dx,-a
-    matrix = np.array([[a/w,0,dx],[0,b/h,dy]],np.float32)
+    # Inclinaison et compression horizontale autour du centre du recadrage.
+    sx, sy, k = 0., 0., 1.
+    if oblique and random.random()<.7:
+        sx, sy = random.uniform(-.085,.085), random.uniform(-.19,.19)
+        k = random.uniform(.64,1.)
+    mid = CROP/2
+    tx = mid + k*(dx-mid) + sx*(dy-mid)
+    ty = dy + sy*(dx-mid)
+    matrix = np.array([[k*a/w,sx*b/h,tx],[sy*a/w,b/h,ty]],np.float32)
     img = cv2.warpAffine(gray,matrix,(CROP,CROP),borderValue=127)
     if random.random()<.22:
         img = cv2.GaussianBlur(img,(3,3),.95)
+    if oblique and random.random()<.25:
+        x0,y0 = random.randrange(CROP),random.randrange(CROP)
+        img[y0:y0+random.randint(10,55),x0:x0+random.randint(3,14)] = random.randint(35,210)
     img = (img.astype(np.float32)-127.5)/127.5 * random.uniform(.72,1.2) + random.uniform(-.2,.2)
     grid = CROP//STRIDE
     target = np.zeros((6,grid,grid),np.float32)
     l,t,r,d,c=boxes.T
-    x=((l+r)*.5*a+dx)/STRIDE
-    y=((t+d)*.5*b+dy)/STRIDE
+    u,v=(l+r)*.5*a,(t+d)*.5*b
+    x=(k*u+sx*v+tx)/STRIDE
+    y=(sy*u+v+ty)/STRIDE
     bw,bh=(r-l)*abs(a),(d-t)*b
+    bw,bh=k*bw+abs(sx)*bh,bh+abs(sy)*bw
     mask=(x>=0)&(x<grid)&(y>=0)&(y<grid)&(bw>=5)&(bh>=7)
     i,j=x[mask].astype(int),y[mask].astype(int)
     target[c[mask].astype(int),j,i]=1
@@ -76,18 +90,20 @@ def sample(row):
     return img[None],target
 
 
-def train():
+def train(initial=None):
     torch.manual_seed(31)
     random.seed(31)
     data = [row for i,row in enumerate(images('base')) if i%7]
     print('train',len(data),sum(len(b) for _,_,b in data),flush=True)
     net = model().to(memory_format=torch.channels_last)
+    if initial:
+        net.load_state_dict(torch.load(initial,map_location='cpu',weights_only=True))
     opt = torch.optim.AdamW(net.parameters(),lr=.003)
-    steps = 2800
-    schedule = torch.optim.lr_scheduler.OneCycleLR(opt,.003,total_steps=steps,pct_start=.08)
+    steps = 1600 if initial else 2800
+    schedule = torch.optim.lr_scheduler.OneCycleLR(opt,.0008 if initial else .003,total_steps=steps,pct_start=.08)
     start = time.time()
     for step in range(1,steps+1):
-        inputs, truth = [torch.from_numpy(np.stack(arr)) for arr in zip(*(sample(random.choice(data)) for _ in range(16)))]
+        inputs, truth = [torch.from_numpy(np.stack(arr)) for arr in zip(*(sample(random.choice(data),initial is not None) for _ in range(16)))]
         out=net(inputs.contiguous(memory_format=torch.channels_last))
         logits, targets=out[:,:2],truth[:,:2]
         loss=F.binary_cross_entropy_with_logits(logits,targets,reduction='none')*(logits.sigmoid()-targets).square()
@@ -106,4 +122,4 @@ def train():
 
 
 if __name__ == '__main__':
-    train()
+    train(*sys.argv[1:])

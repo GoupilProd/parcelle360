@@ -44,6 +44,8 @@ def detect(net,gray):
 def evaluate(rows,thresholds):
     for c in (0,1):
         for threshold in thresholds:
+            if isinstance(threshold,tuple):
+                threshold = threshold[c]
             tp=fp=fn=exact=0
             for boxes,truth in rows:
                 targets=truth[truth[:,4]==c]
@@ -66,6 +68,11 @@ if __name__=='__main__':
     opt.intra_op_num_threads=2
     net=rt.InferenceSession('facade.onnx',opt,providers=['CPUExecutionProvider'])
     test=sys.argv[1]=='test'
-    rows=[(detect(net,im),truth) for i,(_,im,truth) in enumerate(images('extended' if test else 'base')) if test or i%7==0]
+    detector = detect
+    miroir = '--miroir' in sys.argv
+    if miroir:
+        from miroir import stable
+        detector = stable
+    rows=[(detector(net,im),truth) for i,(_,im,truth) in enumerate(images('extended' if test else 'base')) if test or i%7==0]
     print('images',len(rows))
-    evaluate(rows,list(map(float,sys.argv[2:])) or [.3,.4,.45,.5,.55,.6,.65,.7])
+    evaluate(rows,[(.42,.45)] if miroir else list(map(float,sys.argv[2:])) or [.3,.4,.45,.5,.55,.6,.65,.7])
