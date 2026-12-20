@@ -90,8 +90,28 @@ class LectureModule : Module() {
     } finally { connection.disconnect() }
   }
 
+  private fun visionTask(promise: Promise, action: (android.content.Context) -> Any) {
+    val context = appContext.reactContext?.applicationContext
+    if (context == null) {
+      promise.reject("VISION", "Application indisponible", null)
+      return
+    }
+    Thread {
+      try { promise.resolve(action(context)) }
+      catch (e: Exception) { promise.reject("VISION", "Analyse locale indisponible", e) }
+      catch (e: LinkageError) { promise.reject("VISION", "Appareil incompatible", null) }
+      catch (e: OutOfMemoryError) { promise.reject("VISION", "Mémoire insuffisante", null) }
+    }.start()
+  }
+
   override fun definition() = ModuleDefinition {
     Name("LectureDpe")
+    AsyncFunction("modelePresent") { p: Promise -> visionTask(p) { VisionLocale.present(it) } }
+    AsyncFunction("installerModele") { p: Promise -> visionTask(p) { VisionLocale.install(it); true } }
+    AsyncFunction("retirerModele") { p: Promise -> visionTask(p) { VisionLocale.remove(it); true } }
+    AsyncFunction("indicesVisuels") { jpeg: String, p: Promise ->
+      visionTask(p) { VisionLocale.analyse(it, jpeg) }
+    }
     AsyncFunction("choisir") { promise: Promise -> pick(code, promise) }
     AsyncFunction("photo") { promise: Promise -> pick(photoCode, promise) }
     AsyncFunction("vueRue") { url: String, promise: Promise ->
