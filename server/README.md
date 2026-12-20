@@ -18,9 +18,13 @@ Les paramètres facultatifs `type`, `surfaceMin`, `surfaceMax`, `terrainMin`, `p
 
 Déployer le Worker avant de distribuer la nouvelle application. Les anciennes versions restent compatibles avec la première page et les statistiques. L'application refuse une recherche incomplète plutôt que d'afficher un faux résultat nul. La couverture ne garantit pas l'exhaustivité de DVF (zones non couvertes, absence de géolocalisation, dates de publication).
 
-### V0.5 — assistant d'annonces (préversion)
+### Isolation des services
 
-`POST /v1/assistant/annonce` accepte `{"texte":"…"}` (maximum 6 000 caractères). Il
+Le Worker de production sert DVF et les routes Street View. La variable GOOGLE_STREETVIEW_ENABLED et le secret Cloudflare GOOGLE_MAPS_EMBED_KEY sont nécessaires pour la visionneuse. Conserver le secret au déploiement. Contrôler GET /v1/street-view/config et la pagination DVF avant et après bascule. Les réponses partielles ne sont pas mises en cache par le client. Au-delà de 12 sections, la couverture reste signalée comme partielle. Revenir à la version précédente si les contrôles échouent.
+
+### Assistant d'annonces (Worker de bêta uniquement)
+
+`POST /v1/assistant/annonce` accepte `{"texte":"…"}` (maximum 6 000 octets UTF-8). Il
 ne récupère aucun URL et ne cherche aucune adresse : Workers AI choisit des extraits
 littéraux de l'annonce, filtrés côté serveur et côté app. L'utilisateur valide les
 critères. Les e-mails, liens et téléphones de format courant sont retirés ; ne pas
