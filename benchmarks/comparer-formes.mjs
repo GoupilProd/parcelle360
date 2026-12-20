@@ -14,8 +14,12 @@ export function ordonnerVingt(classes, type, terrain) {
 
 async function mesurer() {
   const fichier = readFileSync(new URL('../tests/terrain.test.mjs',import.meta.url),'utf8');
-  const cas = JSON.parse(fichier.split('const controle = ')[1].split('];')[0].trimEnd().replace(/,$/,'') + ']');
-  equal(cas.length,22);
+  const extraits = process.argv.includes('--extraits');
+  const cas = extraits
+    ? [...fichier.matchAll(/\['[^']+','(\d{5})','(\w+)',(\d+),([\d.]+),([\d.]+),'([^']+)'\]/g)].map(([,code,section,n,t,h,texte])=>[null,code,section,+n,+t,+h,texte])
+    : JSON.parse(fichier.split('const controle = ')[1].split('];')[0].trimEnd().replace(/,$/,'') + ']');
+  equal(cas.length,extraits ? 8 : 22);
+  const { lireAnnonce } = await import('../src/geo/annonceIndices.ts');
   const hooks = registerHooks({ resolve(id,ctx,next) {
     if (id === '../geo/formeParcelle' && ctx.parentURL?.endsWith('/src/api/annonce.ts'))
       return {url:import.meta.url,shortCircuit:true};
@@ -38,11 +42,14 @@ async function mesurer() {
   const bilan = { indisponibles:0, partiels:0, mieux:0, moinsBien:0, identiques:0,
     avant:[0,0,0], apres:[0,0,0] };
   try {
-    for (const [,code,section,numero,terrain,habitable] of cas) {
+    for (const [,code,section,numero,terrain,habitable,texte] of cas) {
       avant = undefined;
+      const annonce = extraits ? lireAnnonce(texte) : { type:'maison',terrain,habitable };
+      equal(annonce.terrain,terrain);
+      equal(annonce.habitable,habitable);
       let r;
       try {
-        r = await chercherParcelles(code,{ type:'maison',terrain,habitable },.05);
+        r = await chercherParcelles(code,annonce,.05);
       } catch {
         bilan.indisponibles++;
         continue;
@@ -67,4 +74,4 @@ async function mesurer() {
 }
 
 // Laisser le module se charger avant que le résolveur ne le réimporte.
-mesurer().catch(e=>{ console.error(e.name,e.message); process.exitCode=1; });
+mesurer().catch(e=>{ console.error(e.name); process.exitCode=1; });
