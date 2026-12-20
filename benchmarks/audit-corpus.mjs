@@ -67,7 +67,8 @@ function evaluer(rows, mode) {
 
 // Composantes de doublons transitives. L'identifiant de bien facultatif doit
 // être un jeton de même convention entre les sources, jamais une adresse.
-export function auditerCorpus(rows, manifest) {
+// Résultat privé, jamais sérialisé par la CLI. Les deux audits partagent les mêmes exclusions.
+export function selectionLocale(rows, manifest, cadastral = false) {
   if (!Array.isArray(rows) || !manifest || typeof manifest !== 'object' || Array.isArray(manifest))
     throw new Error('Format de lot/manifest invalide');
   const excluded = {};
@@ -76,6 +77,15 @@ export function auditerCorpus(rows, manifest) {
   for (const r of rows) {
     const why = motif(r, manifest);
     if (why) { exclure(why); continue; }
+    if (cadastral) {
+      if (typeof r.idu !== 'string' || !/^(?:[0-9]{2}|2[AB])[0-9]{6}[0-9A-Z]{2}[0-9]{4}$/.test(r.idu)
+        || r.insee !== r.idu.slice(0,5) || r.parcelleUnique !== true) {
+        exclure('reference_cadastrale_invalide');
+        continue;
+      }
+      const entree = [r.title,r.desc,r.all ?? ''].join(' ').toUpperCase().replace(/[^A-Z0-9]/g,'');
+      if (entree.includes(r.idu)) { exclure('reference_dans_texte'); continue; }
+    }
     valid.push(r);
   }
   const parents = valid.map((_, i) => i);
@@ -89,6 +99,7 @@ export function auditerCorpus(rows, manifest) {
     const signatures = ['id:' + r.source + ':' + r.id];
     // Éviter la collision de descriptions très courtes, souvent génériques.
     if (desc.length >= 30) signatures.push('description:' + digest(desc));
+    if (cadastral) signatures.push('parcelle:' + r.idu);
     if (r.bien) signatures.push('bien:' + r.bien);
     for (const key of signatures) {
       if (keys.has(key)) parents[root(i)] = root(keys.get(key));
@@ -104,7 +115,8 @@ export function auditerCorpus(rows, manifest) {
   const retained = [];
   for (const cluster of clusters.values()) {
     const first = cluster[0];
-    if (cluster.some(r => r.h !== first.h || r.g !== first.g || r.codePostal !== first.codePostal)) {
+    if (cluster.some(r => r.h !== first.h || r.g !== first.g || r.codePostal !== first.codePostal ||
+      (cadastral && r.idu !== first.idu))) {
       excluded.doublon_contradictoire = (excluded.doublon_contradictoire ?? 0) + cluster.length;
       continue;
     }
@@ -117,6 +129,11 @@ export function auditerCorpus(rows, manifest) {
     retained.push(cluster[0]);
     for (let i = 1; i < cluster.length; i++) exclure('doublon');
   }
+  return { retained, excluded };
+}
+
+export function auditerCorpus(rows, manifest) {
+  const { retained, excluded } = selectionLocale(rows, manifest);
   const counts = { train: 0, validation: 0, test: 0 };
   const postcodes = { train: new Set(), validation: new Set(), test: new Set() };
   const bySource = Object.create(null);
