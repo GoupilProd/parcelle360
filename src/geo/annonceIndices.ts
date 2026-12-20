@@ -60,7 +60,7 @@ export function lireAnnonce(texte: string): Annonce {
         ? 'appartement' : null;
   const surfaces = (patterns: RegExp[]) => [...new Set(patterns.flatMap(p => [...low.matchAll(p)].map(m => Math.round(nombre(m[1]) * 100) / 100)).filter(n => Number.isFinite(n) && n > 0))];
   const surfacesTerrain = surfaces([
-    new RegExp(`(?:(?:surface|superficie) (?:du )?terrain|terrain|parcelle)\\s*(?:(?:clos|arboré|constructible)(?:\\s+et\\s+arboré)?)?\\s*:?\\s*(?:de\\s*|d['’]environ\\s*)?${M2}`, 'g'),
+    new RegExp(`(?:(?:surface|superficie) (?:totale )?(?:du )?terrain|terrain|parcelle)\\s*(?:(?:clos|arboré|constructible)(?:\\s+et\\s+arboré)?)?\\s*:?\\s*(?:de\\s*|d['’]environ\\s*)?${M2}`, 'g'),
     new RegExp(`${M2}[ \\t]*(?:de |d'un )?(?:terrain|parcelle)\\b(?![ \\t]*[:\\d])`, 'g'),
   ]);
   // Actes et ventes notariales. Ne pas additionner des parcelles distinctes.
@@ -90,7 +90,7 @@ export function lireAnnonce(texte: string): Annonce {
   }
   const terrain = surfacesTerrain.length === 1 ? surfacesTerrain[0] : null;
   const habitable = surfacesHabitables.length === 1 ? surfacesHabitables[0] : null;
-  const pm = low.match(/(\d{1,2})\s*pi[eè]ces?/);
+  const pm = low.match(/nombre de pi[eè]ces\s*:?\s*(\d{1,2})\b/) ?? low.match(/(\d{1,2})\s*pi[eè]ces?/);
   const prixM = t.match(/(?:^|[^\d])(\d{1,3}(?:[ .]\d{3})+|\d{4,})\s*€/);
   // Exiger une ligne de localisation, ou un code postal accolé à un nom.
   // Les identifiants, montants et numéros de téléphone ne sont pas un code postal.
