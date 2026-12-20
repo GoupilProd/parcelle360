@@ -3,6 +3,7 @@
 // la personne colle le texte de l'annonce (ou saisit les chiffres), et l'appli cherche dans le cadastre
 // les parcelles de la commune dont la surface correspond, puis indique le bâti recensé.
 // La surface habitable n'est jamais déduite d'une emprise ou du nombre d'étages.
+import { planBati, type PlanBati, type Volume } from '../geo/planBati';
 import { autreEmprise, type Empreinte } from '../geo/scenePhoto';
 import { ordonnerVingt } from '../geo/formeParcelle';
 import { avecEgalites } from '../geo/heritage';
@@ -43,6 +44,7 @@ export async function communesPour(texte: string): Promise<Commune[]> {
 export type Candidate = {
   exAequo?: number;
   secondaire?: number | null;
+  plan?: PlanBati | null;
   logement: { kwh:number|null; co2:number|null; dateDpe:string|null; habitable: number | null; dpe: string | null; ges: string | null } | null;
   parcel: Parcel;
   terrain: number;
@@ -99,7 +101,7 @@ function bbox(g: GeoJSON.Geometry): [number, number, number, number] {
   return [w, s, e, n];
 }
 
-async function batiDe(parcel: Parcel): Promise<{ secondaire: number | null; bati: number; principale: number | null; hauteur: number | null }> {
+async function batiDe(parcel: Parcel): Promise<{ plan:PlanBati|null; secondaire: number | null; bati: number; principale: number | null; hauteur: number | null }> {
   const [w, s, e, n] = bbox(parcel.geometry);
   const data = await getJson<{ features: Feat[]; numberMatched?: number | string }>(
     `https://data.geopf.fr/wfs/ows?${qs({
@@ -121,6 +123,7 @@ async function batiDe(parcel: Parcel): Promise<{ secondaire: number | null; bati
   let bati = 0;
   const maisons: number[] = [];
   const empreintes: Empreinte[] = [];
+  const volumes: Volume[] = [];
   let hauteur: number | null = null;
   for (const f of data.features ?? []) {
     if (!f.geometry) throw new Error('Bâtiment sans géométrie');
@@ -136,6 +139,7 @@ async function batiDe(parcel: Parcel): Promise<{ secondaire: number | null; bati
       const residentiel = /^résidentiel$/i.test(f.properties?.usage_1);
       if (a >= .9 * geometryAreaM2(g)) {
         if (residentiel && a >= 15) maisons.push(a);
+        if (a >= 6) volumes.push({geometry:g, surface:a, usage:f.properties?.usage_1, toit:f.properties?.materiaux_de_la_toiture});
         if (a >= 6) empreintes.push({ surface:a, residentiel, boite:bbox(g) });
       }
       const h = f.properties?.hauteur;
@@ -144,7 +148,7 @@ async function batiDe(parcel: Parcel): Promise<{ secondaire: number | null; bati
       throw new Error('Intersection de bâtiment invalide');
     }
   }
-  return { bati, hauteur, secondaire: autreEmprise(empreintes), principale: maisons.length === 1 ? maisons[0] : null };
+  return { bati, hauteur, plan:planBati(volumes), secondaire: autreEmprise(empreintes), principale: maisons.length === 1 ? maisons[0] : null };
 }
 
 async function parLots<T, R>(items: T[], n: number, fn: (x: T) => Promise<R>): Promise<(R | null)[]> {
@@ -241,7 +245,7 @@ export async function chercherParcelles(
     if (verifier && !diagnostic.criteres.length) comparaison.criteres.push({
       nom: 'Diagnostic ADEME', etat: 'inconnu', detail: d === null ? 'Plusieurs diagnostics possibles.' : 'Aucun diagnostic comparable trouvé.',
     });
-    return { logement: d ? { kwh:d.kwh, co2:d.co2, dateDpe:d.dateDpe, habitable: d.habitable, dpe: d.dpe, ges: d.ges } : null, parcel: p, terrain, secondaire: b?.secondaire ?? null, bati: b?.bati ?? null, hauteurMax: b?.hauteur ?? null, distance: null, ...comparaison };
+    return { logement: d ? { kwh:d.kwh, co2:d.co2, dateDpe:d.dateDpe, habitable: d.habitable, dpe: d.dpe, ges: d.ges } : null, parcel: p, terrain, plan:b?.plan ?? null, secondaire: b?.secondaire ?? null, bati: b?.bati ?? null, hauteurMax: b?.hauteur ?? null, distance: null, ...comparaison };
   });
   // Appliquer tous les critères avant la limite des 20 résultats.
   candidats.sort((x, y) => y.score - x.score || x.parcel.idu.localeCompare(y.parcel.idu));

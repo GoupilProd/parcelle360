@@ -8,10 +8,10 @@ const cues = JSON.parse(readFileSync(new URL('../modules/lecture/android/src/mai
 const base = Object.fromEntries(Object.keys(cues).map(k=>[k,.18]));
 
 test('Les repères Android et les catégories locales concordent',()=>{
-  assert.equal(Object.keys(cues).length,11);
+  assert.equal(Object.keys(cues).length,21);
   for (const [k,v] of Object.entries(cues)) {
     assert.equal(Buffer.from(v,'base64').length,512);
-    assert.equal(indiceScene({...base,[k]:.31}),['eau','jardin','interieur','autre'].includes(k)?null:k);
+    assert.equal(indiceScene({...base,[k]:.31}),['eau','jardin','interieur','autre'].includes(k) || /^(toit|pan)_/.test(k)?null:k);
   }
 });
 

@@ -3,6 +3,8 @@ import { Image, Linking, Text, View } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import { photoVers, type PhotoRue } from '../api/panoramax';
 import { indiceScene, lireScene, choisirPhoto, retirerPhoto, maximumPhotos, type Album, type Reference } from '../geo/scenePhoto';
+import { ReleveFacade } from './ReleveFacade';
+import { analyserToit, comparerToit } from '../geo/toiture';
 import { comparaisonPhoto } from '../geo/indicesPhoto';
 import type { LngLat } from '../geo/geometry';
 import { Button, Card, Note, Source, useUI } from './ui';
@@ -16,8 +18,8 @@ const vision = requireOptionalNativeModule<{
   vueRue(url:string): Promise<Reference>;
 }>('LectureDpe');
 
-type Props = { secondaire:number|null; point: LngLat|null; album:Album; update:(v:Album)=>void };
-export function PhotoCompare({point,album,update,secondaire}: Props) {
+type Props = { couverture:string[]; secondaire:number|null; point: LngLat|null; album:Album; update:(v:Album)=>void };
+export function PhotoCompare({point,album,update,secondaire,couverture}: Props) {
   const reference = album.photos[album.position];
   const change = (photo: Reference) => update({...album,
     photos:album.photos.map((v,i)=>i===album.position ? photo : v)});
@@ -75,7 +77,7 @@ export function PhotoCompare({point,album,update,secondaire}: Props) {
         await vision.retirerModele();
         if (mounted.current) {
           setInstalle(false);
-          update({...album,photos:album.photos.map(({jpeg,labels})=>({jpeg,labels}))});
+          update({...album,photos:album.photos.map(({jpeg,labels,facade})=>({jpeg,labels,facade}))});
         }
         return;
       }
@@ -87,7 +89,7 @@ export function PhotoCompare({point,album,update,secondaire}: Props) {
       }
       setOperation('Analyse sur le téléphone…');
       const scores = await vision.indicesVisuels(reference.jpeg);
-      if (mounted.current) change({...reference,indice:indiceScene(scores),choix:undefined});
+      if (mounted.current) change({...reference,indice:indiceScene(scores),toiture:analyserToit(scores),confirme:undefined,choix:undefined});
     } catch {
       if (mounted.current) setErreur(retrait ? 'Suppression impossible.' : installe
         ? 'Analyse indisponible sur cet appareil. Vérifiez la mémoire disponible.'
@@ -122,10 +124,26 @@ export function PhotoCompare({point,album,update,secondaire}: Props) {
         <Text accessibilityRole="link" style={[ui.sub,{textDecorationLine:'underline'}]} onPress={()=>Linking.openURL(street.lien).catch(()=>setMessage('Ouverture impossible.'))}>© {street.auteur || 'Panoramax'} · {street.licence || 'Voir la licence'} ↗</Text>
       </View>}
     </View>}
+    {reference && street && <View style={busy?{display:'none'}:undefined}>
+      <ReleveFacade key={street.id} jpeg={reference.jpeg} rue={street.thumb}
+        annonce={reference.facade} memoriser={facade=>change({...reference,facade})}/>
+    </View>}
     {reference && installe !== null && <View style={{gap:7}}>
       <Text style={ui.h2}>Indices sur la photo de l’annonce</Text>
-      {reference.indice !== undefined &&
+      {reference.indice !== undefined && (reference.indice || (!reference.toiture?.materiau && !reference.toiture?.silhouette)) &&
         <Note>{lireScene(reference.indice,secondaire,reference.choix)}</Note>}
+      {reference.toiture && (reference.toiture.materiau || reference.toiture.silhouette) && !busy &&
+        <View style={{gap:6}}>
+          <Text style={ui.sub}>Hypothèse de toiture · {[reference.toiture.silhouette,reference.toiture.materiau].filter(Boolean).join(' · ')}</Text>
+          <Source>Vérifiez que le toit du bien est visible au centre de la photo.</Source>
+          {reference.toiture.materiau && (reference.confirme===undefined ? <>
+            <Button title="Je confirme le matériau" onPress={()=>change({...reference,confirme:true})}/>
+            <Button title="Écarter le matériau" variant="secondary" onPress={()=>change({...reference,confirme:false})}/>
+          </> : <>
+            {reference.confirme && <Note>{comparerToit(reference.toiture.materiau,couverture)}</Note>}
+            <Button title="Revoir le matériau" variant="secondary" onPress={()=>change({...reference,confirme:undefined})}/>
+          </>)}
+        </View>}
       {(reference.indice==='garage' || reference.indice==='abri') && !busy &&
         (reference.choix
           ? <Button title="Modifier mon observation" variant="secondary" onPress={()=>change({...reference,choix:undefined})}/>
@@ -140,7 +158,7 @@ export function PhotoCompare({point,album,update,secondaire}: Props) {
       {!busy && (!installe || reference.indice === undefined) &&
         <Button title={installe?'Analyser le centre de la photo':'Télécharger et analyser · 89 Mo'} onPress={()=>analyser()}/>}
       {installe && !busy && <Button title="Supprimer le modèle local" variant="secondary" onPress={()=>analyser(true)}/>}
-      <Source>Un seul indice proposé au centre de l’image. Une absence de détection ne permet pas d’exclure un équipement.</Source>
+      <Source>Les indices concernent le centre de l’image. Une absence de détection ne permet pas d’exclure un équipement.</Source>
     </View>}
     {!!message && <Note>{message}</Note>}
     <Source>Panoramax peut montrer une maison voisine. Les indices ne modifient pas le classement.</Source>

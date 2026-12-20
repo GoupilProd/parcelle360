@@ -13,7 +13,7 @@ export type TypeAbri = 'garage' | 'ouvert' | 'incertain';
 
 // Similarités cosinus sur ce jeu de descriptions uniquement, sans interprétation probabiliste.
 export function indiceScene(scores: Record<string,number>): IndiceScene | null {
-  if (Object.keys(scores).length !== classes.length ||
+  if (Object.keys(scores).some(k=>!classes.includes(k) && !k.startsWith('pan_') && !k.startsWith('toit_')) ||
       classes.some(k=>!Number.isFinite(scores[k]) || Math.abs(scores[k]) > 1)) return null;
   const [a,b] = [...classes].sort((x,y)=>scores[y]-scores[x]);
   if (scores[a] < .28 || scores[a]-scores[b] < .015 || !(a in pistes)) return null;
@@ -63,7 +63,8 @@ export function lireScene(indice: IndiceScene | null, secondaire: number | null,
 }
 
 // Mémoire de la recherche en cours uniquement. Limiter les JPEG conservés sur mobile.
-export type Reference = {jpeg:string; labels:string[]; indice?:IndiceScene|null; choix?:TypeAbri};
+export type Reference = {jpeg:string; labels:string[]; indice?:IndiceScene|null; choix?:TypeAbri;
+  toiture?:import('./toiture').Toiture; confirme?:boolean; facade?:import('./facade').Facade};
 export type Album = {photos:Reference[]; position:number};
 export const maximumPhotos = 5;
 
