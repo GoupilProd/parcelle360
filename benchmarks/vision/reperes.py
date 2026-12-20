@@ -16,6 +16,16 @@ prompts = {
     'eau': ['a natural pond in a garden', 'a lake or river with water and trees'],
     'jardin': ['a garden with grass and trees', 'a landscaped garden with flowers'],
     'interieur': ['the inside of a room in a house', 'an indoor kitchen or living room'],
+    'toit_tuile': ['a house roof made of overlapping terracotta roof tiles', 'a closeup of a red clay tiled roof'],
+    'toit_ardoise': ['a pitched roof covered in natural dark grey slate tiles', 'a closeup of overlapping blue grey slate roofing shingles'],
+    'toit_metal': ['a metal roof with standing seams', 'a house with a corrugated sheet metal roof'],
+    'toit_chaume': ['a thatched roof made of straw', 'a cottage with a thatched roof'],
+    'toit_autre': ['a roof covered with asphalt shingles', 'a moss covered green roof', 'an unrelated picture without a visible roof'],
+    'pan_deux': ['a house with a simple gable roof with two slopes and triangular gable ends', 'a gabled house roof'],
+    'pan_quatre': ['a house with a hipped roof sloping on all four sides', 'a hip roof with four slopes'],
+    'pan_plan': ['a house with a flat roof and parapet walls', 'a flat rooftop terrace'],
+    'pan_mansarde': ['a classic French mansard roof with dormers', 'a building with a steep mansard roof'],
+    'pan_autre': ['a close up of a detail', 'a view with no roof', 'a complicated roof with many shapes'],
     'autre': ['a street with cars', 'a landscape outdoors', 'a city street', 'an unrelated object'],
 }
 

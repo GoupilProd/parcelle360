@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler, FlatList, Image, Pressable, ScrollView, Text, View } from 'react-native';
 import type { Album } from '../geo/scenePhoto';
+import { ApercuBati } from './PlanBati';
 import { PhotoCompare } from './PhotoCompare';
 import type { Annonce } from '../geo/annonceIndices';
 import type { Candidate, Commune, Recherche } from '../api/annonce';
@@ -190,7 +191,10 @@ export function HeritageResults({annonce,result,commune,onEdit,onPick,publishedI
         </View>)}</View>
         <Button title="Voir la parcelle  →" onPress={()=>onPick(active.parcel)}/>
         <Text style={ui.sub}>Emprise totale au sol · {surface(active.bati)}</Text>
-        {mode==='Galerie' && annonce.type==='maison' && <PhotoCompare secondaire={active.secondaire ?? null} key={active.parcel.idu} point={location} album={album} update={change}/>}
+        {mode==='Galerie' && annonce.type==='maison' && <>
+          <ApercuBati key={'plan-'+active.parcel.idu} plan={active.plan ?? null}/>
+          <PhotoCompare couverture={active.plan?.couverture ?? []} secondaire={active.secondaire ?? null} key={active.parcel.idu} point={location} album={album} update={change}/>
+        </>}
         {retained===active && <Note>Piste retenue pour cette recherche. Utilisez le cœur pour la garder dans vos favoris.</Note>}
         <View style={row}>
           <Button style={{flex:1}} variant="secondary" title={choice===active.parcel.idu?'Retenue ✓':'Retenir'} onPress={()=>retain(choice===active.parcel.idu?'':active.parcel.idu)}/>
