@@ -42,7 +42,25 @@ class LectureModule : Module() {
       }
     }
 
+  private fun detecter(bitmap: Bitmap): List<Map<String, Double>>? {
+    val assets = appContext.reactContext?.assets ?: return null
+    val model = assets.open("facade.b64").use { Base64.decode(it.readBytes(), Base64.DEFAULT) }
+    val scale = Ouvertures.SIZE.toDouble() / maxOf(bitmap.width, bitmap.height)
+    val w = maxOf(1, Math.round(scale * bitmap.width).toInt())
+    val h = maxOf(1, Math.round(scale * bitmap.height).toInt())
+    val pixels = IntArray(w * h)
+    val reduced = Bitmap.createScaledBitmap(bitmap, w, h, true)
+    try { reduced.getPixels(pixels, 0, w, 0, 0, w, h) }
+    finally { if (reduced !== bitmap) reduced.recycle() }
+    return Ouvertures.detect(model, pixels, w, h)
+  }
+
   private fun analyse(bitmap: Bitmap, preview: Boolean, promise: Promise) {
+    // Une indisponibilité du moteur ONNX ne bloque pas le relevé manuel.
+    val boxes = try { detecter(bitmap) }
+      catch (_: Exception) { null }
+      catch (_: LinkageError) { null }
+      catch (_: OutOfMemoryError) { null }
     val options = ImageLabelerOptions.Builder().setConfidenceThreshold(0.55f).build()
     val reader = ImageLabeling.getClient(options)
     val jpeg = if (preview) ByteArrayOutputStream().use { out ->
@@ -51,9 +69,11 @@ class LectureModule : Module() {
     } else ""
     reader.process(InputImage.fromBitmap(bitmap, 0))
       .addOnSuccessListener { labels ->
-        promise.resolve(mapOf("labels" to labels.map { it.text }, "jpeg" to jpeg))
+        promise.resolve(mapOf("labels" to labels.map { it.text }, "jpeg" to jpeg, "ouvertures" to boxes))
       }
-      .addOnFailureListener { e -> promise.reject("VISION", "Analyse impossible", e) }
+      .addOnFailureListener { _ ->
+        promise.resolve(mapOf("labels" to emptyList<String>(), "jpeg" to jpeg, "ouvertures" to boxes))
+      }
       .addOnCompleteListener { reader.close() }
   }
 

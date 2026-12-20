@@ -1,5 +1,5 @@
-export type Repere = { x:number; y:number; rang:0|1|2|'porte' };
-export type Facade = { reperes:Repere[]; complete:boolean };
+export type Repere = { x:number; y:number; w?:number; h?:number; rang:0|1|2|'porte' };
+export type Facade = { reperes:Repere[]; complete:boolean; auto?:boolean; apercu?:Ouverture[] };
 
 export function ajouterRepere(points:Repere[], p:Repere) {
   if (![p.x,p.y].every(x=>Number.isFinite(x) && x>=0 && x<=1)) return points;
@@ -11,6 +11,10 @@ export function ajouterRepere(points:Repere[], p:Repere) {
 export function comparerFacades(a:Facade,b:Facade):string {
   if (!a.complete || !b.complete)
     return 'Comparaison en attente. Si la façade est masquée, coupée ou vue de biais, laissez le relevé incomplet.';
+  return disposition(a,b);
+}
+
+function disposition(a:Facade,b:Facade):string {
   const niveaux = [0,1,2] as const;
   const compte = (f:Facade)=>niveaux.map(n=>f.reperes.filter(r=>r.rang===n).length);
   const x = compte(a), y = compte(b);
@@ -34,4 +38,60 @@ export function comparerFacades(a:Facade,b:Facade):string {
     return 'Même nombre par niveau, mais les alignements ou les espacements diffèrent. Vérifiez la perspective.';
   return 'Disposition horizontale similaire pour '+x.reduce((s,n)=>s+n,0)+' fenêtres'+
     (porte?' et la porte':'')+'. Plusieurs maisons peuvent avoir la même façade.';
+}
+
+export type Ouverture = {x:number; y:number; w:number; h:number; porte:0|1};
+
+// Le niveau zéro désigne la rangée visible la plus basse, sans certitude sur le RDC.
+export function proposerFacade(boxes?:Ouverture[]|null):Facade|undefined {
+  if (!boxes?.length || boxes.length>80 || boxes.some(({x,y,w,h,porte})=>
+    ![x,y,w,h].every(Number.isFinite) || w<=0 || h<=0 ||
+    x<w/2-1e-6 || x+w/2>1.000001 || y<h/2-1e-6 || y+h/2>1.000001 ||
+    (porte!==0 && porte!==1))) return;
+  const portes=boxes.filter(o=>o.porte);
+  const fenetres=boxes.filter(o=>!o.porte).sort((a,b)=>b.y-a.y);
+  const reperes:Repere[]=[];
+  let base:Ouverture|undefined;
+  let rang=0;
+  let fiable=fenetres.length>=3 && portes.length<=1 && boxes.every(o=>
+    o.x-o.w/2>.005 && o.x+o.w/2<.995 && o.y-o.h/2>.005 && o.y+o.h/2<.995);
+  for (const o of fenetres) {
+    if (!base) base=o;
+    const distance=(base.y-o.y)/Math.max(base.h,o.h);
+    if (distance>.38) {
+      if (distance<.85) fiable=false;
+      base=o;
+      rang++;
+    }
+    if (rang>2) return {reperes:[],complete:false,apercu:boxes};
+    if (Math.min(base.h,o.h)<.55*Math.max(base.h,o.h)) fiable=false;
+    reperes.push({x:o.x,y:o.y,w:o.w,h:o.h,rang:rang as 0|1|2});
+  }
+  if (portes.length===1) {
+    const {x,y,w,h}=portes[0];
+    if (fenetres.length && y<fenetres[0].y-h*.25) fiable=false;
+    reperes.push({x,y,w,h,rang:'porte'});
+  }
+  if (portes.length>1) return {reperes,complete:false,apercu:boxes};
+  return reperes.length ? {reperes,complete:false,auto:fiable} : undefined;
+}
+
+export function suggestion(a?:Facade,b?:Facade) {
+  if (!a || !b) return null;
+  if (a.complete && b.complete) return comparerFacades(a,b);
+  if (!(a.complete || a.auto) || !(b.complete || b.auto)) return null;
+  const compte=(f:Facade,n:number)=>f.reperes.filter(r=>r.rang===n).length;
+  if ([0,1,2].some(n=>compte(a,n)!==compte(b,n)))
+    return 'Les nombres de fenêtres visibles diffèrent. Certaines peuvent être masquées.';
+  // Une porte supposée est trop incertaine pour servir de point d’ancrage.
+  const sansPorte=(f:Facade)=>({...f,reperes:f.reperes.filter(r=>r.rang!=='porte')});
+  return 'Estimation sur les rangées visibles · '+disposition(sansPorte(a),sansPorte(b));
+}
+
+export function corriger(points:Repere[],p:Repere) {
+  const touche=points.find(v=>Math.abs(p.x-v.x)<=Math.max(.022,(v.w??0)/2) &&
+    Math.abs(p.y-v.y)<=Math.max(.022,(v.h??0)/2));
+  if (!touche) return ajouterRepere(points,p);
+  const reste=points.filter(v=>v!==touche);
+  return touche.rang===p.rang ? reste : ajouterRepere(reste,{...touche,rang:p.rang});
 }

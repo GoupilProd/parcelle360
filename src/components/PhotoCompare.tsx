@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image, Linking, Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import { photoVers, type PhotoRue } from '../api/panoramax';
 import { indiceScene, lireScene, choisirPhoto, retirerPhoto, maximumPhotos, type Album, type Reference } from '../geo/scenePhoto';
+import { ApercuFacade } from './ApercuFacade';
+import { proposerFacade, suggestion, type Facade } from '../geo/facade';
 import { ReleveFacade } from './ReleveFacade';
 import { analyserToit, comparerToit } from '../geo/toiture';
-import { comparaisonPhoto } from '../geo/indicesPhoto';
+import { comparaisonPhoto, communs } from '../geo/indicesPhoto';
 import type { LngLat } from '../geo/geometry';
 import { Button, Card, Note, Source, useUI } from './ui';
 
@@ -35,6 +37,8 @@ export function PhotoCompare({point,album,update,secondaire,couverture}: Props) 
   }, []);
   const [busy, setBusy] = useState(false);
   const [message,setMessage] = useState('');
+  const [rue,setRue] = useState<Facade>();
+  const estimation=suggestion(reference?.facade,rue);
   const [street,setStreet] = useState<PhotoRue|null>(null);
   if (!vision?.photo || !vision.vueRue || !point) return null;
   const afficher = (nouvelAlbum:Album) => {
@@ -49,7 +53,11 @@ export function PhotoCompare({point,album,update,secondaire,couverture}: Props) 
     try {
       const ref = choose ? await vision.photo() : reference;
       if (!ref || !mounted.current) return;
-      if (choose) { afficher(choisirPhoto(album,ref)); return; }
+      if (choose) {
+        const {ouvertures,...photo}=ref;
+        afficher(choisirPhoto(album,{...photo,facade:proposerFacade(ouvertures)}));
+        return;
+      }
       setErreur('');
       setMessage('');
       setStreet(null);
@@ -60,9 +68,15 @@ export function PhotoCompare({point,album,update,secondaire,couverture}: Props) 
         setMessage('Aucune photo Panoramax à proximité. Vous pouvez vérifier la façade dans Street View.');
         return;
       }
+      setRue(undefined);
       setStreet(photo);
       const scene = await vision.vueRue(photo.thumb);
-      if (mounted.current) setMessage(comparaisonPhoto(ref.labels, scene.labels));
+      if (mounted.current) {
+        const facade=proposerFacade(scene.ouvertures);
+        setRue(facade);
+        const indices=communs(ref.labels,scene.labels);
+        setMessage(indices.length || !facade || !ref.facade ? comparaisonPhoto(ref.labels,scene.labels) : '');
+      }
     } catch {
       setMessage('Analyse indisponible. Vérifiez les images ou essayez une autre photo.');
     } finally { if (mounted.current) setBusy(false); }
@@ -102,7 +116,7 @@ export function PhotoCompare({point,album,update,secondaire,couverture}: Props) 
   };
   if (!reference && !busy && !message) return <>
     <Button title="Choisir une photo de l’annonce" variant="secondary" onPress={()=>compare(true)}/>
-    <Source>Centrez un élément extérieur. Votre photo reste sur le téléphone. La comparaison avec Panoramax se lance séparément.</Source>
+    <Source>Cadrez une seule façade. Les ouvertures sont recherchées automatiquement. Votre photo reste sur le téléphone. La comparaison avec Panoramax se lance séparément.</Source>
   </>;
   return <Card style={{gap:9}}>
     <Text style={ui.h2}>Comparaison photo · bêta</Text>
@@ -115,21 +129,25 @@ export function PhotoCompare({point,album,update,secondaire,couverture}: Props) 
     </View>}
     {reference && <View style={{flexDirection:'row',gap:8}}>
       <View style={{flex:1,gap:5}}>
-        <Image accessibilityLabel="Photo choisie" source={{uri:'data:image/jpeg;base64,'+reference.jpeg}} style={{width:'100%',height:144,borderRadius:6}} resizeMode="contain"/>
+        <ApercuFacade key={album.position} label="Photo choisie" uri={'data:image/jpeg;base64,'+reference.jpeg} facade={reference.facade}/>
         <Text style={ui.sub}>Annonce</Text>
       </View>
       {street && <View style={{flex:1,gap:5}}>
-        <Image accessibilityLabel="Vue des environs" source={{uri:street.thumb}} style={{width:'100%',height:144,borderRadius:6}} resizeMode="contain"/>
+        <ApercuFacade label="Vue des environs" uri={street.thumb} facade={rue}/>
         <Text style={ui.sub}>À {street.distance} m du point{street.date?' · '+street.date:''}</Text>
         <Text accessibilityRole="link" style={[ui.sub,{textDecorationLine:'underline'}]} onPress={()=>Linking.openURL(street.lien).catch(()=>setMessage('Ouverture impossible.'))}>© {street.auteur || 'Panoramax'} · {street.licence || 'Voir la licence'} ↗</Text>
       </View>}
     </View>}
     {reference && street && <View style={busy?{display:'none'}:undefined}>
-      <ReleveFacade key={street.id} jpeg={reference.jpeg} rue={street.thumb}
+      <Note>{estimation ?? 'Comparaison automatique incertaine. Vérifiez les repères si nécessaire.'}</Note>
+      <ReleveFacade rueReleve={rue} modifier={setRue} key={street.id} jpeg={reference.jpeg} rue={street.thumb}
         annonce={reference.facade} memoriser={facade=>change({...reference,facade})}/>
     </View>}
+    {!!message && <Note>{message}</Note>}
+    <Source>Panoramax peut montrer une maison voisine. Les indices ne modifient pas le classement.</Source>
+    {!operation && (busy || reference) && <Button disabled={busy} title={busy?'Chargement…':'Comparer avec Panoramax'} onPress={()=>compare(false)}/>}
     {reference && installe !== null && <View style={{gap:7}}>
-      <Text style={ui.h2}>Indices sur la photo de l’annonce</Text>
+      <Text style={ui.h2}>Autres indices · optionnel</Text>
       {reference.indice !== undefined && (reference.indice || (!reference.toiture?.materiau && !reference.toiture?.silhouette)) &&
         <Note>{lireScene(reference.indice,secondaire,reference.choix)}</Note>}
       {reference.toiture && (reference.toiture.materiau || reference.toiture.silhouette) && !busy &&
@@ -157,12 +175,9 @@ export function PhotoCompare({point,album,update,secondaire,couverture}: Props) 
       {!!operation && <Text accessibilityLiveRegion="polite" style={ui.sub}>{operation}</Text>}
       {!busy && (!installe || reference.indice === undefined) &&
         <Button title={installe?'Analyser le centre de la photo':'Télécharger et analyser · 89 Mo'} onPress={()=>analyser()}/>}
-      {installe && !busy && <Button title="Supprimer le modèle local" variant="secondary" onPress={()=>analyser(true)}/>}
+      {installe && !busy && <Button title="Supprimer le modèle de 89 Mo" variant="secondary" onPress={()=>analyser(true)}/>}
       <Source>Les indices concernent le centre de l’image. Une absence de détection ne permet pas d’exclure un équipement.</Source>
     </View>}
-    {!!message && <Note>{message}</Note>}
-    <Source>Panoramax peut montrer une maison voisine. Les indices ne modifient pas le classement.</Source>
-    {!operation && (busy || reference) && <Button disabled={busy} title={busy?'Chargement…':'Comparer avec Panoramax'} onPress={()=>compare(false)}/>}
     {!busy && album.photos.length < maximumPhotos && <Button variant="secondary" title={reference?'Ajouter une photo':'Réessayer'} onPress={()=>compare(true)}/>}
     {!busy && reference && <Button variant="secondary" title="Effacer cette photo" onPress={()=>afficher(retirerPhoto(album))}/>}
     {!busy && album.photos.length>1 && <Button variant="secondary" title="Effacer toutes les photos"
