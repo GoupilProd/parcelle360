@@ -1,0 +1,14 @@
+Parcelle360 · Détecteur local de fenêtres et portes
+Les poids du modèle facade.b64 sont proposés sous licence CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Entraînement à partir de CMP Facade Database, Center for Machine Perception,
+Czech Technical University in Prague, diffusée sous CC BY-SA.
+https://cmp.felk.cvut.cz/~tylecr1/facade/
+
+Radim Tyleček et Radim Šára, Spatial Pattern Templates for Recognition of
+Objects with Regular Structure, Proc. GCPR, Saarbrücken, 2013.
+
+Transformations par Parcelle360 — deux classes, niveaux de gris, recadrages,
+augmentations, entraînement d’un réseau convolutif puis quantification à 8 bits.
+Les photographies de la base ne sont pas incluses.

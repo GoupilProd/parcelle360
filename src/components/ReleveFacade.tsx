@@ -1,29 +1,28 @@
 import { useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
-import { ajouterRepere, comparerFacades, type Repere, type Facade } from '../geo/facade';
+import { corriger, comparerFacades, type Repere, type Facade } from '../geo/facade';
 import { Button, Note, Source, useUI } from './ui';
 
 const modes = [[0,'RDC'],[1,'1er'],[2,'2e'],['porte','Porte']] as const;
 const vide = ():Facade=>({reperes:[],complete:false});
 
-type Props={jpeg:string; rue:string; annonce?:Facade; memoriser:(v:Facade)=>void};
-export function ReleveFacade({jpeg,rue,annonce,memoriser}:Props) {
+type Props={rueReleve?:Facade; modifier:(v:Facade)=>void; jpeg:string; rue:string; annonce?:Facade; memoriser:(v:Facade)=>void};
+export function ReleveFacade({jpeg,rue,annonce,memoriser,rueReleve,modifier}:Props) {
   const ui=useUI();
   const [ouvert,ouvrir]=useState(false);
   const [face,choisir]=useState<0|1>(annonce?.complete?1:0);
   const [rang,niveau]=useState<Repere['rang']>(0);
-  const [rueReleve,modifier]=useState<Facade>(vide);
-  const releves=[annonce ?? vide(),rueReleve];
+  const releves=[annonce ?? vide(),rueReleve ?? vide()];
   const [taille,mesurer]=useState([0,0]);
   const [ratios,adapter]=useState<[number,number]>([0,0]);
   const courant=releves[face];
   const appliquer=(v:Facade)=>face===0?memoriser(v):modifier(v);
   const changer=(reperes:Repere[])=>appliquer({reperes,complete:false});
   const image=face===0?'data:image/jpeg;base64,'+jpeg:rue;
-  if (!ouvert) return <Button variant="secondary" title="Comparer les fenêtres" onPress={()=>ouvrir(true)}/>;
+  if (!ouvert) return <Button variant="secondary" title={releves.some(f=>f.reperes.length)?'Vérifier ou corriger les repères':'Relever les ouvertures'} onPress={()=>ouvrir(true)}/>;
   return <View style={{gap:8}}>
     <Text style={ui.h2}>Relevé des ouvertures</Text>
-    <Source>Choisissez le niveau et touchez le centre de chaque fenêtre de cette façade. Marquez la porte principale sur les deux photos si elle est visible.</Source>
+    <Source>La rangée la plus basse est proposée comme RDC. Sélectionnez un niveau ou la porte, puis touchez la photo pour ajouter ou reclasser un repère. Touchez un repère du même type pour le retirer.</Source>
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>
       {([0,1] as const).map(i=><Button key={i} title={(i?'Rue':'Annonce')+' · '+releves[i].reperes.length}
         variant={face===i?'primary':'secondary'} onPress={()=>{choisir(i);niveau(0);mesurer([0,0]);}} disabled={face===i}/>)}
@@ -36,7 +35,7 @@ export function ReleveFacade({jpeg,rue,annonce,memoriser}:Props) {
       style={{width:'100%',aspectRatio:ratios[face]||1,overflow:'hidden'}}
       onPress={({nativeEvent:e})=>{
         if (!taille[0] || !taille[1] || !ratios[face]) return;
-        const next=ajouterRepere(courant.reperes,{x:e.locationX/taille[0],y:e.locationY/taille[1],rang});
+        const next=corriger(courant.reperes,{x:e.locationX/taille[0],y:e.locationY/taille[1],rang});
         if (next!==courant.reperes) changer(next);
       }}>
       <Image pointerEvents="none" style={{width:'100%',height:'100%'}} resizeMode="contain" source={{uri:image}}
@@ -52,7 +51,7 @@ export function ReleveFacade({jpeg,rue,annonce,memoriser}:Props) {
     {!!courant.reperes.length && <Button variant="secondary" title="Effacer les repères de cette vue" onPress={()=>appliquer(vide())}/>}
     <Button title={courant.complete?'Relevé complet · modifier':'Façade entière relevée de face'}
       disabled={!courant.reperes.some(p=>p.rang!=='porte')}
-      onPress={()=>appliquer({...courant,complete:!courant.complete})}/>
+      onPress={()=>appliquer({reperes:courant.reperes,complete:!courant.complete})}/>
     <Note>{comparerFacades(releves[0],releves[1])}</Note>
     <Source>Les repères de l’annonce restent avec sa photo pendant la recherche. Ceux de la rue sont effacés en changeant de vue ou de parcelle. Aucun effet sur le classement.</Source>
     <Button title="Fermer le relevé" variant="secondary" onPress={()=>ouvrir(false)}/>
