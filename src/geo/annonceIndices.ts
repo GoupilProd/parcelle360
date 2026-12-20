@@ -49,11 +49,12 @@ export function memeAdresse(a: string, b: string): boolean {
 export function lireAnnonce(texte: string): Annonce {
   const t = isolerTexteAnnonce(texte).texte.replace(/\u00a0|\u202f/g, ' ');
   const low = t.toLowerCase()
+    .replace(/(surface|superficie) habitable\s*\(loi boutin(?:\s*[-–]\s*hors autres surfaces)?\)/g, 'surface habitable')
     .replace(/(?:surface|superficie) (?:de la parcelle|du terrain|terrain)\s*\(m[²2]\)\s*:?\s*(\d+(?:[ .]\d{3})*(?:[.,]\d+)?)(?![\d.,]|[ ]+\d)(?:\s*m[²2])?/g, 'terrain : $1 m²')
     .replace(/surface habitable\s*\(m[²2]\)\s*:?\s*(\d+(?:[ .]\d{3})*(?:[.,]\d+)?)(?![\d.,]|[ ]+\d)(?:\s*m[²2])?/g, 'surface habitable : $1 m²');
   const type: TypeAnnonce | null = /\bterrain à bâtir\b|^\s*terrain\b/.test(low)
     ? 'terrain'
-    : /\bmaison\b|\bvilla\b|\bpavillon\b|\blongère\b|\blongere\b|\bfermette\b/.test(low)
+    : /\bmaison(?:nette)?\b|\bvilla\b|\bpavillon\b|\blongère\b|\blongere\b|\bfermette\b/.test(low)
       ? 'maison'
       : /\bappartement\b|\bstudio\b|\bt[1-6]\b/.test(low)
         ? 'appartement' : null;
@@ -62,11 +63,20 @@ export function lireAnnonce(texte: string): Annonce {
     new RegExp(`(?:(?:surface|superficie) (?:du )?terrain|terrain|parcelle)\\s*(?:(?:clos|arboré|constructible)(?:\\s+et\\s+arboré)?)?\\s*:?\\s*(?:de\\s*|d['’]environ\\s*)?${M2}`, 'g'),
     new RegExp(`${M2}[ \\t]*(?:de |d'un )?(?:terrain|parcelle)\\b(?![ \\t]*[:\\d])`, 'g'),
   ]);
+  // Actes et ventes notariales. Ne pas additionner des parcelles distinctes.
+  const unites = /(?<![\d.,])(?:(\d{1,4})\s*(?:hectares?|ha)\s*)?(\d{1,4})\s*(?:ares?|a)\s*(?:et\s+)?(\d{1,2})\s*(?:centiares?|ca)\b/g;
+  for (const m of low.matchAll(unites)) {
+    const avant = low.slice(Math.max(0, m.index! - 150), m.index!);
+    if (!/\b(?:terrain|parcelle|cadastr[ée]|contenance)/.test(avant)) continue;
+    if (m[1] && Number(m[2]) >= 100) continue;
+    const metres = Number(m[1] ?? 0)*10000 + Number(m[2])*100 + Number(m[3]);
+    if (metres > 0 && !surfacesTerrain.includes(metres)) surfacesTerrain.push(metres);
+  }
   if (type === 'terrain' && !surfacesTerrain.length) {
     surfacesTerrain.push(...surfaces([new RegExp(`^\\s*terrain(?: à bâtir)?\\s*${M2}`, 'g')]));
   }
   const surfacesHabitables = surfaces([
-    new RegExp(`(?:surface habitable|superficie habitable|habitable|surface du logement)\\s*:?\\s*(?:de\\s*)?${M2}`, 'g'),
+    new RegExp(`(?:(?:surface|superficie) (?:totale )?habitable(?: totale)?|habitable|surface du logement)\\s*:?\\s*(?:de\\s*)?${M2}`, 'g'),
     new RegExp(`${M2}[ \\t]*habitables?`, 'g'),
     new RegExp(`(?:^|[\\n.·])\\s*surface\\s*:?\\s*${M2}${NON_HABITABLE}`, 'g'),
     new RegExp(`(?:maison|villa|appartement|studio|pavillon)(?:\\s+\\d{1,2}\\s+pi[eè]ces?)?\\s*(?:de\\s*|:)?\\s*${M2}${NON_HABITABLE}`, 'g'),

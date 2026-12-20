@@ -14,3 +14,11 @@ export function autreIndice(length:number, current:number, preferred:number) {
 export function surface(v:number|null|undefined) {
   return v == null || !Number.isFinite(v) ? '—' : v.toLocaleString('fr-FR',{maximumFractionDigits:1}) + ' m²';
 }
+
+// Les égalités portent sur toutes les pistes examinées, y compris au-delà de
+// la limite d’affichage. La référence cadastrale ne sert qu’à stabiliser l’ordre.
+export function avecEgalites<T extends {score:number}>(liste:T[]) {
+  const tailles = new Map<number,number>();
+  for (const {score} of liste) tailles.set(score,(tailles.get(score) ?? 0)+1);
+  return liste.map(item=>({...item,exAequo:tailles.get(item.score) ?? 1}));
+}
