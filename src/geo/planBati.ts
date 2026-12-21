@@ -6,6 +6,7 @@ export type PlanBati = {
   forme: Forme | null;
   couverture: string[];
   annexeProche: boolean;
+  annexes?: string[];
 };
 
 export type Volume = { geometry:Geometry; surface:number; usage:string; toit?:unknown };
@@ -112,12 +113,24 @@ export function planBati(volumes:Volume[]):PlanBati|null {
   const proj=(p:number[]):Point=>[(p[0]-lon)*111320*k,(lat-p[1])*111320];
   const contour=r.map(proj);
   if (Math.abs(contour.reduce((sum,v,i)=>sum+cross([0,0],v,contour[(i+1)%contour.length]),0))<1) return null;
-  const annexeProche=volumes.some(v=>{
-    if (!/^annexe$/i.test(v.usage) || v.surface<6 || v.surface>=main.surface) return false;
+  const annexes=new Set<string>();
+  let annexeProche=false;
+  const centre=(points:Point[],i:number)=>{
+    const values=points.map(p=>p[i]);
+    return (Math.min(...values)+Math.max(...values))/2;
+  };
+  for (const v of volumes) {
+    if (!/^annexe$/i.test(v.usage) || !Number.isFinite(v.surface) || v.surface<6 || v.surface>=main.surface) continue;
     const q=ring(v.geometry);
-    return !!q && voisine(contour,q.map(proj));
-  });
-  return {vue:vuePlan(r),forme:reconnaitrePlan(contour),couverture:couvertureIgn(main.toit),annexeProche};
+    if (!q) continue;
+    const polygone=q.map(proj);
+    if (voisine(contour,polygone)) annexeProche=true;
+    const dx=centre(polygone,0)-centre(contour,0),dy=centre(polygone,1)-centre(contour,1);
+    if (Math.hypot(dx,dy)<2) continue;
+    const n=Math.round(Math.atan2(dy,dx)*4/Math.PI);
+    annexes.add(['à l’est','au sud-est','au sud','au sud-ouest','à l’ouest','au nord-ouest','au nord','au nord-est'][(n+8)%8]);
+  }
+  return {vue:vuePlan(r),forme:reconnaitrePlan(contour),couverture:couvertureIgn(main.toit),annexeProche,annexes:[...annexes]};
 }
 
 // Projection Web Mercator de la même fenêtre pour le tracé et le fond IGN.

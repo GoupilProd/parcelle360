@@ -1,4 +1,4 @@
-export type Repere = { x:number; y:number; w?:number; h?:number; rang:0|1|2|'porte' };
+export type Repere = { x:number; y:number; ton?:number; w?:number; h?:number; rang:0|1|2|'porte' };
 export type Facade = { reperes:Repere[]; complete:boolean; auto?:boolean; apercu?:Ouverture[] };
 
 export function ajouterRepere(points:Repere[], p:Repere) {
@@ -40,7 +40,7 @@ function disposition(a:Facade,b:Facade):string {
     (porte?' et la porte':'')+'. Plusieurs maisons peuvent avoir la même façade.';
 }
 
-export type Ouverture = {x:number; y:number; w:number; h:number; porte:0|1};
+export type Ouverture = {ton?:number; x:number; y:number; w:number; h:number; porte:0|1};
 
 // Le niveau zéro désigne la rangée visible la plus basse, sans certitude sur le RDC.
 export function proposerFacade(boxes?:Ouverture[]|null):Facade|undefined {
@@ -65,7 +65,7 @@ export function proposerFacade(boxes?:Ouverture[]|null):Facade|undefined {
     }
     if (rang>2) return {reperes:[],complete:false,apercu:boxes};
     if (Math.min(base.h,o.h)<.55*Math.max(base.h,o.h)) fiable=false;
-    reperes.push({x:o.x,y:o.y,w:o.w,h:o.h,rang:rang as 0|1|2});
+    reperes.push({ton:o.ton,x:o.x,y:o.y,w:o.w,h:o.h,rang:rang as 0|1|2});
   }
   if (portes.length===1) {
     const {x,y,w,h}=portes[0];

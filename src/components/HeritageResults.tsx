@@ -193,7 +193,7 @@ export function HeritageResults({annonce,result,commune,onEdit,onPick,publishedI
         <Text style={ui.sub}>Emprise totale au sol · {surface(active.bati)}</Text>
         {mode==='Galerie' && annonce.type==='maison' && <>
           <ApercuBati key={'plan-'+active.parcel.idu} plan={active.plan ?? null}/>
-          <PhotoCompare couverture={active.plan?.couverture ?? []} secondaire={active.secondaire ?? null} key={active.parcel.idu} point={location} album={album} update={change}/>
+          <PhotoCompare plan={active.plan ?? null} secondaire={active.secondaire ?? null} key={active.parcel.idu} point={location} album={album} update={change}/>
         </>}
         {retained===active && <Note>Piste retenue pour cette recherche. Utilisez le cœur pour la garder dans vos favoris.</Note>}
         <View style={row}>
