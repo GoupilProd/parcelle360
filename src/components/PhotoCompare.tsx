@@ -1,45 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
-import { requireOptionalNativeModule } from 'expo';
+import { vision as moduleVision, enrichir, decrireRue } from '../api/visionPhoto';
 import { voirieProche } from '../api/voirieAbords';
 import { decrireVoirie, type Voirie } from '../geo/voirie';
-import { comparerAbords, lireAbords } from '../geo/abords';
+import { comparerAbords } from '../geo/abords';
 import { anglesRue } from '../api/panoramax';
 import { batimentsVoisins } from '../api/annonce';
 import type { Parcel } from '../api/cadastre';
 import { analyserVues, orientationRue, type Prise } from '../geo/streetView';
 import { contexte, interetVue, type RepereVoisin } from '../geo/voisinage';
-import { indiceScene, lireScene, choisirPhoto, retirerPhoto, maximumPhotos, type Album, type Reference } from '../geo/scenePhoto';
+import { lireScene, choisirPhoto, retirerPhoto, maximumPhotos, type Album, type Reference } from '../geo/scenePhoto';
 import { ApercuFacade } from './ApercuFacade';
 import { proposerFacade, suggestion, type Facade } from '../geo/facade';
 import { ReleveFacade } from './ReleveFacade';
-import { analyserToit, comparerToit } from '../geo/toiture';
+import { comparerToit } from '../geo/toiture';
 import { comparaisonPhoto, communs } from '../geo/indicesPhoto';
-import { lireDetails, signature, scoresPrincipaux } from '../geo/signature';
+import { signature } from '../geo/signature';
 import type { PlanBati } from '../geo/planBati';
 import type { LngLat } from '../geo/geometry';
 import { Button, Card, Note, Source, useUI } from './ui';
 
-const vision = requireOptionalNativeModule<{
-  photo(): Promise<Reference | null>;
-  modelePresent?(): Promise<boolean>;
-  installerModele?(): Promise<boolean>;
-  retirerModele?(): Promise<boolean>;
-  indicesVisuels?(jpeg:string): Promise<Record<string,number>>;
-  vueRue(url:string): Promise<Reference>;
-}>('LectureDpe');
-
-async function enrichir(photo:Reference):Promise<Reference> {
-  if (!vision?.indicesVisuels || !photo.jpeg || photo.indice!==undefined) return photo;
-  const scores=await vision.indicesVisuels(photo.jpeg);
-  const principaux=scoresPrincipaux(scores);
-  const indice=indiceScene(principaux), toiture=analyserToit(principaux);
-  const details=lireDetails(scores,indice,!!(toiture.materiau||toiture.silhouette));
-  return {...photo,indice,toiture,details,abords:lireAbords(scores)};
-}
-
 type Props = { parcel:Parcel; plan:PlanBati|null; secondaire:number|null; point: LngLat|null; album:Album; update:(v:Album)=>void };
 export function PhotoCompare({parcel,point,album,update,secondaire,plan}: Props) {
+  const vision=moduleVision;
   const couverture=plan?.couverture ?? [];
   const [prises,setPrises]=useState<Prise<Reference>[]>([]);
   const [index,setIndex]=useState(0);
@@ -68,7 +51,7 @@ export function PhotoCompare({parcel,point,album,update,secondaire,plan}: Props)
     mounted.current = true;
     vision?.modelePresent?.().then(v=>{ if (mounted.current) setInstalle(v); }).catch(()=>{});
     return () => { mounted.current = false; requete.current?.abort(); };
-  }, []);
+  }, [vision]);
   const [busy, setBusy] = useState(false);
   const [message,setMessage] = useState('');
   const estimation=suggestion(reference?.facade,rue);
@@ -126,10 +109,7 @@ export function PhotoCompare({parcel,point,album,update,secondaire,plan}: Props)
       let n=0;
       const resultats=await analyserVues(vues,async photo=>{
         setOperation('Analyse des vues · '+(++n)+' / '+vues.length);
-        const scene=await vision.vueRue(photo.thumb);
-        const facade=proposerFacade(scene.ouvertures);
-        const detail=installe && mounted.current ? await enrichir(scene).catch(()=>scene) : scene;
-        return {jpeg:'',labels:detail.labels,facade,abords:detail.abords,details:detail.details,toiture:detail.toiture,indice:detail.indice};
+        return decrireRue(photo.thumb,!!installe,()=>mounted.current && !ctrl.signal.aborted);
       },interetVue,()=>mounted.current && !ctrl.signal.aborted,v=>setPrises([v]));
       if (!mounted.current || ctrl.signal.aborted) return;
       setPrises(resultats);
@@ -244,7 +224,7 @@ export function PhotoCompare({parcel,point,album,update,secondaire,plan}: Props)
     {street && vue && reference && !busy && (communs(reference.labels,vue.labels).length>0 || (!abords.length && (!rue || !reference.facade))) &&
       <Note>{comparaisonPhoto(reference.labels,vue.labels)}</Note>}
     {!!message && <Note>{message}</Note>}
-    <Source>La comparaison utilise les coordonnées du bien auprès de Panoramax et de l’IGN. Panoramax peut montrer une maison voisine. Les indices ne modifient pas le classement.</Source>
+    <Source>La comparaison utilise les coordonnées du bien auprès de Panoramax et de l’IGN. Panoramax peut montrer une maison voisine. Les indices ne modifient pas l’ordre de la galerie.</Source>
     {!operation && (busy || reference) && <Button disabled={busy} title={busy?'Chargement…':street?'Actualiser la vue Panoramax':'Comparer avec Panoramax'} onPress={()=>compare(false)}/>}
     {reference && installe !== null && <View style={{gap:7}}>
       <Text style={ui.h2}>Autres indices · optionnel</Text>

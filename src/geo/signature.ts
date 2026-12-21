@@ -57,7 +57,7 @@ export function tonFacade(photo:Reference) {
   }
 }
 
-function traits(p:Reference) {
+export function traits(p:Reference) {
   const materiaux=[...new Set((p.labels??[]).map(x=>x.toLowerCase().trim()).filter(x=>x==='brick'||x==='siding'))];
   const visuel=materiaux.length===1 ? (materiaux[0]==='brick'?'brique':'bardage') : undefined;
   const mur=visuel && p.details?.mur && visuel!==p.details.mur ? undefined : p.details?.mur ?? visuel;
@@ -72,7 +72,7 @@ function traits(p:Reference) {
   };
 }
 
-function equipement(p:Reference) {
+export function equipement(p:Reference) {
   const i=p.indice;
   if (!i || i==='maison' || p.choix==='incertain') return;
   if (i==='abri'||i==='garage') return p.choix==='ouvert'?'abri ouvert':p.choix==='garage'?'garage fermé':'garage ou abri';

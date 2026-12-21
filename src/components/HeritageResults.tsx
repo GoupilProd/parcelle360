@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BackHandler, FlatList, Image, Pressable, ScrollView, Text, View } from 'react-native';
 import type { Album } from '../geo/scenePhoto';
 import { ApercuBati } from './PlanBati';
+import { SynthesePistes } from './SynthesePistes';
 import { PhotoCompare } from './PhotoCompare';
 import type { Annonce } from '../geo/annonceIndices';
 import type { Candidate, Commune, Recherche } from '../api/annonce';
@@ -117,6 +118,10 @@ export function HeritageResults({annonce,result,commune,onEdit,onPick,publishedI
         <Text style={{color:c.primary,fontWeight:'700'}}>Modifier</Text>
       </Pressable>
     </View>
+    {annonce.type==='maison' && list.length>0 && <SynthesePistes
+      key={list.map(v=>v.parcel.idu).join('|')+'-'+(album.photos.length===0?'vide':album.photos.some(p=>p.indice!==undefined)?'modele':'local')}
+      publishedId={publishedId} liste={list} photos={album.photos} partiel={!result.complete}
+      ouvrir={i=>{go(i);setMode('Galerie');}}/>}
     {retained && retained!==active && <Button variant="secondary" title={'Revoir la piste retenue · '+refOf(retained)} onPress={()=>{go(list.indexOf(retained));setMode('Galerie');}}/>}
     {!!active && <>
       <View style={[row,{gap:0,borderBottomWidth:1,borderBottomColor:c.borderStrong}]}>
