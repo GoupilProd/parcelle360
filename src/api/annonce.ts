@@ -3,6 +3,7 @@
 // la personne colle le texte de l'annonce (ou saisit les chiffres), et l'appli cherche dans le cadastre
 // les parcelles de la commune dont la surface correspond, puis indique le bâti recensé.
 // La surface habitable n'est jamais déduite d'une emprise ou du nombre d'étages.
+import { voisinsProches, type Voisin } from '../geo/voisinage';
 import { planBati, type PlanBati, type Volume } from '../geo/planBati';
 import { autreEmprise, type Empreinte } from '../geo/scenePhoto';
 import { ordonnerVingt } from '../geo/formeParcelle';
@@ -14,7 +15,7 @@ import { feature, featureCollection } from '@turf/helpers';
 import { getJson, qs } from './http';
 import { parcelAt, toParcel, type Parcel } from './cadastre';
 import { fixAxis, pointInGeometry } from './calques';
-import { geometryAreaM2, polygonsOf, type LngLat } from '../geo/geometry';
+import { pointOnSurface, geometryAreaM2, polygonsOf, type LngLat } from '../geo/geometry';
 import type { Annonce } from '../geo/annonceIndices';
 import { collecter } from '../geo/pagesCadastre';
 import { pointsTerrain, concordance, nombreResultats, pageComplete, type Critere, type Niveau } from '../geo/concordance';
@@ -148,7 +149,12 @@ async function batiDe(parcel: Parcel): Promise<{ plan:PlanBati|null; secondaire:
       throw new Error('Intersection de bâtiment invalide');
     }
   }
-  return { bati, hauteur, plan:planBati(volumes), secondaire: autreEmprise(empreintes), principale: maisons.length === 1 ? maisons[0] : null };
+  const plan=planBati(volumes);
+  if (plan) {
+    const maison=volumes.find(v=>/^résidentiel$/i.test(v.usage) && v.surface>=15);
+    if (maison) plan.cible=pointOnSurface(maison.geometry) ?? undefined;
+  }
+  return { bati, hauteur, plan, secondaire: autreEmprise(empreintes), principale: maisons.length === 1 ? maisons[0] : null };
 }
 
 async function parLots<T, R>(items: T[], n: number, fn: (x: T) => Promise<R>): Promise<(R | null)[]> {
@@ -263,4 +269,30 @@ export async function chercherParcelles(
       && (!verifier || (!!donnees && !donnees.partiel)) && dehors.length <= 12 && ajouts.every(Boolean),
     tolerance,
   };
+}
+
+// Requête séparée et facultative. Une couverture incomplète ne change jamais le calcul cadastral.
+export async function batimentsVoisins(cible:LngLat,parcel:Parcel,signal:AbortSignal) {
+  const [x,y]=cible,dx=40/(111320*Math.cos(y*Math.PI/180)),dy=40/110540;
+  const data=await getJson<{features:(Feat & {id?:string})[];numberMatched?:number|string}>(
+    'https://data.geopf.fr/wfs/ows?'+qs({
+      SERVICE:'WFS',VERSION:'2.0.0',REQUEST:'GetFeature',TYPENAMES:'BDTOPO_V3:batiment',
+      OUTPUTFORMAT:'application/json',SRSNAME:'CRS:84',BBOX:[x-dx,y-dy,x+dx,y+dy,'CRS:84'].join(','),COUNT:200,
+    }),10000,signal);
+  if (!Array.isArray(data.features) || !pageComplete(data.numberMatched,data.features.length,200)) return null;
+  const terrain=feature(parcel.geometry);
+  const voisins:Voisin[]=[];
+  for (const f of data.features) {
+    if (!f.geometry) continue;
+    const g=fixAxis(f.geometry);
+    if (g.type!=='Polygon' && g.type!=='MultiPolygon') continue;
+    const surface=geometryAreaM2(g);
+    if (!Number.isFinite(surface) || surface<12 || intersect(featureCollection([terrain,feature(g)]))) continue;
+    const point=pointOnSurface(g);
+    if (!point) continue;
+    const h=f.properties?.hauteur;
+    voisins.push({id:String(f.properties?.cleabs || f.id || point.join(',')),point,
+      usage:String(f.properties?.usage_1 ?? ''),hauteur:typeof h==='number' && Number.isFinite(h)?h:null});
+  }
+  return voisinsProches(cible,voisins);
 }

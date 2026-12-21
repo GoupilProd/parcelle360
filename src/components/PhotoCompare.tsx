@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
-import { photoVers, type PhotoRue } from '../api/panoramax';
+import { anglesRue } from '../api/panoramax';
+import { batimentsVoisins } from '../api/annonce';
+import type { Parcel } from '../api/cadastre';
+import { analyserVues, orientationRue, type Prise } from '../geo/streetView';
+import { contexte, interetVue, type RepereVoisin } from '../geo/voisinage';
 import { indiceScene, lireScene, choisirPhoto, retirerPhoto, maximumPhotos, type Album, type Reference } from '../geo/scenePhoto';
 import { ApercuFacade } from './ApercuFacade';
 import { proposerFacade, suggestion, type Facade } from '../geo/facade';
@@ -31,10 +35,21 @@ async function enrichir(photo:Reference):Promise<Reference> {
   return {...photo,indice,toiture,details};
 }
 
-type Props = { plan:PlanBati|null; secondaire:number|null; point: LngLat|null; album:Album; update:(v:Album)=>void };
-export function PhotoCompare({point,album,update,secondaire,plan}: Props) {
+type Props = { parcel:Parcel; plan:PlanBati|null; secondaire:number|null; point: LngLat|null; album:Album; update:(v:Album)=>void };
+export function PhotoCompare({parcel,point,album,update,secondaire,plan}: Props) {
   const couverture=plan?.couverture ?? [];
-  const [vue,setVue]=useState<Reference>();
+  const [prises,setPrises]=useState<Prise<Reference>[]>([]);
+  const [index,setIndex]=useState(0);
+  const [voisins,setVoisins]=useState<RepereVoisin[]|null>();
+  const requete=useRef<AbortController|null>(null);
+  const street=prises[index]?.photo, vue=prises[index]?.scene, rue=vue?.facade;
+  const setRue=(facade:Facade)=>setPrises(old=>old.map((v,i)=>i===index?{...v,scene:{...v.scene,facade}}:v));
+  const effacerVues=()=>{
+    requete.current?.abort();
+    setPrises([]);
+    setIndex(0);
+    setVoisins(undefined);
+  };
   const [developpe,setDeveloppe]=useState(false);
   const reference = album.photos[album.position];
   const change = (photo: Reference) => update({...album,
@@ -47,20 +62,16 @@ export function PhotoCompare({point,album,update,secondaire,plan}: Props) {
   useEffect(() => {
     mounted.current = true;
     vision?.modelePresent?.().then(v=>{ if (mounted.current) setInstalle(v); }).catch(()=>{});
-    return () => { mounted.current = false; };
+    return () => { mounted.current = false; requete.current?.abort(); };
   }, []);
   const [busy, setBusy] = useState(false);
   const [message,setMessage] = useState('');
-  const [rue,setRue] = useState<Facade>();
   const estimation=suggestion(reference?.facade,rue);
-  const [street,setStreet] = useState<PhotoRue|null>(null);
-  const lignes=signature(album.photos,album.position,street && vue?{...vue,facade:rue}:undefined,plan);
+  const lignes=signature(album.photos,album.position,vue,plan);
   if (!vision?.photo || !vision.vueRue || !point) return null;
   const afficher = (nouvelAlbum:Album) => {
-    if (!nouvelAlbum.photos.length || !vue) {
-      setStreet(null);
-      setVue(undefined);
-      setRue(undefined);
+    if (!nouvelAlbum.photos.length) {
+      effacerVues();
     }
     setDeveloppe(false);
     setErreur('');
@@ -88,28 +99,35 @@ export function PhotoCompare({point,album,update,secondaire,plan}: Props) {
       }
       setErreur('');
       setMessage('');
-      setStreet(null);
-      setVue(undefined);
-      setRue(undefined);
+      effacerVues();
 
-      const photo = await photoVers(point);
+      const cible=plan?.cible ?? point;
+      const ctrl=new AbortController();
+      requete.current=ctrl;
+      batimentsVoisins(cible,parcel,ctrl.signal).catch(()=>null).then(v=>{
+        if (mounted.current && !ctrl.signal.aborted) setVoisins(v);
+      });
+      setOperation('Recherche des angles de vue…');
+      const vues=await anglesRue(cible,!!street);
       if (!mounted.current) return;
-      if (!photo) {
-        setMessage('Aucune photo Panoramax à proximité. Vous pouvez vérifier la façade dans Street View.');
+      if (!vues.length) {
+        setMessage('Aucun angle Panoramax exploitable à proximité. Vous pouvez vérifier dans Street View.');
         return;
       }
-      setRue(undefined);
-      setStreet(photo);
-      const scene = await vision.vueRue(photo.thumb);
-      if (mounted.current) {
+      let n=0;
+      const resultats=await analyserVues(vues,async photo=>{
+        setOperation('Analyse des vues · '+(++n)+' / '+vues.length);
+        const scene=await vision.vueRue(photo.thumb);
         const facade=proposerFacade(scene.ouvertures);
-        setRue(facade);
-        const detail=installe ? await enrichir(scene).catch(()=>scene) : scene;
-        if (!mounted.current) return;
-        setVue({jpeg:'',labels:detail.labels,details:detail.details,toiture:detail.toiture,indice:detail.indice});
-      }
+        const detail=installe && mounted.current ? await enrichir(scene).catch(()=>scene) : scene;
+        return {jpeg:'',labels:detail.labels,facade,details:detail.details,toiture:detail.toiture,indice:detail.indice};
+      },interetVue,()=>mounted.current && !ctrl.signal.aborted,v=>setPrises([v]));
+      if (!mounted.current || ctrl.signal.aborted) return;
+      setPrises(resultats);
+      if (!resultats.length) setMessage('Les vues sélectionnées sont indisponibles. Réessayez ou consultez Street View.');
+      else if (resultats.length<vues.length) setMessage('Certaines vues sont indisponibles. Les autres restent consultables.');
     } catch {
-      setMessage('Analyse indisponible. Vérifiez les images ou essayez une autre photo.');
+      if (mounted.current) setMessage('Analyse indisponible. Vérifiez les images ou essayez une autre photo.');
     } finally { if (mounted.current) { setBusy(false); setOperation(''); } }
   };
   const analyser = async (retrait=false) => {
@@ -122,7 +140,7 @@ export function PhotoCompare({point,album,update,secondaire,plan}: Props) {
         await vision.retirerModele();
         if (mounted.current) {
           setInstalle(false);
-          if (vue) setVue({jpeg:'',labels:vue.labels});
+          setPrises(old=>old.map(v=>({...v,scene:{jpeg:'',labels:v.scene.labels,facade:v.scene.facade}})));
           update({...album,photos:album.photos.map(({jpeg,labels,facade})=>({jpeg,labels,facade}))});
         }
         return;
@@ -157,7 +175,7 @@ export function PhotoCompare({point,album,update,secondaire,plan}: Props) {
   };
   if (!reference && !busy && !message) return <>
     <Button title="Choisir une photo de l’annonce" variant="secondary" onPress={()=>compare(true)}/>
-    <Source>Cadrez une seule façade. Les ouvertures sont recherchées automatiquement. Votre photo reste sur le téléphone. La comparaison avec Panoramax se lance séparément.</Source>
+    <Source>Cadrez une seule façade. Les ouvertures sont recherchées automatiquement. Votre photo reste sur le téléphone. La comparaison recherche jusqu’à trois vues Panoramax et le bâti voisin auprès de l’IGN.</Source>
   </>;
   return <Card style={{gap:9}}>
     <Text style={ui.h2}>Comparaison photo · bêta</Text>
@@ -174,10 +192,25 @@ export function PhotoCompare({point,album,update,secondaire,plan}: Props) {
         <Text style={ui.sub}>Annonce</Text>
       </View>
       {street && <View style={{flex:1,gap:5}}>
-        <ApercuFacade label="Vue des environs" uri={street.thumb} facade={rue}/>
+        <ApercuFacade key={street.id} label="Vue des environs" uri={street.thumb} facade={rue}/>
         <Text style={ui.sub}>À {street.distance} m du point{street.date?' · '+street.date:''}</Text>
         <Text accessibilityRole="link" style={[ui.sub,{textDecorationLine:'underline'}]} onPress={()=>Linking.openURL(street.lien).catch(()=>setMessage('Ouverture impossible.'))}>© {street.auteur || 'Panoramax'} · {street.licence || 'Voir la licence'} ↗</Text>
       </View>}
+    </View>}
+    {street && <View style={{gap:6}}>
+      {prises.length>1 && <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>
+        {prises.map((prise,i)=><Button key={prise.photo.id} title={'Vue '+(i+1)+' · '+prise.photo.distance+' m'}
+          variant={i===index?'primary':'secondary'} disabled={busy || i===index}
+          onPress={()=>{setIndex(i);setDeveloppe(false);}}/>)}
+      </View>}
+      <Source>{orientationRue(street)}{prises[index].qualite>=8?' · ouvertures détectées':''}</Source>
+    </View>}
+    {(street || voisins!==undefined) && <View style={{gap:6}}>
+      <Text style={ui.h2}>Bâtiments voisins · IGN</Text>
+      {voisins?.length ? <>
+        {contexte(street,voisins).map((ligne,i)=><Text key={voisins[i].id} style={ui.sub}>{ligne}</Text>)}
+        <Source>Jusqu’à trois bâtiments hors parcelle, dans un rayon de 40 m. Positions estimées depuis {plan?.cible?'la maison':'le point de référence'}. Leur visibilité reste à vérifier.</Source>
+      </> : <Source>{voisins===undefined?'Recherche en cours…':voisins===null?'Données indisponibles ou incomplètes.':'Aucun bâtiment voisin identifié dans les données retenues.'}</Source>}
     </View>}
     {!!operation && <Text accessibilityLiveRegion="polite" style={ui.sub}>{operation}</Text>}
     {reference && lignes.length>0 && <View style={{gap:5}}>
@@ -194,7 +227,7 @@ export function PhotoCompare({point,album,update,secondaire,plan}: Props) {
     {street && vue && reference && !busy && (communs(reference.labels,vue.labels).length>0 || !rue || !reference.facade) &&
       <Note>{comparaisonPhoto(reference.labels,vue.labels)}</Note>}
     {!!message && <Note>{message}</Note>}
-    <Source>Panoramax peut montrer une maison voisine. Les indices ne modifient pas le classement.</Source>
+    <Source>La comparaison utilise les coordonnées du bien auprès de Panoramax et de l’IGN. Panoramax peut montrer une maison voisine. Les indices ne modifient pas le classement.</Source>
     {!operation && (busy || reference) && <Button disabled={busy} title={busy?'Chargement…':street?'Actualiser la vue Panoramax':'Comparer avec Panoramax'} onPress={()=>compare(false)}/>}
     {reference && installe !== null && <View style={{gap:7}}>
       <Text style={ui.h2}>Autres indices · optionnel</Text>
