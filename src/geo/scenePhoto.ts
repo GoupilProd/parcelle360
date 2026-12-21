@@ -63,7 +63,7 @@ export function lireScene(indice: IndiceScene | null, secondaire: number | null,
 }
 
 // Mémoire de la recherche en cours uniquement. Limiter les JPEG conservés sur mobile.
-export type Reference = {ouvertures?:import('./facade').Ouverture[]|null; jpeg:string; labels:string[]; indice?:IndiceScene|null; choix?:TypeAbri;
+export type Reference = {details?:import('./signature').Details; ouvertures?:import('./facade').Ouverture[]|null; jpeg:string; labels:string[]; indice?:IndiceScene|null; choix?:TypeAbri;
   toiture?:import('./toiture').Toiture; confirme?:boolean; facade?:import('./facade').Facade};
 export type Album = {photos:Reference[]; position:number};
 export const maximumPhotos = 5;

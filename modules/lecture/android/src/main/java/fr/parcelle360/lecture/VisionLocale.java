@@ -75,6 +75,7 @@ final class VisionLocale {
         Bitmap image = BitmapFactory.decodeByteArray(raw, 0, raw.length, opts);
         if (image == null) throw new IOException();
         int[] pixels = new int[224*224];
+        int[] left=new int[224*224], right=new int[224*224], entire=new int[224*224];
         Bitmap square = Bitmap.createBitmap(224, 224, Bitmap.Config.ARGB_8888);
         try {
             int side = Math.min(image.getWidth(), image.getHeight());
@@ -82,13 +83,24 @@ final class VisionLocale {
             new Canvas(square).drawBitmap(image, new Rect(x,y,x+side,y+side),
                     new Rect(0,0,224,224), new Paint(Paint.FILTER_BITMAP_FLAG));
             square.getPixels(pixels, 0, 224, 0, 0, 224, 224);
+            new Canvas(square).drawBitmap(image,(Rect)null,new Rect(0,0,224,224),new Paint(Paint.FILTER_BITMAP_FLAG));
+            square.getPixels(entire,0,224,0,0,224,224);
+            int crop=Math.max(1,Math.min(image.getHeight(),image.getWidth()/2));
+            int top=(image.getHeight()-crop)/2;
+            for (int i=0;i<2;i++) {
+                int start=i*(image.getWidth()-crop);
+                new Canvas(square).drawBitmap(image,new Rect(start,top,start+crop,top+crop),
+                        new Rect(0,0,224,224),new Paint(Paint.FILTER_BITMAP_FLAG));
+                square.getPixels(i==0?left:right,0,224,0,0,224,224);
+            }
         } finally {
             image.recycle();
             square.recycle();
         }
         Map<String,byte[]> cues = new LinkedHashMap<>();
+        for (String asset:new String[]{"indices-clip.json","details-clip.json"})
         try (BufferedReader in = new BufferedReader(
-                new InputStreamReader(c.getAssets().open("indices-clip.json"), "UTF-8"))) {
+                new InputStreamReader(c.getAssets().open(asset), "UTF-8"))) {
             StringBuilder json = new StringBuilder();
             for (String line; (line = in.readLine()) != null;) json.append(line);
             JSONObject data = new JSONObject(json.toString());
@@ -97,6 +109,8 @@ final class VisionLocale {
                 cues.put(key, Base64.decode(data.getString(key), Base64.DEFAULT));
             }
         }
-        return Scene.scores(model(c).getAbsolutePath(), pixels, cues);
+        Map<String,Double> scores=Scene.scores(model(c).getAbsolutePath(),pixels,cues,left,right);
+        Bassin.mesurer(entire,224,224,scores);
+        return scores;
     }
 }

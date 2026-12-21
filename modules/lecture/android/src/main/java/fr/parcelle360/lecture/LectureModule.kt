@@ -52,7 +52,7 @@ class LectureModule : Module() {
     val reduced = Bitmap.createScaledBitmap(bitmap, w, h, true)
     try { reduced.getPixels(pixels, 0, w, 0, 0, w, h) }
     finally { if (reduced !== bitmap) reduced.recycle() }
-    return Ouvertures.detect(model, pixels, w, h)
+    return Ouvertures.detect(model, pixels, w, h).also { Nuance.annoter(pixels, w, h, it) }
   }
 
   private fun analyse(bitmap: Bitmap, preview: Boolean, promise: Promise) {
@@ -136,7 +136,7 @@ class LectureModule : Module() {
     AsyncFunction("photo") { promise: Promise -> pick(photoCode, promise) }
     AsyncFunction("vueRue") { url: String, promise: Promise ->
       Thread {
-        try { analyse(street(url), false, promise) }
+        try { analyse(street(url), appContext.reactContext?.let { VisionLocale.present(it) } == true, promise) }
         catch (e: Exception) { promise.reject("IMAGE", "Vue indisponible", e) }
       }.start()
     }

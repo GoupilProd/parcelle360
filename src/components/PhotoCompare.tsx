@@ -8,6 +8,8 @@ import { proposerFacade, suggestion, type Facade } from '../geo/facade';
 import { ReleveFacade } from './ReleveFacade';
 import { analyserToit, comparerToit } from '../geo/toiture';
 import { comparaisonPhoto, communs } from '../geo/indicesPhoto';
+import { lireDetails, signature, scoresPrincipaux } from '../geo/signature';
+import type { PlanBati } from '../geo/planBati';
 import type { LngLat } from '../geo/geometry';
 import { Button, Card, Note, Source, useUI } from './ui';
 
@@ -20,8 +22,20 @@ const vision = requireOptionalNativeModule<{
   vueRue(url:string): Promise<Reference>;
 }>('LectureDpe');
 
-type Props = { couverture:string[]; secondaire:number|null; point: LngLat|null; album:Album; update:(v:Album)=>void };
-export function PhotoCompare({point,album,update,secondaire,couverture}: Props) {
+async function enrichir(photo:Reference):Promise<Reference> {
+  if (!vision?.indicesVisuels || !photo.jpeg || photo.indice!==undefined) return photo;
+  const scores=await vision.indicesVisuels(photo.jpeg);
+  const principaux=scoresPrincipaux(scores);
+  const indice=indiceScene(principaux), toiture=analyserToit(principaux);
+  const details=lireDetails(scores,indice,!!(toiture.materiau||toiture.silhouette));
+  return {...photo,indice,toiture,details};
+}
+
+type Props = { plan:PlanBati|null; secondaire:number|null; point: LngLat|null; album:Album; update:(v:Album)=>void };
+export function PhotoCompare({point,album,update,secondaire,plan}: Props) {
+  const couverture=plan?.couverture ?? [];
+  const [vue,setVue]=useState<Reference>();
+  const [developpe,setDeveloppe]=useState(false);
   const reference = album.photos[album.position];
   const change = (photo: Reference) => update({...album,
     photos:album.photos.map((v,i)=>i===album.position ? photo : v)});
@@ -40,9 +54,15 @@ export function PhotoCompare({point,album,update,secondaire,couverture}: Props) 
   const [rue,setRue] = useState<Facade>();
   const estimation=suggestion(reference?.facade,rue);
   const [street,setStreet] = useState<PhotoRue|null>(null);
+  const lignes=signature(album.photos,album.position,street && vue?{...vue,facade:rue}:undefined,plan);
   if (!vision?.photo || !vision.vueRue || !point) return null;
   const afficher = (nouvelAlbum:Album) => {
-    setStreet(null);
+    if (!nouvelAlbum.photos.length || !vue) {
+      setStreet(null);
+      setVue(undefined);
+      setRue(undefined);
+    }
+    setDeveloppe(false);
     setErreur('');
     setMessage('');
     update(nouvelAlbum);
@@ -55,12 +75,22 @@ export function PhotoCompare({point,album,update,secondaire,couverture}: Props) 
       if (!ref || !mounted.current) return;
       if (choose) {
         const {ouvertures,...photo}=ref;
-        afficher(choisirPhoto(album,{...photo,facade:proposerFacade(ouvertures)}));
+        let ajout:Reference={...photo,facade:proposerFacade(ouvertures)};
+        let echec=false;
+        if (installe && !album.photos.some(p=>p.jpeg===photo.jpeg)) {
+          setOperation('Analyse locale…');
+          try { ajout=await enrichir(ajout); } catch { echec=true; }
+        }
+        if (!mounted.current) return;
+        afficher(choisirPhoto(album,ajout));
+        if (echec) setErreur('Analyse complémentaire indisponible. Les repères restent accessibles.');
         return;
       }
       setErreur('');
       setMessage('');
       setStreet(null);
+      setVue(undefined);
+      setRue(undefined);
 
       const photo = await photoVers(point);
       if (!mounted.current) return;
@@ -74,12 +104,13 @@ export function PhotoCompare({point,album,update,secondaire,couverture}: Props) 
       if (mounted.current) {
         const facade=proposerFacade(scene.ouvertures);
         setRue(facade);
-        const indices=communs(ref.labels,scene.labels);
-        setMessage(indices.length || !facade || !ref.facade ? comparaisonPhoto(ref.labels,scene.labels) : '');
+        const detail=installe ? await enrichir(scene).catch(()=>scene) : scene;
+        if (!mounted.current) return;
+        setVue({jpeg:'',labels:detail.labels,details:detail.details,toiture:detail.toiture,indice:detail.indice});
       }
     } catch {
       setMessage('Analyse indisponible. Vérifiez les images ou essayez une autre photo.');
-    } finally { if (mounted.current) setBusy(false); }
+    } finally { if (mounted.current) { setBusy(false); setOperation(''); } }
   };
   const analyser = async (retrait=false) => {
     if (!reference || busy || !vision.indicesVisuels || !vision.installerModele || !vision.retirerModele) return;
@@ -91,6 +122,7 @@ export function PhotoCompare({point,album,update,secondaire,couverture}: Props) 
         await vision.retirerModele();
         if (mounted.current) {
           setInstalle(false);
+          if (vue) setVue({jpeg:'',labels:vue.labels});
           update({...album,photos:album.photos.map(({jpeg,labels,facade})=>({jpeg,labels,facade}))});
         }
         return;
@@ -101,9 +133,18 @@ export function PhotoCompare({point,album,update,secondaire,couverture}: Props) 
         if (!mounted.current) return;
         setInstalle(true);
       }
-      setOperation('Analyse sur le téléphone…');
-      const scores = await vision.indicesVisuels(reference.jpeg);
-      if (mounted.current) change({...reference,indice:indiceScene(scores),toiture:analyserToit(scores),confirme:undefined,choix:undefined});
+      const photos=[...album.photos];
+      let erreurs=0;
+      for (let i=0;i<photos.length;i++) {
+        if (!mounted.current) return;
+        if (photos[i].indice!==undefined) continue;
+        setOperation('Analyse locale · '+(i+1)+' / '+photos.length);
+        try { photos[i]=await enrichir(photos[i]); } catch { erreurs++; }
+      }
+      if (mounted.current) {
+        update({...album,photos});
+        if (erreurs) setErreur('Certaines vues n’ont pas pu être analysées.');
+      }
     } catch {
       if (mounted.current) setErreur(retrait ? 'Suppression impossible.' : installe
         ? 'Analyse indisponible sur cet appareil. Vérifiez la mémoire disponible.'
@@ -138,14 +179,23 @@ export function PhotoCompare({point,album,update,secondaire,couverture}: Props) 
         <Text accessibilityRole="link" style={[ui.sub,{textDecorationLine:'underline'}]} onPress={()=>Linking.openURL(street.lien).catch(()=>setMessage('Ouverture impossible.'))}>© {street.auteur || 'Panoramax'} · {street.licence || 'Voir la licence'} ↗</Text>
       </View>}
     </View>}
+    {!!operation && <Text accessibilityLiveRegion="polite" style={ui.sub}>{operation}</Text>}
+    {reference && lignes.length>0 && <View style={{gap:5}}>
+      <Text style={ui.h2}>Signature architecturale</Text>
+      <Source>Hypothèses sur la vue sélectionnée et les équipements de l’album. Gauche et droite se lisent sur la photo.</Source>
+      {lignes.slice(0,developpe?lignes.length:3).map(l=><Text key={l} style={ui.sub}>{l}</Text>)}
+      {lignes.length>3 && <Button variant="secondary" title={developpe?'Réduire':'Voir les autres indices ('+(lignes.length-3)+')'} onPress={()=>setDeveloppe(!developpe)}/>}
+    </View>}
     {reference && street && <View style={busy?{display:'none'}:undefined}>
       <Note>{estimation ?? 'Comparaison automatique incertaine. Vérifiez les repères si nécessaire.'}</Note>
       <ReleveFacade rueReleve={rue} modifier={setRue} key={street.id} jpeg={reference.jpeg} rue={street.thumb}
         annonce={reference.facade} memoriser={facade=>change({...reference,facade})}/>
     </View>}
+    {street && vue && reference && !busy && (communs(reference.labels,vue.labels).length>0 || !rue || !reference.facade) &&
+      <Note>{comparaisonPhoto(reference.labels,vue.labels)}</Note>}
     {!!message && <Note>{message}</Note>}
     <Source>Panoramax peut montrer une maison voisine. Les indices ne modifient pas le classement.</Source>
-    {!operation && (busy || reference) && <Button disabled={busy} title={busy?'Chargement…':'Comparer avec Panoramax'} onPress={()=>compare(false)}/>}
+    {!operation && (busy || reference) && <Button disabled={busy} title={busy?'Chargement…':street?'Actualiser la vue Panoramax':'Comparer avec Panoramax'} onPress={()=>compare(false)}/>}
     {reference && installe !== null && <View style={{gap:7}}>
       <Text style={ui.h2}>Autres indices · optionnel</Text>
       {reference.indice !== undefined && (reference.indice || (!reference.toiture?.materiau && !reference.toiture?.silhouette)) &&
@@ -170,13 +220,12 @@ export function PhotoCompare({point,album,update,secondaire,couverture}: Props) 
             <Button title="Je vois un abri ouvert" variant="secondary" onPress={()=>change({...reference,choix:'ouvert'})}/>
             <Button title="Écarter cet indice" variant="secondary" onPress={()=>change({...reference,choix:'incertain'})}/>
           </>)}
-      {!installe && <Source>Option locale · 89 Mo depuis Hugging Face. Seul le modèle est téléchargé. Android peut vider son cache.</Source>}
+      {!installe && <Source>Option locale · 89 Mo depuis Hugging Face. Après installation, analyse automatique de l’album et des vues Panoramax demandées. Android peut vider son cache.</Source>}
       {!!erreur && <Note>{erreur}</Note>}
-      {!!operation && <Text accessibilityLiveRegion="polite" style={ui.sub}>{operation}</Text>}
-      {!busy && (!installe || reference.indice === undefined) &&
-        <Button title={installe?'Analyser le centre de la photo':'Télécharger et analyser · 89 Mo'} onPress={()=>analyser()}/>}
+      {!busy && (!installe || album.photos.some(p=>p.indice===undefined)) &&
+        <Button title={installe?'Compléter l’analyse de l’album':'Télécharger et analyser · 89 Mo'} onPress={()=>analyser()}/>}
       {installe && !busy && <Button title="Supprimer le modèle de 89 Mo" variant="secondary" onPress={()=>analyser(true)}/>}
-      <Source>Les indices concernent le centre de l’image. Une absence de détection ne permet pas d’exclure un équipement.</Source>
+      <Source>Les côtés sont examinés si un équipement est repéré au centre. Une absence de détection ne permet pas d’exclure un équipement.</Source>
     </View>}
     {!busy && album.photos.length < maximumPhotos && <Button variant="secondary" title={reference?'Ajouter une photo':'Réessayer'} onPress={()=>compare(true)}/>}
     {!busy && reference && <Button variant="secondary" title="Effacer cette photo" onPress={()=>afficher(retirerPhoto(album))}/>}
