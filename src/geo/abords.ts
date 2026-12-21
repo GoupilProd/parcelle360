@@ -7,7 +7,7 @@ const groupes = {
   veget:['bois','pelouse','autre'],
 } as const;
 
-const noms = {
+export const noms = {
   bord_haie:'haie', bord_cloture:'clôture', bord_portail:'portail', bord_muret:'mur en pierre',
   sol_gravier:'chemin en gravier', sol_allee:'allée', sol_trottoir:'trottoir', sol_fosse:'fossé',
   voie_virage:'virage', voie_carrefour:'carrefour', voie_ligne:'voie rectiligne',
@@ -35,7 +35,7 @@ export function lireAbords(scores:Record<string,number>):IndiceAbords[] {
   return retenus;
 }
 
-function relever(p:Reference) {
+export function relever(p:Reference) {
   // Haies et allées sont souvent confondues avec de l’herbe ou un sol dégagé.
   const facade=(p.facade?.reperes.filter(r=>r.rang!=='porte').length??0)>=2;
   const result=new Set<IndiceAbords>(p.abords?.filter(k=>k!=='bord_haie' && k!=='sol_allee' &&
