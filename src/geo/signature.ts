@@ -16,7 +16,7 @@ const familles = {
 
 // Les nouveaux repères ne participent pas aux seuils historiques de scène et de toiture.
 export function scoresPrincipaux(scores:Record<string,number>) {
-  return Object.fromEntries(Object.entries(scores).filter(([k])=>!/^(mur|detail|teinte|gauche|droite|bassin)_/.test(k)));
+  return Object.fromEntries(Object.entries(scores).filter(([k])=>!/^(mur|detail|teinte|gauche|droite|bassin|bord|sol|voie|veget)_/.test(k)));
 }
 
 export function lireDetails(scores:Record<string,number>,indice:IndiceScene|null,toitVisible:boolean):Details {

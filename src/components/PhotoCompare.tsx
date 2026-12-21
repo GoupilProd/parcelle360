@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
+import { voirieProche } from '../api/voirieAbords';
+import { decrireVoirie, type Voirie } from '../geo/voirie';
+import { comparerAbords, lireAbords } from '../geo/abords';
 import { anglesRue } from '../api/panoramax';
 import { batimentsVoisins } from '../api/annonce';
 import type { Parcel } from '../api/cadastre';
@@ -32,7 +35,7 @@ async function enrichir(photo:Reference):Promise<Reference> {
   const principaux=scoresPrincipaux(scores);
   const indice=indiceScene(principaux), toiture=analyserToit(principaux);
   const details=lireDetails(scores,indice,!!(toiture.materiau||toiture.silhouette));
-  return {...photo,indice,toiture,details};
+  return {...photo,indice,toiture,details,abords:lireAbords(scores)};
 }
 
 type Props = { parcel:Parcel; plan:PlanBati|null; secondaire:number|null; point: LngLat|null; album:Album; update:(v:Album)=>void };
@@ -40,6 +43,7 @@ export function PhotoCompare({parcel,point,album,update,secondaire,plan}: Props)
   const couverture=plan?.couverture ?? [];
   const [prises,setPrises]=useState<Prise<Reference>[]>([]);
   const [index,setIndex]=useState(0);
+  const [voirie,setVoirie]=useState<Voirie|null|'erreur'>();
   const [voisins,setVoisins]=useState<RepereVoisin[]|null>();
   const requete=useRef<AbortController|null>(null);
   const street=prises[index]?.photo, vue=prises[index]?.scene, rue=vue?.facade;
@@ -49,6 +53,7 @@ export function PhotoCompare({parcel,point,album,update,secondaire,plan}: Props)
     setPrises([]);
     setIndex(0);
     setVoisins(undefined);
+    setVoirie(undefined);
   };
   const [developpe,setDeveloppe]=useState(false);
   const reference = album.photos[album.position];
@@ -67,6 +72,7 @@ export function PhotoCompare({parcel,point,album,update,secondaire,plan}: Props)
   const [busy, setBusy] = useState(false);
   const [message,setMessage] = useState('');
   const estimation=suggestion(reference?.facade,rue);
+  const abords=reference?comparerAbords(reference,vue,prises.filter((_,i)=>i!==index).map(p=>p.scene)):[];
   const lignes=signature(album.photos,album.position,vue,plan);
   if (!vision?.photo || !vision.vueRue || !point) return null;
   const afficher = (nouvelAlbum:Album) => {
@@ -104,6 +110,9 @@ export function PhotoCompare({parcel,point,album,update,secondaire,plan}: Props)
       const cible=plan?.cible ?? point;
       const ctrl=new AbortController();
       requete.current=ctrl;
+      voirieProche(cible,ctrl.signal).catch(()=>'erreur' as const).then(v=>{
+        if (mounted.current && !ctrl.signal.aborted) setVoirie(v);
+      });
       batimentsVoisins(cible,parcel,ctrl.signal).catch(()=>null).then(v=>{
         if (mounted.current && !ctrl.signal.aborted) setVoisins(v);
       });
@@ -120,7 +129,7 @@ export function PhotoCompare({parcel,point,album,update,secondaire,plan}: Props)
         const scene=await vision.vueRue(photo.thumb);
         const facade=proposerFacade(scene.ouvertures);
         const detail=installe && mounted.current ? await enrichir(scene).catch(()=>scene) : scene;
-        return {jpeg:'',labels:detail.labels,facade,details:detail.details,toiture:detail.toiture,indice:detail.indice};
+        return {jpeg:'',labels:detail.labels,facade,abords:detail.abords,details:detail.details,toiture:detail.toiture,indice:detail.indice};
       },interetVue,()=>mounted.current && !ctrl.signal.aborted,v=>setPrises([v]));
       if (!mounted.current || ctrl.signal.aborted) return;
       setPrises(resultats);
@@ -175,7 +184,7 @@ export function PhotoCompare({parcel,point,album,update,secondaire,plan}: Props)
   };
   if (!reference && !busy && !message) return <>
     <Button title="Choisir une photo de l’annonce" variant="secondary" onPress={()=>compare(true)}/>
-    <Source>Cadrez une seule façade. Les ouvertures sont recherchées automatiquement. Votre photo reste sur le téléphone. La comparaison recherche jusqu’à trois vues Panoramax et le bâti voisin auprès de l’IGN.</Source>
+    <Source>Cadrez une seule façade. Les ouvertures sont recherchées automatiquement. Votre photo reste sur le téléphone. La comparaison recherche jusqu’à trois vues Panoramax ainsi que la voirie et le bâti voisins auprès de l’IGN.</Source>
   </>;
   return <Card style={{gap:9}}>
     <Text style={ui.h2}>Comparaison photo · bêta</Text>
@@ -205,11 +214,19 @@ export function PhotoCompare({parcel,point,album,update,secondaire,plan}: Props)
       </View>}
       <Source>{orientationRue(street)}{prises[index].qualite>=8?' · ouvertures détectées':''}</Source>
     </View>}
-    {(street || voisins!==undefined) && <View style={{gap:6}}>
-      <Text style={ui.h2}>Bâtiments voisins · IGN</Text>
+    {abords.length>0 && <View style={{gap:4}}>
+      <Text style={ui.h2}>Abords possibles</Text>
+      {abords.map(l=><Text key={l} style={ui.sub}>{l}</Text>)}
+      <Source>Les éléments masqués ou hors cadre peuvent manquer.</Source>
+    </View>}
+    {(street || voisins!==undefined || voirie!==undefined) && <View style={{gap:6}}>
+      <Text style={ui.h2}>Environnement à 40 m · IGN</Text>
+      {voirie && voirie!=='erreur' ? <Text style={ui.sub}>{decrireVoirie(voirie)}</Text>
+        : <Source>{voirie===undefined?'Recherche de la voirie…':voirie===null?'Axe routier non identifié.':'Voirie indisponible ou incomplète.'}</Source>}
       {voisins?.length ? <>
+        <Text style={ui.sub}>{voisins.length} bâtiment{voisins.length>1?'s voisins relevés':' voisin relevé'} hors parcelle</Text>
         {contexte(street,voisins).map((ligne,i)=><Text key={voisins[i].id} style={ui.sub}>{ligne}</Text>)}
-        <Source>Jusqu’à trois bâtiments hors parcelle, dans un rayon de 40 m. Positions estimées depuis {plan?.cible?'la maison':'le point de référence'}. Leur visibilité reste à vérifier.</Source>
+        <Source>Trois voisins au maximum sont détaillés. Positions estimées depuis {plan?.cible?'la maison':'le point de référence'}. Leur visibilité reste à vérifier.</Source>
       </> : <Source>{voisins===undefined?'Recherche en cours…':voisins===null?'Données indisponibles ou incomplètes.':'Aucun bâtiment voisin identifié dans les données retenues.'}</Source>}
     </View>}
     {!!operation && <Text accessibilityLiveRegion="polite" style={ui.sub}>{operation}</Text>}
@@ -224,7 +241,7 @@ export function PhotoCompare({parcel,point,album,update,secondaire,plan}: Props)
       <ReleveFacade rueReleve={rue} modifier={setRue} key={street.id} jpeg={reference.jpeg} rue={street.thumb}
         annonce={reference.facade} memoriser={facade=>change({...reference,facade})}/>
     </View>}
-    {street && vue && reference && !busy && (communs(reference.labels,vue.labels).length>0 || !rue || !reference.facade) &&
+    {street && vue && reference && !busy && (communs(reference.labels,vue.labels).length>0 || (!abords.length && (!rue || !reference.facade))) &&
       <Note>{comparaisonPhoto(reference.labels,vue.labels)}</Note>}
     {!!message && <Note>{message}</Note>}
     <Source>La comparaison utilise les coordonnées du bien auprès de Panoramax et de l’IGN. Panoramax peut montrer une maison voisine. Les indices ne modifient pas le classement.</Source>
