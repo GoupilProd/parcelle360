@@ -98,7 +98,7 @@ final class VisionLocale {
             square.recycle();
         }
         Map<String,byte[]> cues = new LinkedHashMap<>();
-        for (String asset:new String[]{"indices-clip.json","details-clip.json"})
+        for (String asset:new String[]{"indices-clip.json","details-clip.json","abords-clip.json"})
         try (BufferedReader in = new BufferedReader(
                 new InputStreamReader(c.getAssets().open(asset), "UTF-8"))) {
             StringBuilder json = new StringBuilder();

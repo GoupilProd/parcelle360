@@ -25,7 +25,7 @@ public class Signature {
     public static void main(String[] args) throws Exception {
         Map<String,byte[]> cues = new LinkedHashMap<>();
         var assets = Path.of(args[1]);
-        for (String file:new String[]{"indices-clip.json","details-clip.json"}) {
+        for (String file:new String[]{"indices-clip.json","details-clip.json","abords-clip.json"}) {
             var data = new JSONObject(Files.readString(assets.resolve(file)));
             for (String key:data.keySet()) cues.put(key,Base64.getDecoder().decode(data.getString(key)));
         }
