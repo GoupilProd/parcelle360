@@ -2,6 +2,7 @@ type Geometry = GeoJSON.Polygon | GeoJSON.MultiPolygon;
 type Point = [number, number];
 type Forme = 'rectangle' | 'L' | 'U';
 export type PlanBati = {
+  cible?: [number,number];
   vue: ReturnType<typeof vuePlan>;
   forme: Forme | null;
   couverture: string[];
