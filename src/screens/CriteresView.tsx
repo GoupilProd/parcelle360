@@ -116,7 +116,7 @@ export function CriteresView({ onShowOnMap }: Props) {
                 }}
               >
                 <Text style={{ fontSize: 15, color: colors.text }}>{s.label}</Text>
-                <Text style={{ fontSize: 12, color: colors.textMuted }}>{s.detail}</Text>
+                <Text style={{ fontSize: 15, color: colors.textMuted }}>{s.detail}</Text>
               </Pressable>
             ))}
           </>
@@ -164,7 +164,7 @@ export function CriteresView({ onShowOnMap }: Props) {
           <Text style={ui.h2}>
             {result.ventes.length} vente{result.ventes.length > 1 ? 's' : ''} correspondante{result.ventes.length > 1 ? 's' : ''}
           </Text>
-          <Text style={{ fontSize: 13, color: colors.textMuted }}>{resumeCriteres(result.criteres)}</Text>
+          <Text style={{ fontSize: 15, color: colors.textMuted }}>{resumeCriteres(result.criteres)}</Text>
           {alerteCreee ? (
             <Note>Alerte enregistrée. Retrouvez-la dans Plus → Mes alertes.</Note>
           ) : (
@@ -190,13 +190,13 @@ export function CriteresView({ onShowOnMap }: Props) {
             >
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={{ fontSize: 15, fontWeight: '600', color: colors.text }}>{descVente(v)}</Text>
-                <Text style={{ fontSize: 13, color: colors.textMuted }} numberOfLines={1}>
+                <Text style={{ fontSize: 15, color: colors.textMuted }} numberOfLines={1}>
                   {v.adresse || v.commune}
                 </Text>
               </View>
               <View style={{ alignItems: 'flex-end', gap: 2 }}>
                 <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>{formatEuros(v.valeur)}</Text>
-                <Text style={{ fontSize: 13, color: colors.textMuted }}>{formatMois(v.date)}</Text>
+                <Text style={{ fontSize: 15, color: colors.textMuted }}>{formatMois(v.date)}</Text>
               </View>
             </Pressable>
           ))}
@@ -252,7 +252,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   suggestion: { paddingVertical: 8, gap: 2, borderTopWidth: 1, borderTopColor: colors.border },
   grid: { flexDirection: 'row', gap: 10 },
   field: { flex: 1, gap: 6, minWidth: 0 },
-  label: { fontSize: 13, fontWeight: '600', color: colors.text },
+  label: { fontSize: 15, fontWeight: '600', color: colors.text },
   segment: { flexDirection: 'row', gap: 8 },
   segBtn: { flex: 1, minHeight: 46, borderRadius: 8, borderWidth: 2, borderColor: colors.borderStrong, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   segOn: { backgroundColor: colors.primary },

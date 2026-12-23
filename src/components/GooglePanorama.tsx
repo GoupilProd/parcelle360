@@ -89,5 +89,5 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   title: { flex: 1, fontSize: 18, fontWeight: '700', color: colors.text },
   action: { textAlign: 'center', paddingVertical: 13, minHeight: 48, color: colors.primary, fontWeight: '700', fontSize: 15 },
   loading: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.surfaceAlt },
-  text: { fontSize: 13, color: colors.textMuted },
+  text: { fontSize: 15, color: colors.textMuted },
 });

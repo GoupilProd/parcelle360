@@ -8,9 +8,9 @@ export function repartition(criteres: Critere[]) {
 
 export function resumeCriteres(criteres: Critere[]) {
   const { ok, differents, inconnus } = repartition(criteres);
-  const total = ok + differents;
-  if (!total) return 'Données insuffisantes';
-  return `${ok} sur ${total}${inconnus ? `, ${inconnus} inconnu${inconnus > 1 ? 's' : ''}` : ''}`;
+  if (!ok && !differents) return 'Données insuffisantes';
+  const dire = (n: number, mot: string) => (n ? `${n} ${mot}${n > 1 ? 's' : ''}` : null);
+  return [dire(ok, 'compatible'), dire(differents, 'différent'), dire(inconnus, 'inconnu')].filter(Boolean).join(', ');
 }
 
 type Mesures = {
@@ -29,9 +29,9 @@ export function lignesComparaison(a: Annonce, c: Mesures): Ligne[] {
   const lignes: [string, string, string | null, string | null][] = [
     ['Terrain', 'Surface du terrain', nombre(a.terrain, ' m²'), nombre(c.terrain, ' m²')],
     ['Habitable', 'Surface habitable', nombre(a.habitable, ' m²'), nombre(l?.habitable, ' m²')],
-    ['DPE', 'Classe énergie', a.dpe ?? null, l?.dpe ?? null],
+    ['Lettre énergie', 'Classe énergie', a.dpe ?? null, l?.dpe ?? null],
     ['Énergie', 'Énergie primaire', nombre(a.kwh), nombre(l?.kwh)],
-    ['GES', 'Classe climat', a.ges ?? null, l?.ges ?? null],
+    ['Lettre climat', 'Classe climat', a.ges ?? null, l?.ges ?? null],
     ['Émissions', 'Émissions', nombre(a.co2), nombre(l?.co2)],
     ['Date du DPE', 'Date du DPE', date(a.dateDpe), date(l?.dateDpe)],
   ];

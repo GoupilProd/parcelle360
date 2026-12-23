@@ -8,10 +8,10 @@ const annonce = { type: 'maison', terrain: 480, habitable: 128, dpe: 'D', ges: n
 test('les données absentes restent inconnues et ne comptent pas comme un écart', () => {
   const criteres = [k('Surface du terrain', 'proche'), k('Surface habitable', 'inconnu'), k('Classe énergie', 'a_verifier')];
   assert.deepEqual(repartition(criteres), { ok: 1, differents: 1, inconnus: 1 });
-  assert.equal(resumeCriteres(criteres), '1 sur 2, 1 inconnu');
+  assert.equal(resumeCriteres(criteres), '1 compatible, 1 différent, 1 inconnu');
   assert.equal(resumeCriteres([k('x', 'inconnu')]), 'Données insuffisantes');
   const lignes = lignesComparaison(annonce, { terrain: 473, bati: null, logement: null, criteres });
-  assert.deepEqual(lignes.map((l) => l.nom), ['Terrain', 'Habitable', 'DPE', 'Énergie']);
+  assert.deepEqual(lignes.map((l) => l.nom), ['Terrain', 'Habitable', 'Lettre énergie', 'Énergie']);
   assert.equal(lignes[1].valeur, null);
   assert.equal(lignes[3].etat, 'inconnu');
 });

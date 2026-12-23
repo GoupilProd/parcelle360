@@ -158,7 +158,7 @@ function PlacementCard({parcel,data}:{parcel:Parcel;data:ParcelData|null}){
     <Text style={ui.h2}>Implantation indicative</Text>
     <Text style={ui.sub}>Rectangle à l’échelle. Ajustez ses dimensions et sa position avec les commandes.</Text>
     <View style={{alignItems:'center'}}>
-      <Text style={{fontWeight:'700',color:colors.primary,fontSize:12,marginBottom:4}}>↑ NORD</Text>
+      <Text style={{fontWeight:'700',color:colors.primary,fontSize:15,marginBottom:4}}>↑ NORD</Text>
       <ParcelShape parcel={parcel.geometry} width={chartWidth} height={220} padding={16} shapes={[
         ...(buildings??[]).map(b=>({geometry:b.geometry,fill:colors.built,opacity:0.8})),
         {geometry:placement.geometry,fill:conflict?colors.danger:colors.accent,stroke:conflict?colors.danger:colors.primary,strokeWidth:2,opacity:.85}

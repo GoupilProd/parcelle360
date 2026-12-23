@@ -88,7 +88,7 @@ function AlerteCard({ a, onShowOnMap }: { a: Alerte; onShowOnMap: (p: Place) => 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>{a.lieu.label}</Text>
-          <Text style={{ fontSize: 13, color: colors.textMuted }}>
+          <Text style={{ fontSize: 15, color: colors.textMuted }}>
             {resumeCriteres(a.criteres)} · {a.rayon >= 1000 ? `${String(a.rayon / 1000).replace('.', ',')} km` : `${a.rayon} m`}
           </Text>
         </View>
@@ -108,7 +108,7 @@ function AlerteCard({ a, onShowOnMap }: { a: Alerte; onShowOnMap: (p: Place) => 
           {a.derniereVerif ? <Text style={{ fontWeight: '400', color: colors.textMuted }}> · vérifié le {new Date(a.derniereVerif).toLocaleDateString('fr-FR')}</Text> : null}
         </Text>
       ) : (
-        <Text style={{ fontSize: 13, color: colors.textMuted }}>En pause</Text>
+        <Text style={{ fontSize: 15, color: colors.textMuted }}>En pause</Text>
       )}
       {nb > 0 && !open && <Button title="Voir les nouvelles ventes" onPress={voir} />}
       {open && busy && <Loading label="Chargement…" />}
@@ -122,11 +122,11 @@ function AlerteCard({ a, onShowOnMap }: { a: Alerte; onShowOnMap: (p: Place) => 
           >
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text }}>{descVente(v)}</Text>
-              <Text style={{ fontSize: 12, color: colors.textMuted }} numberOfLines={1}>{v.adresse || v.commune}</Text>
+              <Text style={{ fontSize: 15, color: colors.textMuted }} numberOfLines={1}>{v.adresse || v.commune}</Text>
             </View>
             <View style={{ alignItems: 'flex-end' }}>
               <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }}>{formatEuros(v.valeur)}</Text>
-              <Text style={{ fontSize: 12, color: colors.textMuted }}>{formatMois(v.date)}</Text>
+              <Text style={{ fontSize: 15, color: colors.textMuted }}>{formatMois(v.date)}</Text>
             </View>
           </Pressable>
         ))}

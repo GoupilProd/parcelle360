@@ -54,6 +54,6 @@ export function PlanHeritage({ parcel }: { parcel: Parcel }) {
         labels={[...labels,...(center ? [{at:center,text:parcelLabel(parcel),bold:true,color:c.text}] : [])]} />}
       <Text style={{position:'absolute',top:8,left:9,padding:4,color:c.text,backgroundColor:c.bg,fontWeight:'700'}}>↑ N</Text>
     </View>
-    <Text style={{fontSize:11,color:c.textMuted}}>IGN · Parcellaire Express et BD TOPO{missing ? ' · Plan partiel' : ''}</Text>
+    <Text style={{fontSize:13,color:c.textMuted}}>IGN · Parcellaire Express et BD TOPO{missing ? ' · Plan partiel' : ''}</Text>
   </View>;
 }

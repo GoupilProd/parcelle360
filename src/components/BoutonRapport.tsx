@@ -30,7 +30,7 @@ export function BoutonRapport({ parcel, data, ces }: { parcel: Parcel; data: Par
           }
         }}
       />
-      {error && <Text style={{ color: colors.danger, fontSize: 13 }}>{error}</Text>}
+      {error && <Text style={{ color: colors.danger, fontSize: 15 }}>{error}</Text>}
     </>
   );
 }

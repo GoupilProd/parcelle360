@@ -62,7 +62,7 @@ export function ReliefTab({ parcel }: { parcel: Parcel }) {
               Trop peu de points valides pour estimer le dénivelé de ce terrain.
             </Text>
           )}
-          <Text style={{ color: colors.heroMuted, fontSize: 13 }}>{relief.validPoints} points valides sur {plan.points.length} interrogés</Text>
+          <Text style={{ color: colors.heroMuted, fontSize: 15 }}>{relief.validPoints} points valides sur {plan.points.length} interrogés</Text>
         </Card>
       )}
       {relief?.partial && (

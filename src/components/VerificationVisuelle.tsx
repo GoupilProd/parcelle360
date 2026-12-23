@@ -61,5 +61,5 @@ export function VerificationVisuelle({ point, annonceDisponible, onOuvrirAnnonce
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
   question: {fontSize: 15, fontWeight: '700', color: colors.text},
-  small: {fontSize: 12, lineHeight: 17, color: colors.textMuted},
+  small: {fontSize: 15, lineHeight: 21, color: colors.textMuted},
 });

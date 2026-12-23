@@ -41,6 +41,7 @@ type Props = {
   focus: MapFocus | null;
   measureRequest: number;
   onSelectParcel: (p: Parcel | null) => void;
+  onRetourPistes?: () => void;
   onOpenFiche: () => void;
   onOpenSearch: () => void;
 };
@@ -63,7 +64,7 @@ const SWATCHES: Partial<Record<CalqueId, string>> = {
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 type Loaded = { box: Bounds; fills: GeoJSON.FeatureCollection; labels: GeoJSON.FeatureCollection };
 
-export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel, onOpenFiche, onOpenSearch }: Props) {
+export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel, onRetourPistes, onOpenFiche, onOpenSearch }: Props) {
   const { colors, shadow, mode } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
@@ -298,7 +299,7 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
         mapStyle={BASE_STYLE}
         logo={false}
         compass
-        compassPosition={{ top: insets.top + 205, left: 14 }}
+        compassPosition={{ top: insets.top + 145, left: 14 }}
         attributionPosition={{ bottom: 8, left: 8 }}
         onPress={(e) => onPress(e.nativeEvent.lngLat)}
         onRegionDidChange={(e) => {
@@ -426,17 +427,14 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
 
       {/* Barre de recherche + couches */}
       <View style={[styles.top, { top: insets.top + 10 }]} pointerEvents="box-none">
-        <View style={[styles.brand, shadow]}>
-          <Logo size={36}/>
-          <Text style={styles.wordmark} accessibilityRole="header">Parcelle<Text style={{color:colors.primary}}>360</Text></Text>
+        <View style={[styles.search, shadow]}>
+          <Pressable style={styles.searchZone} onPress={onOpenSearch} accessibilityRole="search" accessibilityLabel="Rechercher une adresse ou une parcelle">
+            <Logo size={32}/>
+            <Text style={styles.searchText} numberOfLines={1}>Adresse, parcelle…</Text>
+            <IconSearch size={22} />
+          </Pressable>
           <ThemeToggle />
         </View>
-        <Pressable style={[styles.search, shadow]} onPress={onOpenSearch} accessibilityRole="search" accessibilityLabel="Rechercher une adresse ou une parcelle">
-          <Text style={styles.searchText}>Adresse, commune, parcelle…</Text>
-          <View style={styles.searchIcon}>
-            <IconSearch />
-          </View>
-        </Pressable>
         <View style={styles.layerRow}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingRight: 4 }} style={{ flex: 1 }}>
           <Chip label="Plan" on={base === 'plan'} onPress={() => setBase('plan')} />
@@ -475,7 +473,7 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
       </View>
 
       {/* Outils */}
-      {!showLayers && <View style={[styles.tools, shadow, { top: insets.top + 192 }]}>
+      {!showLayers && <View style={[styles.tools, shadow, { top: insets.top + 128 }]}>
         <Pressable
           style={[styles.toolBtn, measuring && { backgroundColor: colors.blue }]}
           onPress={() => {
@@ -493,7 +491,7 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
       </View>}
 
       {!showLayers && (busy || toast || calqueHint || (!parcel && !measuring && zoom < MIN_PARCEL_ZOOM)) && (
-        <View style={[styles.toast, shadow, { top: insets.top + 192 }]} pointerEvents="none">
+        <View style={[styles.toast, shadow, { top: insets.top + 128 }]} pointerEvents="none">
           {busy ? (
             <Loading label="Recherche de la parcelle…" />
           ) : (
@@ -545,13 +543,13 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
             <Text style={styles.measureValue}>{measureValue}</Text>
-            <Text style={{ color: colors.textMuted, fontSize: 13 }}>{measureSub}</Text>
+            <Text style={{ color: colors.textMuted, fontSize: 15 }}>{measureSub}</Text>
           </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Button variant="secondary" title="Annuler le point" style={{ flex: 1, height: 44 }} onPress={() => setPoints((p) => p.slice(0, -1))} disabled={!points.length} />
             <Button variant="secondary" title="Tout effacer" style={{ flex: 1, height: 44 }} onPress={() => setPoints([])} disabled={!points.length} />
           </View>
-          <Text style={{ color: colors.textMuted, fontSize: 13 }}>Touchez la carte pour poser des points.</Text>
+          <Text style={{ color: colors.textMuted, fontSize: 15 }}>Touchez la carte pour poser des points.</Text>
           <Text style={styles.attribution}>{ATTRIBUTION}</Text>
         </View>
       ) : parcel ? (
@@ -559,8 +557,8 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
           <View style={styles.sheetHead}>
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={styles.title} numberOfLines={1}>Parcelle {parcelLabel(parcel)}</Text>
-              {title !== parcel.communeName && <Text style={{color:colors.textMuted,fontSize:13}} numberOfLines={1}>{title}</Text>}
-              <Text style={{ color: colors.textMuted, fontSize: 13 }}>
+              {title !== parcel.communeName && title !== `Parcelle ${parcelLabel(parcel)}` && <Text style={{color:colors.textMuted,fontSize:15}} numberOfLines={1}>{title}</Text>}
+              <Text style={{ color: colors.textMuted, fontSize: 15 }}>
                 {parcel.communeName}
                 {zoneLabel}
               </Text>
@@ -581,7 +579,10 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
             <Kpi label="Bâti" value={built === null ? '…' : formatM2(built)} tone="built" />
             <Kpi label="Libre" value={built === null ? '…' : formatM2(Math.max(0, terrain - built))} tone="green" />
           </View>
-          <Button title="Voir la fiche" onPress={onOpenFiche} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {onRetourPistes && <Button title="Revenir aux pistes" variant="secondary" style={{ flex: 1 }} onPress={onRetourPistes} />}
+            <Button title="Voir la fiche" style={{ flex: 1 }} onPress={onOpenFiche} />
+          </View>
           <Text style={styles.attribution}>{ATTRIBUTION}</Text>
         </View>
       ) : null}
@@ -608,9 +609,7 @@ function Chip({ label, on, onPress, swatch }: { label: string; on: boolean; onPr
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
   top: { position: 'absolute', left: 14, right: 14, gap: 8 },
-  brand: { flexDirection:'row', alignItems:'center', gap:10, paddingHorizontal:10, paddingVertical:6, borderRadius:8, borderWidth:2, borderColor:colors.borderStrong, backgroundColor:colors.surface },
-  wordmark: { flex:1, color:colors.text, fontSize:24, fontWeight:'800', letterSpacing:-.4 },
-  attribution: {color:colors.textMuted,fontSize:10,textAlign:'center'},
+  attribution: {color:colors.textMuted,fontSize:13,textAlign:'center'},
   search: {
     height: 52,
     borderRadius: 8,
@@ -621,24 +620,24 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingLeft: 10,
-    paddingRight: 8,
+    paddingRight: 4,
   },
+  searchZone: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10 },
   searchText: { flex: 1, color: colors.textMuted, fontSize: 17 },
-  searchIcon: { width: 38, height: 38, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   layerRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   layerPanel: { backgroundColor: colors.surface, borderRadius: 8, padding: 12, gap: 10, borderColor: colors.borderStrong, borderWidth: 2 },
   layerTitle: { color: colors.text, fontSize: 14, fontWeight: '700' },
   chip: {
     minHeight: 44,
     paddingVertical: 8,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     borderRadius: 8,
     backgroundColor: colors.surface,
     borderWidth: 2,
     borderColor: colors.border,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 5,
   },
   chipText: { fontSize: 16, fontWeight: '600', color: colors.text },
   tools: { position: 'absolute', right: 14, backgroundColor: colors.surface, borderRadius: 8, borderWidth: 2, borderColor: colors.borderStrong, overflow: 'hidden' },
@@ -680,10 +679,10 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   segOn: { backgroundColor: colors.primary },
   segText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
   legend: { position: 'absolute', left: 12, right: 12, bottom: 30, backgroundColor: colors.surface, borderRadius: 8, padding: 12, gap: 8 },
-  legendTitle: { fontSize: 12, fontWeight: '700', color: colors.textSoft },
+  legendTitle: { fontSize: 15, fontWeight: '700', color: colors.textSoft },
   legendRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 4 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   swatch: { width: 12, height: 12, borderRadius: 3 },
-  legendText: { fontSize: 12, color: colors.text },
+  legendText: { fontSize: 15, color: colors.text },
   measureValue: { fontFamily: chiffres, fontSize: 46, fontWeight: '800', color: colors.text },
 });

@@ -113,7 +113,7 @@ export function EstimationScreen({ parcel, data }: Props) {
                 }}
               >
                 <Text style={{ fontSize: 15, color: colors.text }}>{s.label}</Text>
-                <Text style={{ fontSize: 12, color: colors.textMuted }}>{s.detail}</Text>
+                <Text style={{ fontSize: 15, color: colors.textMuted }}>{s.detail}</Text>
               </Pressable>
             ))}
             {parcel && data && (
@@ -171,13 +171,13 @@ export function EstimationScreen({ parcel, data }: Props) {
               ) : (
                 <Text style={{ color: colors.onHero, fontSize: 16 }}>{result.r.couverture?.complete === false ? 'Données partielles : estimation non disponible.' : stat.nombre < 5 ? 'Moins de 5 ventes comparables : estimation insuffisamment fiable.' : 'Indiquez une surface valide pour obtenir un prix.'}</Text>
               )}
-              <Text style={{ color: colors.heroMuted, fontSize: 13, lineHeight: 19 }}>
+              <Text style={{ color: colors.heroMuted, fontSize: 15, lineHeight: 21 }}>
                 Prix médian {stat.medianeM2.toLocaleString('fr-FR')} €/m² (de {stat.bas.toLocaleString('fr-FR')} à{' '}
                 {stat.haut.toLocaleString('fr-FR')} €/m² pour la moitié des ventes), calculé sur {stat.nombre} ventes à moins de{' '}
                 {result.rayon >= 1000 ? `${result.rayon / 1000} km` : `${result.rayon} m`} depuis {new Date().getFullYear() - 5}.
               </Text>
               {stat.nombre < 8 && (
-                <Text style={{ color: colors.heroMuted, fontSize: 13 }}>Peu de ventes comparables : estimation fragile.</Text>
+                <Text style={{ color: colors.heroMuted, fontSize: 15 }}>Peu de ventes comparables : estimation fragile.</Text>
               )}
             </Card>
           ) : (

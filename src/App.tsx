@@ -21,6 +21,7 @@ import { FavoritesScreen } from './screens/FavoritesScreen';
 import { MoreScreen } from './screens/InfoScreens';
 import { EstimationScreen } from './screens/EstimationScreen';
 import { IconEuro, IconMap, IconMore, IconSearch, IconHeart } from './components/icons';
+import { RetourProvider, retourEcran, usePileRetour } from './state/retour';
 import { type Palette } from './theme';
 import { ThemeProvider, useTheme, useThemedStyles } from './ThemeProvider';
 
@@ -50,12 +51,18 @@ function Root() {
   const [overlay, setOverlay] = useState<Overlay>(null);
   const panelScroll = useScrollSlot();
   const overlayScroll = useScrollSlot();
-  const barGestures = useBarGestures(overlay ? overlayScroll : panelScroll);
   const [parcel, setParcel] = useState<Parcel | null>(null);
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const [measureRequest, setMeasureRequest] = useState(0);
   const [ces, setCes] = useState<number | null>(null);
   const [searchMode, setSearchMode] = useState<'lieu' | 'ventes' | 'annonce'>('lieu');
+  const annonceScroll = useScrollSlot();
+  const barGestures = useBarGestures(overlay ? overlayScroll : tab === 'recherche' && searchMode === 'annonce' ? annonceScroll : panelScroll);
+  const pileRetour = usePileRetour();
+  // Parcelle ouverte depuis une recherche par annonce : la carte propose d'y revenir.
+  const [pisteOuverte, setPisteOuverte] = useState<string | null>(null);
+  const [rechercheVue, setRechercheVue] = useState(false);
+  if (tab === 'recherche' && !rechercheVue) setRechercheVue(true);
   const [sharedUrl, setSharedUrl] = useState<string | null>(null);
   const incoming = useIncomingShare();
 
@@ -77,6 +84,8 @@ function Root() {
   const [plusPage, setPlusPage] = useState<'menu' | 'alertes' | 'assistant'>('menu');
   const { nouvellesTotal } = useAlertes();
   const data = useParcelData(parcel);
+  const depuisPistes = !!parcel && parcel.idu === pisteOuverte;
+  const revenirPistes = () => { setOverlay(null); setSearchMode('annonce'); setTab('recherche'); };
 
   const showParcel = (p: Parcel) => {
     setParcel(p);
@@ -92,12 +101,14 @@ function Root() {
       if (tab === 'plus' && plusPage !== 'menu') return setPlusPage('menu'), true;
       if (tab === 'favoris' && favPage !== 'liste') return setFavPage('liste'), true;
       if (overlay === 'fiche') return setOverlay(null), true;
+      if (tab === 'recherche' && retourEcran(pileRetour)) return true;
       if (tab !== 'carte') return setTab('carte'), true;
+      if (parcel && parcel.idu === pisteOuverte) return setSearchMode('annonce'), setTab('recherche'), true;
       if (parcel) return setParcel(null), true;
       return false;
     });
     return () => sub.remove();
-  }, [overlay, tab, parcel, plusPage, favPage]);
+  }, [overlay, tab, parcel, plusPage, favPage, pileRetour, pisteOuverte]);
 
   const split = width >= 1000 && (tab !== 'carte' || overlay !== null);
   const panelWidth = split ? Math.max(440, Math.min(640, width * .43)) : width;
@@ -114,6 +125,7 @@ function Root() {
           focus={focus}
           measureRequest={measureRequest}
           onSelectParcel={(p) => { setParcel(p); if (overlay) setOverlay(null); }}
+          onRetourPistes={depuisPistes ? revenirPistes : undefined}
           onOpenFiche={() => setOverlay('fiche')}
           onOpenSearch={() => {
             setOverlay(null);
@@ -122,27 +134,37 @@ function Root() {
           }}
         />
         </View>
-        {tab !== 'carte' && (
+        {(tab === 'recherche' || rechercheVue) && (
           <ScrollSlot.Provider value={panelScroll}>
-          <View style={panelStyle}>
-            {tab === 'recherche' && (
+          <RetourProvider value={pileRetour}>
+          {/* Reste monté : une recherche par annonce n'est pas perdue en changeant d'onglet */}
+          <View style={[panelStyle, tab !== 'recherche' && { display: 'none' }]}>
               <SearchScreen
-                key={searchMode + shareNumber}
-                initialMode={searchMode}
+                actif={tab === 'recherche'}
+                mode={searchMode}
+                onMode={setSearchMode}
+                annonceScroll={annonceScroll}
+                numeroPartage={shareNumber}
                 sharedUrl={sharedUrl}
                 onSharedHandled={() => {
                   setSharedUrl(null);
                   incoming.clearSharedPayloads();
                 }}
                 onClose={() => setTab('carte')}
-                onPickParcel={showParcel}
+                onPickParcel={(p) => { setPisteOuverte(searchMode === 'annonce' ? p.idu : null); showParcel(p); }}
                 onPickPlace={(pl) => {
                   setTab('carte');
                   setParcel(null);
                   setFocus({ key: Date.now(), center: pl.center, zoom: pl.kind === 'municipality' ? 14 : 18 });
                 }}
               />
-            )}
+          </View>
+          </RetourProvider>
+          </ScrollSlot.Provider>
+        )}
+        {tab !== 'carte' && tab !== 'recherche' && (
+          <ScrollSlot.Provider value={panelScroll}>
+          <View style={panelStyle}>
             {tab === 'estimation' && <EstimationScreen parcel={parcel} data={data} />}
             {tab === 'favoris' && favPage === 'liste' && <FavoritesScreen onOpen={showParcel} onComparer={() => setFavPage('comparer')} />}
             {tab === 'favoris' && favPage === 'comparer' && (

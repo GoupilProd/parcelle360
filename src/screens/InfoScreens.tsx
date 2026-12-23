@@ -79,7 +79,7 @@ export function MoreScreen({ alertesNouvelles, onAlertes, onAssistant }: MorePro
           touchez « Me localiser ». Aucun nom de propriétaire n’est affiché.
         </Text>
       </Card>
-      <Text style={{ textAlign: 'center', color: colors.textMuted, fontSize: 12 }}>parcelle360 · version {Constants.expoConfig?.version ?? '1.0.0'}</Text>
+      <Text style={{ textAlign: 'center', color: colors.textMuted, fontSize: 15 }}>parcelle360 · version {Constants.expoConfig?.version ?? '1.0.0'}</Text>
     </ScrollView>
   );
 }
@@ -98,7 +98,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     minHeight: 60,
   },
   t: { fontSize: 16, fontWeight: '700', color: colors.text },
-  d: { fontSize: 13, color: colors.textMuted },
+  d: { fontSize: 15, color: colors.textMuted },
   badge: { minWidth: 26, height: 26, borderRadius: 8, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 },
-  badgeText: { color: colors.onPrimary, fontWeight: '800', fontSize: 13 },
+  badgeText: { color: colors.onPrimary, fontWeight: '800', fontSize: 15 },
 });

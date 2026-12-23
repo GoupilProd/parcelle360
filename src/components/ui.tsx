@@ -164,7 +164,7 @@ const makeUI = (colors: Palette) => StyleSheet.create({
   },
   rowK: { fontSize: 16, color: colors.textMuted, flexShrink: 1 },
   rowV: { fontSize: 16, fontWeight: '700', color: colors.text, textAlign: 'right', flexShrink: 1 },
-  source: { fontSize: 13, lineHeight: 18, color: colors.textMuted },
+  source: { fontSize: 15, lineHeight: 21, color: colors.textMuted },
 });
 
 

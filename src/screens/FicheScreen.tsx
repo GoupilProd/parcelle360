@@ -205,7 +205,7 @@ function OverviewItems({data,openTab}:{data:ParcelData|null;openTab:(tab:Tab)=>v
       <View style={{flex:1,gap:3}}>
         <Text style={ui.h2}>{row.name}</Text>
         <Text style={ui.sub}>{row.detail}</Text>
-        <Text style={{color:colors.primary,fontSize:13,fontWeight:'700'}}>{row.value}</Text>
+        <Text style={{color:colors.primary,fontSize:15,fontWeight:'700'}}>{row.value}</Text>
       </View>
       <Text style={{color:colors.primary,fontSize:24,fontWeight:'600'}}>›</Text>
     </Pressable>)}
@@ -256,7 +256,7 @@ function PotentielTab({
       <Card>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <Text style={ui.h2}>Occupation du terrain</Text>
-          <Text style={{ color: colors.textMuted, fontSize: 13 }}>{formatM2(terrain)}</Text>
+          <Text style={{ color: colors.textMuted, fontSize: 15 }}>{formatM2(terrain)}</Text>
         </View>
         <View style={styles.bar}>
           <View style={{ flex: Math.max(p.batiPct, 0.001), backgroundColor: colors.built }} />
@@ -267,7 +267,7 @@ function PotentielTab({
           <Kpi label="Surface libre" value={`${formatM2(p.libreM2)} · ${100 - builtPct} %`} tone="green" />
         </View>
         {buildings.length > 0 && (
-          <Text style={{ color: colors.textMuted, fontSize: 13 }}>
+          <Text style={{ color: colors.textMuted, fontSize: 15 }}>
             {buildings.length} bâtiment{buildings.length > 1 ? 's' : ''}
             {maxH > 0 ? ` · hauteur max ${maxH.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} m` : ''}
           </Text>
@@ -283,14 +283,14 @@ function PotentielTab({
           <Text style={{ color: colors.onBuildable, fontFamily: chiffres, fontSize: 60, lineHeight: 64, fontWeight: '800' }}>{p.empriseRestanteM2 == null ? 'Non déterminée' : '≈ ' + formatM2(p.empriseRestanteM2)}</Text>
           {p.empriseRestanteM2 != null && <Text style={{ color: colors.onBuildable, fontSize: 14 }}>de surface au sol supplémentaire</Text>}
         </View>
-        <Text style={{ color: colors.onBuildable, fontSize: 13, lineHeight: 19 }}>{p.explication}</Text>
+        <Text style={{ color: colors.onBuildable, fontSize: 15, lineHeight: 21 }}>{p.explication}</Text>
         <Pressable style={styles.simToggle} accessibilityRole="button" accessibilityState={{ expanded: showSimulation }} onPress={() => setShowSimulation(v => !v)}>
           <Text style={{ color: colors.onBuildable, fontSize: 14, fontWeight: '700' }}>{showSimulation ? 'Masquer les réglages −' : 'Modifier mon hypothèse +'}</Text>
         </Pressable>
         {showSimulation && (ces == null ? (
           <Button title="Essayer avec 40 %" variant="secondary" onPress={() => setCes(0.4)} />
         ) : <View style={styles.cesRow}>
-          <Text style={{ color: colors.onBuildable, fontSize: 13, flex: 1 }}>Part du terrain occupable par des bâtiments</Text>
+          <Text style={{ color: colors.onBuildable, fontSize: 15, flex: 1 }}>Part du terrain occupable par des bâtiments</Text>
           <Pressable style={styles.cesBtn} onPress={() => setCes(Math.max(0, Math.round((ces - 0.05) * 100) / 100))} accessibilityLabel="Diminuer l'emprise">
             <Text style={styles.cesBtnText}>−</Text>
           </Pressable>
@@ -370,15 +370,15 @@ function UrbaTab({ data }: { data: ParcelData | null }) {
   return (
     <>
       <View style={styles.zoneBox}>
-        <Text style={{ fontSize: 12, fontWeight: '700', color: colors.primary }}>ZONE DU DOCUMENT D’URBANISME</Text>
+        <Text style={{ fontSize: 15, fontWeight: '700', color: colors.primary }}>ZONE DU DOCUMENT D’URBANISME</Text>
         {z.status === 'zone' ? (
           <>
             <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text }}>
               {z.libelle}
               {z.type ? ` : ${ZONE_TYPE_LABEL[z.type].toLowerCase()}` : ''}
             </Text>
-            {z.libelleLong ? <Text style={{ fontSize: 13, color: colors.textSoft }}>{z.libelleLong}</Text> : null}
-            {z.dateApprobation ? <Text style={{ fontSize: 13, color: colors.textSoft }}>Approuvé le {formatDate(z.dateApprobation)}</Text> : null}
+            {z.libelleLong ? <Text style={{ fontSize: 15, color: colors.textSoft }}>{z.libelleLong}</Text> : null}
+            {z.dateApprobation ? <Text style={{ fontSize: 15, color: colors.textSoft }}>Approuvé le {formatDate(z.dateApprobation)}</Text> : null}
           </>
         ) : z.status === 'rnu' ? (
           <Text style={{ fontSize: 16, fontWeight: '700' }}>Commune au règlement national d’urbanisme (pas de PLU)</Text>
@@ -412,10 +412,10 @@ function PermisListe({ data }: { data: ParcelData }) {
           <Card key={p.id} style={[{ gap: 4 }, p.surSameParcel && { borderColor: colors.primary, borderWidth: 2 }]}>
             {p.surSameParcel && <Eyebrow>Sur cette parcelle</Eyebrow>}
             <Text style={{ fontSize: 15, fontWeight: '600', color: colors.text }}>{permisTitre(p)}</Text>
-            <Text style={{ fontSize: 13, color: colors.textMuted }}>
+            <Text style={{ fontSize: 15, color: colors.textMuted }}>
               {[p.adresse, p.parcelle && `parcelle ${p.parcelle}`].filter(Boolean).join(' · ')}
             </Text>
-            <Text style={{ fontSize: 13, color: colors.textSoft }}>
+            <Text style={{ fontSize: 15, color: colors.textSoft }}>
               {p.etat}
               {p.date ? ` · autorisé le ${formatDate(p.date)}` : ''}
               {p.surface ? ` · ${p.surface.toLocaleString('fr-FR')} m² habitables créés` : ''}
@@ -424,7 +424,7 @@ function PermisListe({ data }: { data: ParcelData }) {
           </Card>
         ))}
       {st.status === 'ok' && st.data.length > 0 && (
-        <Text style={{ fontSize: 12, color: colors.textMuted }}>
+        <Text style={{ fontSize: 15, color: colors.textMuted }}>
           Permis et déclarations créant au moins un logement, dans la même section cadastrale ou la même rue. Les projets sans
           logement (garage, piscine, local d’activité) n’y figurent pas.
         </Text>
@@ -458,7 +458,7 @@ function RisquesTab({ data }: { data: ParcelData | null }) {
       {r.absent.length > 0 && (
         <Card style={{ gap: 6 }}>
           <Text style={ui.h2}>Non recensés ici</Text>
-          <Text style={{ fontSize: 13, lineHeight: 19, color: colors.textSoft }}>{r.absent.join(' · ')}</Text>
+          <Text style={{ fontSize: 15, lineHeight: 21, color: colors.textSoft }}>{r.absent.join(' · ')}</Text>
         </Card>
       )}
       <Button variant="secondary" title="Rapport complet Géorisques" onPress={() => Linking.openURL(r.reportUrl)} />
@@ -499,12 +499,12 @@ function EnergieTab({ data }: { data: ParcelData | null }) {
                 {d.type ? capitalize(d.type) : 'Logement'}
                 {d.surface ? ` · ${Math.round(d.surface)} m²` : ''}
               </Text>
-              <Text style={{ fontSize: 13, color: colors.textMuted }} numberOfLines={1}>
+              <Text style={{ fontSize: 15, color: colors.textMuted }} numberOfLines={1}>
                 {d.address}
               </Text>
             </View>
           </View>
-          <Text style={{ fontSize: 13, color: colors.textSoft }}>
+          <Text style={{ fontSize: 15, color: colors.textSoft }}>
             Établi le {formatDate(d.date)}
             {d.kwh !== null ? ` · ${d.kwh} kWh/m²/an` : ''}
             {d.co2 !== null ? ` · ${d.co2} kg CO₂/m²/an` : ''}
@@ -556,7 +556,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   hBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 24, fontWeight: '800', color: colors.text },
   summary: { marginHorizontal: 16, marginTop: 8, marginBottom: 8, padding: 14, flexDirection: 'row', gap: 16, backgroundColor: colors.accentSoft, borderRadius: 8 },
-  summaryLabel: { fontSize: 13, color: colors.textMuted, marginBottom: 4 },
+  summaryLabel: { fontSize: 15, color: colors.textMuted, marginBottom: 4 },
   summaryValue: { fontSize: 22, fontWeight: '800', color: colors.primary },
   summaryZone: { fontSize: 17, fontWeight: '700', color: colors.primary },
   simToggle: { minHeight: 44, justifyContent: 'center', borderTopWidth: 1, borderTopColor: 'rgba(20,31,76,0.35)' },

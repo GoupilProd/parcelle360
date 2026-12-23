@@ -181,7 +181,7 @@ export function ComparateurScreen({ onBack, onOpen }: Props) {
             <Pressable key={f.parcel.idu} style={styles.fav} onPress={() => toggle(f.parcel, f.title)}>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 15, fontWeight: '600', color: colors.text }} numberOfLines={1}>{f.title}</Text>
-                <Text style={{ fontSize: 13, color: colors.textMuted }}>{f.parcel.communeName} · {parcelLabel(f.parcel)}</Text>
+                <Text style={{ fontSize: 15, color: colors.textMuted }}>{f.parcel.communeName} · {parcelLabel(f.parcel)}</Text>
               </View>
               <Text style={{ color: colors.primary, fontWeight: '700' }}>Ajouter</Text>
             </Pressable>
@@ -203,12 +203,12 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'stretch', paddingHorizontal: 8 },
   line: { borderTopWidth: 1, borderTopColor: colors.border },
   labelCol: { width: 92, paddingVertical: 10, paddingRight: 6 },
-  label: { fontSize: 12, color: colors.textMuted },
+  label: { fontSize: 15, color: colors.textMuted },
   col: { flex: 1, minWidth: 0, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 8 },
   best: { backgroundColor: colors.greenSoft },
-  value: { fontSize: 13, fontWeight: '600', color: colors.text },
-  head: { fontSize: 13, fontWeight: '700', color: colors.text, textAlign: 'center' },
-  headSub: { fontSize: 11, color: colors.textMuted, textAlign: 'center' },
+  value: { fontSize: 15, fontWeight: '600', color: colors.text },
+  head: { fontSize: 15, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  headSub: { fontSize: 13, color: colors.textMuted, textAlign: 'center' },
   remove: { position: 'absolute', top: 2, right: 0, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   fav: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: 12 },
 });

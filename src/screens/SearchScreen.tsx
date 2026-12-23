@@ -1,4 +1,4 @@
-import { useBottomScroll } from '../components/BottomScroll';
+import { ScrollSlot, useBottomScroll, type useScrollSlot } from '../components/BottomScroll';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../components/Texte';
@@ -8,7 +8,7 @@ import { parseParcelQuery, parcelLabel, searchParcel, type Parcel } from '../api
 import { type Palette } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeProvider';
 import { ErrorText, Loading, Note, useUI } from '../components/ui';
-import { IconBack, IconSearch, Logo } from '../components/icons';
+import { IconBack, IconSearch } from '../components/icons';
 import { CriteresView, Segment } from './CriteresView';
 import { AnnonceView } from './AnnonceView';
 
@@ -16,19 +16,27 @@ type Props = {
   onPickPlace: (p: Place) => void;
   onPickParcel: (p: Parcel) => void;
   onClose?: () => void;
-  initialMode?: 'lieu' | 'ventes' | 'annonce';
+  actif: boolean;
+  mode: Mode;
+  onMode: (m: Mode) => void;
+  annonceScroll: ReturnType<typeof useScrollSlot>;
+  numeroPartage: number;
   sharedUrl?: string | null;
   onSharedHandled?: () => void;
 };
 
-export function SearchScreen({ onPickPlace, onPickParcel, onClose, initialMode = 'lieu', sharedUrl, onSharedHandled }: Props) {
-  const [resultsOpen, setResultsOpen] = useState(false);
+export type Mode = 'lieu' | 'ventes' | 'annonce';
+
+export function SearchScreen({ onPickPlace, onPickParcel, onClose, actif, mode, onMode, annonceScroll, numeroPartage, sharedUrl, onSharedHandled }: Props) {
+  // L'annonce prend tout l'écran dès qu'une étape est ouverte : elle porte son propre retour.
+  const [pleinEcran, setPleinEcran] = useState(false);
+  const [annonceVue, setAnnonceVue] = useState(false);
+  if (mode === 'annonce' && !annonceVue) setAnnonceVue(true);
   const bottomScroll = useBottomScroll();
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const ui = useUI();
   const insets = useSafeAreaInsets();
-  const [mode, setMode] = useState<'lieu' | 'ventes' | 'annonce'>(initialMode);
   const [text, setText] = useState('');
   const [results, setResults] = useState<Place[]>([]);
   const [parcel, setParcel] = useState<Parcel | null>(null);
@@ -61,17 +69,17 @@ export function SearchScreen({ onPickPlace, onPickParcel, onClose, initialMode =
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 10 }}>
-      <View style={{ paddingHorizontal: 16, gap: 10 }}>
+      {!(mode === 'annonce' && pleinEcran) && <View style={{ paddingHorizontal: 16, gap: 10 }}>
         <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
-          <Logo size={33}/><Text accessibilityRole="header" style={[ui.h1,{flex:1,fontSize:25}]}>Parcelle360</Text>
-          {onClose && <Pressable onPress={onClose} accessibilityRole="button" style={{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'}} accessibilityLabel="Retour à la carte"><IconBack/></Pressable>}
+          {onClose && <Pressable onPress={onClose} accessibilityRole="button" style={{width:44,minHeight:44,alignItems:'center',justifyContent:'center'}} accessibilityLabel="Retour à la carte"><IconBack/></Pressable>}
+          <Text accessibilityRole="header" style={[ui.h1,{flex:1,fontSize:25}]}>Rechercher</Text>
         </View>
-        {!resultsOpen && <Segment
+        <Segment
           options={[['lieu', 'Adresse'], ['ventes', 'Ventes'], ['annonce', 'Annonce']]}
           value={mode}
-          onChange={(v) => setMode(v as 'lieu' | 'ventes' | 'annonce')}
-        />}
-        {mode === 'lieu' && (
+          onChange={(v) => onMode(v as Mode)}
+        />
+        {mode === 'lieu' && actif && (
         <View style={styles.inputWrap}>
           <IconSearch />
           <TextInput
@@ -95,11 +103,14 @@ export function SearchScreen({ onPickPlace, onPickParcel, onClose, initialMode =
           />
         </View>
         )}
-      </View>
-      {mode === 'ventes' ? (
+      </View>}
+      {annonceVue && <View style={mode === 'annonce' ? { flex: 1 } : { display: 'none' }}>
+        <ScrollSlot.Provider value={annonceScroll}>
+          <AnnonceView key={numeroPartage} actif={actif && mode === 'annonce'} onPleinEcran={setPleinEcran} onPickPlace={onPickPlace} onPickParcel={onPickParcel} sharedUrl={sharedUrl} onSharedHandled={onSharedHandled} />
+        </ScrollSlot.Provider>
+      </View>}
+      {mode === 'annonce' || !actif ? null : mode === 'ventes' ? (
         <CriteresView onShowOnMap={onPickPlace} />
-      ) : mode === 'annonce' ? (
-        <AnnonceView onResults={setResultsOpen} onPickPlace={onPickPlace} onPickParcel={onPickParcel} sharedUrl={sharedUrl} onSharedHandled={onSharedHandled} />
       ) : (
       <FlatList {...bottomScroll}
         data={results}
@@ -161,5 +172,5 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     gap: 2,
   },
   itemTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
-  itemSub: { fontSize: 13, color: colors.textMuted },
+  itemSub: { fontSize: 15, color: colors.textMuted },
 });

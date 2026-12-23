@@ -40,17 +40,17 @@ export function SynthesePistes({publishedId,liste,photos,ouvrir,partiel}:Props) 
         choisir('');
       }
     } catch {
-      if (actif()) signaler('Comparaison interrompue. La synthèse précédente reste affichée.');
+      if (actif()) signaler('Comparaison interrompue. Le résultat précédent reste affiché.');
     } finally { if (actif()) progression(0); }
   };
-  if (!visible) return <Button variant="secondary" title="Synthèse des meilleures pistes" onPress={()=>montrer(true)}/>;
+  if (!visible) return <Button variant="secondary" title="Voir les meilleures pistes" onPress={()=>montrer(true)}/>;
   const lignes=rapprocher(liste,photos,dossiers,publishedId);
   const avecVues=lignes.filter(l=>l.vue).length;
   const modifie=lignes.some((l,i)=>i!==l.i);
   const lacunes=lignes.filter(l=>l.statut==='partiel'||l.statut==='erreur').length;
   const egalite=lignes.length>3 && lignes[2].c.score+lignes[2].bonus===lignes[3].c.score+lignes[3].bonus;
   return <Card style={{gap:9}}>
-    <Text style={ui.h2}>Pistes à examiner · expérimental</Text>
+    <Text style={ui.h2}>Les meilleures pistes, en essai</Text>
     <Source>{partiel?'Recherche partielle. ':''}Jusqu’à trois pistes parmi {liste.length}. La galerie garde son ordre initial.</Source>
     {!photos.length ? <Source>Ajoutez une photo de l’annonce dans la galerie pour croiser ces résultats avec les vues de rue.</Source> :
       vision?.vueRue && <>
@@ -70,8 +70,8 @@ export function SynthesePistes({publishedId,liste,photos,ouvrir,partiel}:Props) 
       return <View key={id} style={{gap:5}}>
         <Text style={ui.h2}>{rang}. {parcelLabel(l.c.parcel)}{egal?' · ex æquo ('+l.egalite+')':''}</Text>
         {publishedId===id && <Source>Adresse publiée dans le contour de cette parcelle.</Source>}
-        <Text style={ui.sub}>{l.accords.length?'Concordances · '+l.accords.join(', '):'Aucun critère concordant renseigné'}</Text>
-        {!!l.verifier.length && <Text style={ui.sub}>À vérifier · {l.verifier.join(', ')}</Text>}
+        <Text style={ui.sub}>{l.accords.length?'Points communs : '+l.accords.join(', '):'Aucun point commun vérifié'}</Text>
+        {!!l.verifier.length && <Text style={ui.sub}>À vérifier : {l.verifier.join(', ')}</Text>}
         {!!l.contexte.length && <Source>{l.contexte.join('. ')}</Source>}
         {v ? <>
           <Text style={ui.sub}>{v.communs.length?'Photo '+v.numero+' · '+v.communs.join(', '):'Aucun rapprochement visuel net.'}</Text>
@@ -97,6 +97,6 @@ export function SynthesePistes({publishedId,liste,photos,ouvrir,partiel}:Props) 
       </View>;
     })}
     {(egalite || lignes.slice(0,3).some(l=>l.tronque)) && <Source>D’autres pistes de même score peuvent rester hors de cette sélection.</Source>}
-    <Button title="Replier la synthèse" variant="secondary" onPress={()=>{annuler();montrer(false);}}/>
+    <Button title="Fermer" variant="secondary" onPress={()=>{annuler();montrer(false);}}/>
   </Card>;
 }

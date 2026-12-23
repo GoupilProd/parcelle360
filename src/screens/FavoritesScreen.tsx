@@ -67,8 +67,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     padding: 14,
   },
   title: { fontSize: 16, fontWeight: '700', color: colors.text },
-  sub: { fontSize: 13, color: colors.textMuted },
-  area: { fontSize: 13, fontWeight: '600', color: colors.primary },
+  sub: { fontSize: 15, color: colors.textMuted },
+  area: { fontSize: 15, fontWeight: '600', color: colors.primary },
   star: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });
 

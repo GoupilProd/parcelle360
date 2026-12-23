@@ -1,6 +1,6 @@
 // Résultats d'une recherche par annonce : toutes les pistes sur le plan, une piste en détail, ou deux côte à côte.
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
-import { BackHandler, Image, Pressable, ScrollView, View } from 'react-native';
+import { Image, Pressable, ScrollView, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Text } from './Texte';
 import type { Album } from '../geo/scenePhoto';
@@ -19,6 +19,7 @@ import { departage, lignesComparaison, resumeCriteres, type Ligne } from '../geo
 import { useFavorites } from '../state/favorites';
 import { chiffres } from '../theme';
 import { useTheme } from '../ThemeProvider';
+import { useRetour } from '../state/retour';
 import { useBottomScroll } from './BottomScroll';
 import { IconBack, IconHeart } from './icons';
 import { echelleParcelle, ParcelShape } from './ParcelShape';
@@ -88,14 +89,25 @@ function Tableau({ colonnes, annonce }: { colonnes: { titre: string; lignes: Lig
         </View>)}
       </View>;
     })}
-    {annonce.kwh != null || annonce.co2 != null ? <Text style={{ paddingTop: 6, fontSize: 13, color: c.textMuted }}>Énergie en kWh/m² par an, émissions en kg de CO₂/m² par an.</Text> : null}
+    <Text style={{ paddingTop: 8, fontSize: 15, lineHeight: 21, color: c.textMuted }}>Lettres du diagnostic : énergie (DPE) et climat (GES, gaz à effet de serre). Énergie en kWh/m² par an, émissions en kg de CO₂/m² par an.</Text>
   </View>;
 }
 
-type Props = { annonce: Annonce; result: Recherche; commune: Commune; onEdit: () => void; onPick: (p: Parcel) => void;
+function Legende() {
+  const { colors: c } = useTheme();
+  const t = { fontSize: 15, color: c.textMuted } as const;
+  const etat = (nom: 'proche' | 'a_verifier' | 'inconnu') => [{ nom: '', etat: nom, detail: '' }];
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 16, rowGap: 4, paddingHorizontal: 11, paddingBottom: 6 }}>
+    {([['proche', 'compatible'], ['a_verifier', 'différent'], ['inconnu', 'inconnu']] as const).map(([e, mot]) => <View key={e} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+      <Jauge criteres={etat(e)} size={10} /><Text style={t}>{mot}</Text>
+    </View>)}
+  </View>;
+}
+
+type Props = { actif: boolean; annonce: Annonce; result: Recherche; commune: Commune; onEdit: () => void; onPick: (p: Parcel) => void;
   publishedId: string | null; point?: LngLat; address?: string };
 
-export function HeritageResults({ annonce, result, commune, onEdit, onPick, publishedId, point, address }: Props) {
+export function HeritageResults({ actif, annonce, result, commune, onEdit, onPick, publishedId, point, address }: Props) {
   const { colors: c } = useTheme();
   const ui = useUI();
   const scroll = useBottomScroll();
@@ -109,10 +121,7 @@ export function HeritageResults({ annonce, result, commune, onEdit, onPick, publ
   const [album, change] = useState<Album>({ photos: [], position: 0 });
   const [largeur, setLargeur] = useState(0);
   const retour = useCallback(() => { if (vue === 'liste') onEdit(); else setVue(vue === 'comparer' ? 'piste' : 'liste'); }, [vue, onEdit]);
-  useEffect(() => {
-    const back = BackHandler.addEventListener('hardwareBackPress', () => { retour(); return true; });
-    return () => back.remove();
-  }, [retour]);
+  useRetour(actif, retour);
 
   // Le numéro d'une piste reste le même quand d'autres sont écartées.
   const rangs = useMemo(() => new Map(result.candidats.map((v, i) => [v.parcel.idu, i + 1])), [result]);
@@ -150,17 +159,18 @@ export function HeritageResults({ annonce, result, commune, onEdit, onPick, publ
       <PlanPistes pistes={pistes} choisie={rang(active)} zoom={zoom} onChoisir={(n) => { const i = list.findIndex((v) => rang(v) === n); if (i >= 0) go(i); }} />
     </View>
     <ScrollView key="liste" {...scroll} style={{ flex: 5 }} contentContainerStyle={{ padding: 12, gap: 2, paddingBottom: 24 }}>
+      <Legende />
       {list.map((v, i) => {
         const on = v === active;
         return <Pressable key={v.parcel.idu} accessibilityRole="button" accessibilityState={{ selected: on }}
-          accessibilityLabel={'Piste ' + rang(v) + ', parcelle ' + refOf(v) + ', ' + surface(v.terrain) + ', critères compatibles : ' + resumeCriteres(v.criteres)}
+          accessibilityLabel={'Piste ' + rang(v) + ', parcelle ' + refOf(v) + ', ' + surface(v.terrain) + ', critères : ' + resumeCriteres(v.criteres)}
           onPress={() => { go(i); setZoom({ rang: rang(v), cle: Date.now() }); }}
           style={{ ...row, minHeight: 64, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 8, borderWidth: 3, borderColor: on ? c.borderStrong : 'transparent' }}>
           <ParcelShape parcel={v.parcel.geometry} width={48} height={48} padding={4} background="transparent" />
           <Text style={{ width: 86, fontFamily: chiffres, fontSize: 30, fontWeight: '800', color: c.text }} numberOfLines={1} adjustsFontSizeToFit>{surface(Math.round(v.terrain))}</Text>
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={{ fontSize: 16, fontWeight: '700', color: c.text }} numberOfLines={1}>{rang(v)}. Parcelle {refOf(v)}{choice === v.parcel.idu ? ' (retenue)' : ''}</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 8, rowGap: 3 }}>
               <Jauge criteres={v.criteres} size={10} />
               <Text style={{ fontSize: 15, color: c.textMuted }}>{resumeCriteres(v.criteres)}</Text>
             </View>
@@ -219,30 +229,20 @@ export function HeritageResults({ annonce, result, commune, onEdit, onPick, publ
   const saved = fav.isFavorite(active.parcel.idu);
   const location = publishedId === active.parcel.idu && point ? point : pointOnSurface(active.parcel.geometry);
   const reference = album.photos[album.position];
-  return <ScrollView key={'piste-' + active.parcel.idu} {...scroll} contentContainerStyle={{ paddingBottom: 32 }}>
+  return <View style={{ flex: 1 }}>
     <View style={entete}>
       <Carre label="Revenir au plan" onPress={retour}><IconBack /></Carre>
       <Text style={[ui.h2, { flex: 1, textAlign: 'center' }]} accessibilityRole="header">Piste {rang(active)}</Text>
       <Carre label="Piste précédente" disabled={index === 0} onPress={() => go(index - 1)}><IconFleche sens="avant" /></Carre>
       <Carre label="Piste suivante" disabled={index === list.length - 1} onPress={() => go(index + 1)}><IconFleche sens="apres" /></Carre>
     </View>
-    {!!reference?.jpeg && <View style={{ flexDirection: 'row', gap: 2, backgroundColor: c.borderStrong, borderBottomWidth: 2, borderBottomColor: c.borderStrong }}>
-      <View style={{ flex: 1, backgroundColor: c.surface }}>
-        <Image source={{ uri: 'data:image/jpeg;base64,' + reference.jpeg }} style={{ width: '100%', height: 142 }} resizeMode="cover" accessibilityLabel="Photo de l’annonce" />
-        <Text style={{ padding: 8, fontSize: 15, fontWeight: '600', color: c.text }}>Photo de l’annonce</Text>
-      </View>
-      <View style={{ flex: 1, backgroundColor: c.surface }}>
-        <Thumbnail item={active} large />
-        <Text style={{ padding: 8, fontSize: 15, fontWeight: '600', color: c.text }}>Vue de la rue</Text>
-      </View>
-    </View>}
-    <View style={{ padding: 18, gap: 16 }}>
-      <PhotoRue point={location} compact />
+    <ScrollView key={'piste-' + active.parcel.idu} {...scroll} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 28 }}>
+    <View style={{ padding: 18, paddingBottom: 14 }}>
       <View style={row}>
         <View style={{ flex: 1, gap: 6 }}>
           <Text style={[ui.h1, { fontSize: 27 }]}>Parcelle {refOf(active)}</Text>
           <Text style={ui.sub}>{commune.nom}{publishedId === active.parcel.idu && address ? ', contient l’adresse publiée : ' + address : ''}</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 10, rowGap: 5 }}>
             <Jauge criteres={active.criteres} size={14} />
             <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }}>{resumeCriteres(active.criteres)}</Text>
           </View>
@@ -254,21 +254,24 @@ export function HeritageResults({ annonce, result, commune, onEdit, onPick, publ
           <IconHeart filled={saved} />
         </Pressable>
       </View>
-      <Tableau annonce={annonce} colonnes={[{ titre: 'Cette piste', lignes: lignesComparaison(annonce, active) }]} />
-      <Button title={choice === active.parcel.idu ? 'Piste retenue ✓' : 'Retenir cette piste'} onPress={() => retain(choice === active.parcel.idu ? '' : active.parcel.idu)} />
-      <View style={row}>
-        <Button style={{ flex: 1 }} variant="secondary" title="Écarter" onPress={() => {
-          if (choice === active.parcel.idu) retain('');
-          const suivante = list[index + 1] ?? list[index - 1];
-          exclude([...removed, active.parcel.idu]);
-          select(suivante?.parcel.idu ?? '');
-          setVue('liste');
-        }} />
-        <Button style={{ flex: 1 }} variant="secondary" title="Voir sur la carte" onPress={() => onPick(active.parcel)} />
+    </View>
+    {!!reference?.jpeg && <View style={{ flexDirection: 'row', gap: 2, backgroundColor: c.borderStrong, borderTopWidth: 2, borderTopColor: c.borderStrong, borderBottomWidth: 2, borderBottomColor: c.borderStrong }}>
+      <View style={{ flex: 1, backgroundColor: c.surface }}>
+        <Image source={{ uri: 'data:image/jpeg;base64,' + reference.jpeg }} style={{ width: '100%', height: 142 }} resizeMode="cover" accessibilityLabel="Photo de l’annonce" />
+        <Text style={{ padding: 8, fontSize: 15, fontWeight: '600', color: c.text }}>Photo de l’annonce</Text>
       </View>
+      <View style={{ flex: 1, backgroundColor: c.surface }}>
+        <Thumbnail item={active} large />
+        <Text style={{ padding: 8, fontSize: 15, fontWeight: '600', color: c.text }}>Vue de la rue</Text>
+      </View>
+    </View>}
+    <View style={{ paddingHorizontal: 18, paddingTop: 4, gap: 16 }}>
+      <Tableau annonce={annonce} colonnes={[{ titre: 'Cette piste', lignes: lignesComparaison(annonce, active) }]} />
+      <Text style={ui.sub}>C’est une piste, pas une preuve. Comparez les photos avant de vous déplacer.</Text>
+      <PhotoRue point={location} compact />
+      <Button variant="secondary" title="Voir sur la carte" onPress={() => onPick(active.parcel)} />
       {!!autre && <Button variant="secondary" title="Départager avec une autre piste" onPress={() => setVue('comparer')} />}
       {choice === active.parcel.idu && <Note>Piste retenue pour cette recherche. Utilisez le cœur pour la garder dans vos favoris.</Note>}
-      <Text style={ui.sub}>C’est une piste, pas une preuve. Comparez les photos avant de vous déplacer.</Text>
       {annonce.type === 'maison' && <>
         <ApercuBati key={'plan-' + active.parcel.idu} plan={active.plan ?? null} />
         <PhotoCompare parcel={active.parcel} plan={active.plan ?? null} secondaire={active.secondaire ?? null} key={active.parcel.idu} point={location} album={album} update={change} />
@@ -285,12 +288,23 @@ export function HeritageResults({ annonce, result, commune, onEdit, onPick, publ
       </View>
       {sources}
     </View>
-  </ScrollView>;
+    </ScrollView>
+    <View style={{ ...row, padding: 12, borderTopWidth: 1, borderTopColor: c.border }}>
+        <Button style={{ flex: 2 }} variant="secondary" title="Écarter" onPress={() => {
+          if (choice === active.parcel.idu) retain('');
+          const suivante = list[index + 1] ?? list[index - 1];
+          exclude([...removed, active.parcel.idu]);
+          select(suivante?.parcel.idu ?? '');
+          setVue('liste');
+        }} />
+      <Button style={{ flex: 3 }} title={choice === active.parcel.idu ? 'Piste retenue ✓' : 'Retenir cette piste'} onPress={() => retain(choice === active.parcel.idu ? '' : active.parcel.idu)} />
+    </View>
+  </View>;
 }
 
 function IconFleche({ sens }: { sens: 'avant' | 'apres' }) {
   const { colors: c } = useTheme();
   return <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={c.text} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-    <Path d={sens === 'avant' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} />
+    <Path d={sens === 'avant' ? 'M5 15l7-7 7 7' : 'M5 9l7 7 7-7'} />
   </Svg>;
 }

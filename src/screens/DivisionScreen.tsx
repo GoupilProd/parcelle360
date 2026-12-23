@@ -158,11 +158,11 @@ export function DivisionScreen({ parcel, buildings, ces, onBack }: Props) {
                 key={i}
                 style={{ flexBasis: '47%', flexGrow: 1, gap: 4, padding: 14, backgroundColor: free ? colors.greenSoft : colors.surface }}
               >
-                <Text style={{ fontSize: 11, fontWeight: '800', letterSpacing: 1, color: LOT_COLORS[i].text }}>
+                <Text style={{ fontSize: 13, fontWeight: '800', letterSpacing: 1, color: LOT_COLORS[i].text }}>
                   LOT {LETTERS[i]} · {free ? 'À BÂTIR' : 'BÂTI'}
                 </Text>
                 <Text style={{ fontSize: 24, fontWeight: '800', color: colors.text }}>{formatM2(l.area)}</Text>
-                <Text style={{ fontSize: 13, color: colors.textSoft }}>
+                <Text style={{ fontSize: 15, color: colors.textSoft }}>
                   {free ? ces == null ? "Emprise non déterminée" : `Emprise simulée ≈ ${formatM2(l.area * ces)}` : `Bâti ${formatM2(l.built)}`}
                 </Text>
               </Card>
@@ -186,13 +186,13 @@ export function DivisionScreen({ parcel, buildings, ces, onBack }: Props) {
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text }}>{c.t}</Text>
-                <Text style={{ fontSize: 13, color: colors.textMuted }}>{c.d}</Text>
+                <Text style={{ fontSize: 15, color: colors.textMuted }}>{c.d}</Text>
               </View>
             </View>
           ))}
         </Card>
         {division && division.cutLengthM > 0 ? (
-          <Text style={{ fontSize: 13, color: colors.textSoft }}>Longueur de nouvelle limite à créer : {formatM(division.cutLengthM)}</Text>
+          <Text style={{ fontSize: 15, color: colors.textSoft }}>Longueur de nouvelle limite à créer : {formatM(division.cutLengthM)}</Text>
         ) : null}
         <Source>
           Simulation indicative. Une division réelle passe par un géomètre-expert et une déclaration préalable ou un permis

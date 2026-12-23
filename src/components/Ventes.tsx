@@ -55,11 +55,11 @@ export function Evolution({ stat, label }: { stat: StatType; label: string }) {
               {Math.round(v.medianeM2 / 100) / 10}k
             </Text>
             <View style={{ width: '70%', height: `${Math.max(6, (v.medianeM2 / max) * 80)}%`, backgroundColor: colors.primary, borderRadius: 4 }} />
-            <Text style={{ fontSize: 11, color: colors.textMuted }}>{an}</Text>
+            <Text style={{ fontSize: 13, color: colors.textMuted }}>{an}</Text>
           </View>
         ))}
       </View>
-      <Text style={{ fontSize: 12, color: colors.textMuted }}>Médiane annuelle, années avec au moins 3 ventes.</Text>
+      <Text style={{ fontSize: 15, color: colors.textMuted }}>Médiane annuelle, années avec au moins 3 ventes.</Text>
     </Card>
   );
 }
@@ -118,7 +118,7 @@ function VenteCard({ v, mine }: { v: Vente; mine: boolean }) {
         <View style={{width:1,flex:1,backgroundColor:colors.border}}/>
       </View>
       <View style={{ flex: 1, gap: 3 }}>
-        <Text style={{color:colors.textMuted,fontSize:12,fontWeight:'600'}}>{new Date(v.date).toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}</Text>
+        <Text style={{color:colors.textMuted,fontSize:15,fontWeight:'600'}}>{new Date(v.date).toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}</Text>
         <Text style={styles.venteTitle}>
           {TYPE_LABEL[v.type]}
           {v.terrainABatir ? ' à bâtir' : ''}
@@ -143,13 +143,13 @@ function capitalizeWords(s: string) {
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
   statBox: { flex: 1, backgroundColor: colors.accentSoft, borderRadius: 8, padding: 12, gap: 2, minWidth: 0 },
-  statLabel: { fontSize: 12, color: colors.textSoft },
+  statLabel: { fontSize: 15, color: colors.textSoft },
   statValue: { fontSize: 17, fontWeight: '800', color: colors.text },
-  statSub: { fontSize: 12, color: colors.textMuted },
+  statSub: { fontSize: 15, color: colors.textMuted },
   segment: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: 8, padding: 4, gap: 4 },
   segBtn: { flex: 1, height: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   segOn: { backgroundColor: colors.surface },
-  segText: { fontSize: 13, fontWeight: '600', color: colors.textMuted },
+  segText: { fontSize: 15, fontWeight: '600', color: colors.textMuted },
   vente: {
     flexDirection: 'row',
     gap: 12,
@@ -160,7 +160,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     backgroundColor: colors.surface,
   },
   venteTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
-  venteMeta: { fontSize: 13, color: colors.textMuted },
+  venteMeta: { fontSize: 15, color: colors.textMuted },
   ventePrice: { fontSize: 15, fontWeight: '700', color: colors.text },
   more: { alignItems: 'center', paddingVertical: 12 },
 });

@@ -11,7 +11,7 @@ export function ThemeToggle() {
     <Pressable accessibilityRole="button"
       accessibilityLabel={mode === 'dark' ? 'Activer le thème clair' : 'Activer le thème sombre'}
       onPress={() => setPreference(mode === 'dark' ? 'light' : 'dark')}
-      style={{width:44,height:44,borderRadius: 8,backgroundColor:colors.surfaceAlt,alignItems:'center',justifyContent:'center'}}>
+      style={{width:44,height:44,borderRadius: 8,alignItems:'center',justifyContent:'center'}}>
       {mode === 'dark' ? <IconSun/> : <IconMoon/>}
     </Pressable>
   );

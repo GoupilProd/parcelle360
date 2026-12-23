@@ -2,7 +2,7 @@ import { useBottomScroll } from '../components/BottomScroll';
 // Retrouver la parcelle d'une annonce : on colle le texte de l'annonce, l'appli en tire la commune
 // et les surfaces, puis cherche les parcelles du cadastre qui correspondent.
 import { suggererHabitable } from "../geo/indicesSurface";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { requireOptionalNativeModule } from "expo";
 import { rechercheEnergie } from "../geo/diagnosticAnnonce";
 import { lireEnergie, adresseComplete, dateDpeISO, isolerTexteAnnonce } from "../geo/annonceIndices";
@@ -10,10 +10,13 @@ import { AnnonceBrowser } from "../components/AnnonceBrowser";
 import { type LngLat } from "../geo/geometry";
 import { AssistantError, extraitsIA, verifierAdressePubliee } from "../api/assistant";
 import type { Place } from "../api/geocode";
-import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { GrandChamp, PlanInconnu, Pli, Regle } from '../components/Annonce';
 import { IconBack } from '../components/icons';
+import { useRetour } from '../state/retour';
+import { chiffres } from '../theme';
+import type { ChampTexte } from '../components/Texte';
 import { Text, TextInput } from '../components/Texte';
 import {
   chercherParcelles,
@@ -32,6 +35,7 @@ import {
   ErrorText,
   Loading,
   Note,
+  Row,
   Source,
   useUI,
 } from "../components/ui";
@@ -41,7 +45,8 @@ import { pointInGeometry } from "../api/calques";
 import { Segment } from "./CriteresView";
 
 type Props = {
-  onResults: (open:boolean)=>void;
+  actif: boolean;
+  onPleinEcran: (plein: boolean) => void;
   onPickParcel: (p: Parcel) => void;
   onPickPlace: (p: Place) => void;
   sharedUrl?: string | null;
@@ -70,7 +75,8 @@ function mesure(v: string) {
 }
 
 export function AnnonceView({
-  onResults,
+  actif,
+  onPleinEcran,
   onPickParcel,
   onPickPlace,
   sharedUrl,
@@ -83,6 +89,16 @@ export function AnnonceView({
   const { width } = useWindowDimensions();
   // Deux étapes : coller l’annonce, puis vérifier ce qui a été lu.
   const [etape, setEtape] = useState<"coller" | "verifier">("coller");
+  // Annonce bien lue : un résumé suffit. Le détail s'ouvre pour corriger.
+  const [corriger, setCorriger] = useState(false);
+  const [communeBusy, setCommuneBusy] = useState(false);
+  const [communeManque, setCommuneManque] = useState(false);
+  const champCommune = useRef<ChampTexte>(null);
+  const defile = useRef<ComponentRef<typeof ScrollView>>(null);
+  const yCommune = useRef(0);
+  const yBloc = useRef(0);
+  const { ref: attacher } = bottomScroll;
+  const refDefile = useCallback((vue: ComponentRef<typeof ScrollView> | null) => { defile.current = vue; attacher(vue); }, [attacher]);
   const [texte, setTexte] = useState(sharedUrl ?? "");
   const [browserUrl, setBrowserUrl] = useState<string | null>(() => sharedUrl?.match(/https?:\/\/[^\s"'<>]+/i)?.[0] ?? null);
   const [adresse, setAdresse] = useState("");
@@ -174,6 +190,8 @@ export function AnnonceView({
     setCommuneQ("");
     setCommune(null);
     setCommunes([]);
+    setCommuneBusy(false);
+    setCommuneManque(false);
   };
 
   const lien = texte.match(/https?:\/\/[^\s"'<>]+/i)?.[0] ?? null;
@@ -219,6 +237,8 @@ export function AnnonceView({
     setLuDepuis(source);
     setLu(a);
     setEtape("verifier");
+    setCorriger(false);
+    setCommuneManque(false);
     setIgnoreSurface(false);
     setScan("");
     setRes(null);
@@ -234,6 +254,7 @@ export function AnnonceView({
     setCommunes([]);
     setManualQuery(false);
     setCommuneQ(q);
+    setCommuneBusy(!!q);
     if (q) {
       try {
         const list = await communesPour(q);
@@ -248,6 +269,8 @@ export function AnnonceView({
         else setCommunes(list);
       } catch {
         // l'utilisateur choisira à la main
+      } finally {
+        if (id === version.current) setCommuneBusy(false);
       }
     }
   };
@@ -325,7 +348,17 @@ export function AnnonceView({
   const valeurs = { dpe: energie.dpe, ges: energie.ges, kwh: energie.kwh, co2: energie.co2,
     dateDpe: energie.dateDpe?.split("-").reverse().join("/") };
   const lancer = async () => {
-    if (!commune || !suffisant || erreurSaisie) return;
+    if (!commune) {
+      // Montrer le champ à remplir plutôt que bloquer le bouton sans explication.
+      setCorriger(true);
+      setCommuneManque(true);
+      setTimeout(() => {
+        defile.current?.scrollTo({ y: Math.max(0, yBloc.current + yCommune.current - 12), animated: true });
+        champCommune.current?.focus();
+      }, 60);
+      return;
+    }
+    if (!suffisant || erreurSaisie) return;
     const id = ++rechercheVersion.current;
     setBusy(true);
     setError(null);
@@ -357,18 +390,16 @@ export function AnnonceView({
   );
   const idAdresse = contenantAdresse && contenantAdresse.length === 1 ? contenantAdresse[0].parcel.idu : null;
 
-  // Le bouton retour d’Android revient d’abord au collage de l’annonce.
-  useEffect(() => {
-    if (etape !== "verifier") return;
-    const back = BackHandler.addEventListener("hardwareBackPress", () => { setEtape("coller"); return true; });
-    return () => back.remove();
-  }, [etape]);
-
   const showing = !!res && !busy && !!commune;
-  useEffect(() => { onResults(showing); }, [onResults, showing]);
+  // Le bouton retour d’Android revient d’abord au collage de l’annonce.
+  const modifier = useCallback(() => { setRes(null); setCorriger(true); }, []);
+  const recoller = useCallback(() => setEtape("coller"), []);
+  useRetour(actif && etape === "verifier" && !showing, recoller);
+  const plein = showing || etape === "verifier";
+  useEffect(() => { onPleinEcran(plein); }, [onPleinEcran, plein]);
   if (res && !busy && commune) return (
-    <HeritageResults annonce={criteres} result={res} commune={commune} onPick={onPickParcel}
-      onEdit={()=>setRes(null)} publishedId={idAdresse} point={adresseResultat?.center} address={adresseResultat?.label}/>
+    <HeritageResults actif={actif} annonce={criteres} result={res} commune={commune} onPick={onPickParcel}
+      onEdit={modifier} publishedId={idAdresse} point={adresseResultat?.center} address={adresseResultat?.label}/>
   );
 
   const navigateur = browserUrl && (
@@ -387,10 +418,13 @@ export function AnnonceView({
             setSourceUrl(a.pageUrl || browserUrl);
             setLectureNote([a.suggestionsIgnorees ? "Les annonces suggérées ont été écartées." : null, a.partial ? "Lecture partielle : vérifiez et complétez les champs manquants." : null].filter(Boolean).join(" ") || null);
             appliquer(a, null, host);
+            if (a.partial) setCorriger(true);
           }}
         />
   );
   const terrainLu = criteres.terrain;
+  const conflits = !!lu && ((lu.surfacesHabitables?.length ?? 0) > 1 || (lu.surfacesTerrain?.length ?? 0) > 1 || !!lu.conflitsDpe?.length);
+  const resume = !!lu && !corriger && type !== "appartement" && suffisant && !erreurSaisie && !conflits && !proposition && (!!commune || communeBusy);
   const marge = terrainLu ? Math.max(3, terrainLu * Number(tol)) : null;
 
   if (etape === "coller") return (
@@ -404,9 +438,9 @@ export function AnnonceView({
             value={texte}
             onChangeText={changerTexte}
             multiline
-            placeholder={"Collez le lien, ou le titre, la ville et les surfaces.\nEx. : Maison 120 m², Le Rheu 35650, terrain 486 m²"}
+            placeholder={"Collez le lien ou tout le texte. Exemple :\nMaison 120 m²\nLe Rheu 35650\nTerrain 486 m²"}
             placeholderTextColor={colors.textMuted}
-            style={[styles.input, { height: 112, paddingTop: 12, textAlignVertical: "top" }]}
+            style={[styles.input, { height: 122, paddingTop: 12, textAlignVertical: "top" }]}
             accessibilityLabel="Lien ou texte de l’annonce"
           />
         </View>
@@ -428,13 +462,19 @@ export function AnnonceView({
     </ScrollView>
   );
 
-  return (
-    <ScrollView key="verifier" {...bottomScroll} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-      <View style={styles.entete}>
-        <Pressable onPress={() => setEtape("coller")} accessibilityRole="button" accessibilityLabel="Revenir au collage de l’annonce" style={styles.retour}><IconBack /></Pressable>
-        <Text style={[ui.h1, { flex: 1, fontSize: 24, lineHeight: 28 }]} accessibilityRole="header">Vérifiez les informations</Text>
-      </View>
-      <View style={styles.bloc}>
+  const attente = <>
+      {busy && (
+        <Loading
+          label={
+            progress
+              ? `Analyse des bâtiments ${progress[0]}/${progress[1]}…`
+              : "Recherche dans le cadastre…"
+          }
+        />
+      )}
+      {error && <ErrorText>{error}</ErrorText>}
+  </>;
+  const avertissements = <>
         {lectureNote && <Note>{lectureNote}</Note>}
         {luDepuis && (
           <Note>
@@ -458,6 +498,46 @@ export function AnnonceView({
             {(lu.surfacesTerrain?.length ?? 0) > 1 && <Note>Surfaces de terrain différentes : {lu.surfacesTerrain?.join(" / ")} m². Vérifiez et renseignez la bonne valeur.</Note>}
             {!!lu.conflitsDpe?.length && <Note>Plusieurs valeurs détectées pour {lu.conflitsDpe.join(", ")}. Vérifiez ces champs.</Note>}
         </>}
+  </>;
+  const enTete = <View style={styles.entete}>
+    <Pressable onPress={recoller} accessibilityRole="button" accessibilityLabel="Revenir au collage de l’annonce" style={styles.retour}><IconBack /></Pressable>
+    <Text style={[ui.h1, { flex: 1, fontSize: 24, lineHeight: 28 }]} accessibilityRole="header">{resume ? "Informations lues" : "Vérifiez les informations"}</Text>
+  </View>;
+
+  if (resume) return (
+    <ScrollView key="resume" {...bottomScroll} contentContainerStyle={{ paddingBottom: 40 }}>
+      {enTete}
+      <View style={styles.bloc}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 28, rowGap: 10 }}>
+          {([["Terrain", criteres.terrain], ["Surface habitable", criteres.habitable]] as const).map(([nom, v]) => v ? <View key={nom}>
+            <Text style={styles.label}>{nom}</Text>
+            <Text style={{ fontFamily: chiffres, fontWeight: "800", fontSize: 54, lineHeight: 60, color: colors.text }}>{v.toLocaleString("fr-FR")} m²</Text>
+          </View> : null)}
+        </View>
+        <View>
+          <Row k="Bien" v={type === "terrain" ? "Terrain" : "Maison"} />
+          <Row k="Commune" v={commune ? commune.nom + ", " + commune.codePostal : "Recherche en cours…"} />
+          {infos.dpe || infos.ges ? <Row k="Lettres du diagnostic" v={[infos.dpe && "énergie " + infos.dpe, infos.ges && "climat " + infos.ges].filter(Boolean).join(", ")} /> : null}
+          {infos.kwh ? <Row k="Énergie" v={infos.kwh + " kWh/m² par an"} /> : null}
+          {infos.co2 ? <Row k="Émissions" v={infos.co2 + " kg de CO₂/m² par an"} /> : null}
+          {infos.dateDpe ? <Row k="Date du diagnostic" v={infos.dateDpe} /> : null}
+          {terrainLu && marge ? <Row k="Terrains cherchés" v={"de " + Math.ceil(terrainLu - marge).toLocaleString("fr-FR") + " à " + Math.floor(terrainLu + marge).toLocaleString("fr-FR") + " m²"} /> : null}
+        </View>
+        {avertissements}
+        <Button title={busy ? "Recherche en cours…" : "C’est bon, chercher"} onPress={lancer} disabled={busy || communeBusy} />
+        <Button title="Corriger ou compléter" variant="secondary" onPress={() => setCorriger(true)} />
+        {attente}
+        <Source>Les résultats sont des pistes tirées du cadastre et des diagnostics publics. Ils ne prouvent pas l’emplacement du logement.</Source>
+      </View>
+      {navigateur}
+    </ScrollView>
+  );
+
+  return (
+    <ScrollView key="verifier" {...bottomScroll} ref={refDefile} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+      {enTete}
+      <View style={styles.bloc} onLayout={(e) => { yBloc.current = e.nativeEvent.layout.y; }}>
+        {avertissements}
         <Segment
           options={[["maison", "Maison"], ["terrain", "Terrain"], ["appartement", "Appartement"]]}
           value={type}
@@ -479,7 +559,7 @@ export function AnnonceView({
             <Button variant="secondary" title="Ignorer" onPress={() => setIgnoreSurface(true)} />
           </View>}
         </>}
-        <View style={{ gap: 6 }}>
+        <View style={{ gap: 6 }} onLayout={(e) => { yCommune.current = e.nativeEvent.layout.y; }}>
           <Text style={styles.label}>Commune</Text>
           {commune ? (
             <View
@@ -505,17 +585,21 @@ export function AnnonceView({
           ) : (
             <>
               <TextInput
+                ref={champCommune}
+                accessibilityLabel="Commune"
                 value={communeQ}
                 onChangeText={(v) => { version.current++; setManualQuery(true); setCommunes([]); setCommuneQ(v); }}
-                style={styles.input}
+                style={[styles.input, communeManque && { borderColor: colors.danger, borderWidth: 3 }]}
                 placeholder="Nom ou code postal"
                 placeholderTextColor={colors.textMuted}
               />
+              {communeManque && <ErrorText>Indiquez la commune du bien, puis choisissez-la dans la liste.</ErrorText>}
+              {communeBusy && <Loading label="Recherche de la commune…" />}
               {communes.map((c) => (
                 <Pressable
                   key={c.code}
                   style={styles.suggestion}
-                  onPress={() => { version.current++; setCommune(c); }}
+                  onPress={() => { version.current++; setCommuneBusy(false); setCommuneManque(false); setCommune(c); }}
                 >
                   <Text style={{ fontSize: 15, color: colors.text }}>
                     {c.nom}{" "}
@@ -551,7 +635,7 @@ export function AnnonceView({
           </Card>}
           {(["dpe", "ges"] as const).map(key => (
             <View key={key} style={{gap: 6}}>
-              <Text style={styles.label}>{key === "dpe" ? "Classe énergie, DPE" : "Classe climat, GES"} · {infos[key] || "inconnue"}</Text>
+              <Text style={styles.label}>{key === "dpe" ? "Lettre énergie (DPE)" : "Lettre climat (gaz à effet de serre, GES)"} : {infos[key] || "inconnue"}</Text>
               <View style={{flexDirection:"row", gap:5}}>
                 {["A","B","C","D","E","F","G"].map(letter => (
                   <Pressable key={letter} accessibilityRole="button" accessibilityState={{selected:infos[key] === letter}}
@@ -580,19 +664,10 @@ export function AnnonceView({
         <Button
           title={busy ? "Recherche en cours…" : "Comparer les parcelles"}
           onPress={lancer}
-          disabled={busy || !!erreurSaisie || type === "appartement" || !commune || !suffisant}
+          disabled={busy || communeBusy || !!erreurSaisie || type === "appartement" || !suffisant}
         />
-        {!commune && type !== "appartement" && <Text style={ui.sub}>Choisissez la commune pour lancer la recherche.</Text>}
-      {busy && (
-        <Loading
-          label={
-            progress
-              ? `Analyse des bâtiments ${progress[0]}/${progress[1]}…`
-              : "Recherche dans le cadastre…"
-          }
-        />
-      )}
-      {error && <ErrorText>{error}</ErrorText>}
+        {!suffisant && !erreurSaisie && type !== "appartement" && <Text style={ui.sub}>Indiquez la surface du terrain{type === "maison" ? ", ou deux informations du diagnostic" : ""}.</Text>}
+        {attente}
         <View>
           {type === "maison" && <Pli titre="Autres informations">
           {champs.filter(([key]) => (["emprise","pieces","prix"] as string[]).includes(key)).map(([key,label,exemple]) => (
