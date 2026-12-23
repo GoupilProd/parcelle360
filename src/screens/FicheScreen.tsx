@@ -43,10 +43,11 @@ type Props = {
   onDivision: (ces: number | null) => void;
   onMeasure: () => void;
   onAssistant: () => void;
+  onEstimation: () => void;
   onComparer: () => void;
 };
 
-export function FicheScreen({ parcel, data, onBack, onDivision, onMeasure, onAssistant, onComparer }: Props) {
+export function FicheScreen({ parcel, data, onBack, onDivision, onMeasure, onAssistant, onEstimation, onComparer }: Props) {
   const bottomScroll = useBottomScroll();
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -126,6 +127,7 @@ export function FicheScreen({ parcel, data, onBack, onDivision, onMeasure, onAss
               <Text style={ui.h2}>Aller plus loin</Text>
               <View>
                 <Lien premier titre="Étudier mon projet" detail="Acheter, construire, agrandir, louer" onPress={() => openTab('projet')} />
+                <Lien titre="Estimer le prix" detail="D’après les ventes réelles autour" onPress={onEstimation} />
                 <Lien titre="Diviser le terrain" detail="Dessiner des lots et vérifier leur taille" onPress={() => onDivision(cesValue)} />
                 <Lien titre="Mesurer sur la carte" onPress={onMeasure} />
                 <Lien titre="Poser une question" detail="L’assistant répond avec les données publiques" onPress={onAssistant} />

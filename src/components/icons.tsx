@@ -150,3 +150,14 @@ export function IconHeart({size=24,color,filled=false}: P & {filled?:boolean}) {
     <Path d="M12 20l-8-8C-1 6 7 1 12 7c5-6 13-1 8 5z"/>
   </Svg>;
 }
+
+/** Repère « ? » : le terrain encore inconnu d'une annonce. */
+export function IconAnnonce({ size = 32, contour }: { size?: number; contour: string }) {
+  const { colors } = useTheme();
+  return (
+    <Svg width={size} height={size} viewBox="0 0 26 26" accessible={false}>
+      <Path d="M13 25S3.500 16.500 3.500 10.500a9.500 9.500 0 0 1 19 0C22.500 16.500 13 25 13 25z" fill={colors.pin} stroke={contour} strokeWidth={1.700} strokeLinejoin="round" />
+      <Path d="M10 8.600a3 3 0 1 1 4.300 2.700c-.9.500-1.300 1-1.300 2M13 16v.1" fill="none" stroke={colors.onPin} strokeWidth={1.800} strokeLinecap="round" />
+    </Svg>
+  );
+}

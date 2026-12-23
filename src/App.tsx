@@ -13,20 +13,23 @@ import { AlertesScreen } from './screens/AlertesScreen';
 import { AssistantScreen } from './screens/AssistantScreen';
 import { useParcelData } from './state/useParcelData';
 import type { Parcel } from './api/cadastre';
+import type { Place } from './api/geocode';
 import { MapScreen, type MapFocus } from './screens/MapScreen';
 import { FicheScreen } from './screens/FicheScreen';
 import { DivisionScreen } from './screens/DivisionScreen';
 import { SearchScreen } from './screens/SearchScreen';
+import { AnnonceView } from './screens/AnnonceView';
+import { ExempleAnnonce } from './screens/ExempleAnnonce';
 import { FavoritesScreen } from './screens/FavoritesScreen';
 import { MoreScreen } from './screens/InfoScreens';
 import { EstimationScreen } from './screens/EstimationScreen';
-import { IconEuro, IconMap, IconMore, IconSearch, IconHeart } from './components/icons';
+import { IconAnnonce, IconMap, IconMore, IconSearch, IconHeart } from './components/icons';
 import { RetourProvider, retourEcran, usePileRetour } from './state/retour';
 import { type Palette } from './theme';
 import { ThemeProvider, useTheme, useThemedStyles } from './ThemeProvider';
 
-type Tab = 'carte' | 'recherche' | 'estimation' | 'favoris' | 'plus';
-type Overlay = null | 'fiche' | 'division' | 'assistant';
+type Tab = 'carte' | 'recherche' | 'annonce' | 'favoris' | 'plus';
+type Overlay = null | 'fiche' | 'division' | 'assistant' | 'estimation';
 
 export default function App() {
   return (
@@ -45,6 +48,7 @@ export default function App() {
 }
 
 function Root() {
+  const insets = useSafeAreaInsets();
   const { colors, mode } = useTheme();
   const { width } = useWindowDimensions();
   const [tab, setTab] = useState<Tab>('carte');
@@ -55,9 +59,14 @@ function Root() {
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const [measureRequest, setMeasureRequest] = useState(0);
   const [ces, setCes] = useState<number | null>(null);
-  const [searchMode, setSearchMode] = useState<'lieu' | 'ventes' | 'annonce'>('lieu');
+  const [searchMode, setSearchMode] = useState<'lieu' | 'ventes'>('lieu');
   const annonceScroll = useScrollSlot();
-  const barGestures = useBarGestures(overlay ? overlayScroll : tab === 'recherche' && searchMode === 'annonce' ? annonceScroll : panelScroll);
+  // Recherche par annonce : reste montée, pour ne rien perdre en changeant d'onglet.
+  const [annonceVue, setAnnonceVue] = useState(false);
+  const [annonceEnCours, setAnnonceEnCours] = useState(false);
+  const [exemple, setExemple] = useState(false);
+  if (tab === 'annonce' && !annonceVue) setAnnonceVue(true);
+  const barGestures = useBarGestures(overlay ? overlayScroll : tab === 'annonce' && !exemple ? annonceScroll : panelScroll);
   const pileRetour = usePileRetour();
   // Parcelle ouverte depuis une recherche par annonce : la carte propose d'y revenir.
   const [pisteOuverte, setPisteOuverte] = useState<string | null>(null);
@@ -74,18 +83,19 @@ function Root() {
     setPreviousShare(incomingValue);
     if (incomingValue) {
       setOverlay(null);
-      setSearchMode('annonce');
+      setExemple(false);
       setSharedUrl(incomingValue);
       setShareNumber(shareNumber + 1);
-      setTab('recherche');
+      setTab('annonce');
     }
   }
   const [favPage, setFavPage] = useState<'liste' | 'comparer'>('liste');
-  const [plusPage, setPlusPage] = useState<'menu' | 'alertes' | 'assistant'>('menu');
+  const [plusPage, setPlusPage] = useState<'menu' | 'alertes' | 'assistant' | 'estimation'>('menu');
   const { nouvellesTotal } = useAlertes();
   const data = useParcelData(parcel);
   const depuisPistes = !!parcel && parcel.idu === pisteOuverte;
-  const revenirPistes = () => { setOverlay(null); setSearchMode('annonce'); setTab('recherche'); };
+  const ouvrirAnnonce = () => { setOverlay(null); setExemple(false); setTab('annonce'); };
+  const estimer = <EstimationScreen parcel={parcel} data={data} retour={overlay ? 'Retour à la fiche' : 'Retour'} onBack={() => (overlay ? setOverlay('fiche') : setPlusPage('menu'))} />;
 
   const showParcel = (p: Parcel) => {
     setParcel(p);
@@ -94,21 +104,28 @@ function Root() {
     setFocus({ key: Date.now(), parcel: p });
   };
 
+  const showPlace = (pl: Place) => {
+    setTab('carte');
+    setParcel(null);
+    setFocus({ key: Date.now(), center: pl.center, zoom: pl.kind === 'municipality' ? 14 : 18 });
+  };
+
   // Bouton retour Android : ferme d'abord les écrans ouverts par-dessus la carte.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (overlay === 'division' || overlay === 'assistant') return setOverlay('fiche'), true;
+      if (overlay && overlay !== 'fiche') return setOverlay('fiche'), true;
       if (tab === 'plus' && plusPage !== 'menu') return setPlusPage('menu'), true;
       if (tab === 'favoris' && favPage !== 'liste') return setFavPage('liste'), true;
       if (overlay === 'fiche') return retourEcran(pileRetour) || setOverlay(null), true;
-      if (tab === 'recherche' && retourEcran(pileRetour)) return true;
+      if (tab === 'annonce' && exemple) return setExemple(false), true;
+      if ((tab === 'recherche' || tab === 'annonce') && retourEcran(pileRetour)) return true;
       if (tab !== 'carte') return setTab('carte'), true;
-      if (parcel && parcel.idu === pisteOuverte) return setSearchMode('annonce'), setTab('recherche'), true;
+      if (parcel && parcel.idu === pisteOuverte) return setExemple(false), setTab('annonce'), true;
       if (parcel) return setParcel(null), true;
       return false;
     });
     return () => sub.remove();
-  }, [overlay, tab, parcel, plusPage, favPage, pileRetour, pisteOuverte]);
+  }, [overlay, tab, parcel, plusPage, favPage, pileRetour, pisteOuverte, exemple]);
 
   const split = width >= 1000 && (tab !== 'carte' || overlay !== null);
   const panelWidth = split ? Math.max(440, Math.min(640, width * .43)) : width;
@@ -126,7 +143,8 @@ function Root() {
           focus={focus}
           measureRequest={measureRequest}
           onSelectParcel={(p) => { setParcel(p); if (overlay) setOverlay(null); }}
-          onRetourPistes={depuisPistes ? revenirPistes : undefined}
+          onRetourPistes={depuisPistes ? ouvrirAnnonce : undefined}
+          annonce={tab === 'carte' && !overlay ? { enCours: annonceEnCours, ouvrir: ouvrirAnnonce, exemple: () => { setExemple(true); setTab('annonce'); } } : undefined}
           onOpenFiche={() => setOverlay('fiche')}
           onOpenSearch={() => {
             setOverlay(null);
@@ -137,40 +155,53 @@ function Root() {
         </View>
         {(tab === 'recherche' || rechercheVue) && (
           <ScrollSlot.Provider value={panelScroll}>
-          {/* Reste monté : une recherche par annonce n'est pas perdue en changeant d'onglet */}
           <View style={[panelStyle, tab !== 'recherche' && { display: 'none' }]}>
               <SearchScreen
                 actif={tab === 'recherche'}
                 mode={searchMode}
                 onMode={setSearchMode}
-                annonceScroll={annonceScroll}
-                numeroPartage={shareNumber}
-                sharedUrl={sharedUrl}
-                onSharedHandled={() => {
-                  setSharedUrl(null);
-                  incoming.clearSharedPayloads();
-                }}
                 onClose={() => setTab('carte')}
-                onPickParcel={(p) => { setPisteOuverte(searchMode === 'annonce' ? p.idu : null); showParcel(p); }}
-                onPickPlace={(pl) => {
-                  setTab('carte');
-                  setParcel(null);
-                  setFocus({ key: Date.now(), center: pl.center, zoom: pl.kind === 'municipality' ? 14 : 18 });
-                }}
+                onPickParcel={(p) => { setPisteOuverte(null); showParcel(p); }}
+                onPickPlace={showPlace}
               />
           </View>
           </ScrollSlot.Provider>
         )}
-        {tab !== 'carte' && tab !== 'recherche' && (
+        {annonceVue && (
+          <View style={[panelStyle, { backgroundColor: colors.bg }, tab !== 'annonce' && { display: 'none' }]}>
+            <ScrollSlot.Provider value={annonceScroll}>
+              <View style={[{ flex: 1, paddingTop: insets.top + (annonceEnCours ? 10 : 0) }, exemple && { display: 'none' }]}>
+                <AnnonceView
+                  key={shareNumber}
+                  actif={tab === 'annonce' && !exemple}
+                  onPleinEcran={setAnnonceEnCours}
+                  onExemple={() => setExemple(true)}
+                  onPickPlace={showPlace}
+                  onPickParcel={(p) => { setPisteOuverte(p.idu); showParcel(p); }}
+                  sharedUrl={sharedUrl}
+                  onSharedHandled={() => {
+                    setSharedUrl(null);
+                    incoming.clearSharedPayloads();
+                  }}
+                />
+              </View>
+            </ScrollSlot.Provider>
+            {exemple && tab === 'annonce' && (
+              <ScrollSlot.Provider value={panelScroll}>
+                <ExempleAnnonce onBack={() => setExemple(false)} onColler={() => setExemple(false)} />
+              </ScrollSlot.Provider>
+            )}
+          </View>
+        )}
+        {(tab === 'favoris' || tab === 'plus') && (
           <ScrollSlot.Provider value={panelScroll}>
           <View style={panelStyle}>
-            {tab === 'estimation' && <EstimationScreen parcel={parcel} data={data} />}
             {tab === 'favoris' && favPage === 'liste' && <FavoritesScreen onOpen={showParcel} onComparer={() => setFavPage('comparer')} />}
             {tab === 'favoris' && favPage === 'comparer' && (
               <ComparateurScreen onBack={() => setFavPage('liste')} onOpen={showParcel} />
             )}
             {tab === 'plus' && plusPage === 'menu' && (
-              <MoreScreen alertesNouvelles={nouvellesTotal} onAlertes={() => setPlusPage('alertes')} onAssistant={() => setPlusPage('assistant')} />
+              <MoreScreen alertesNouvelles={nouvellesTotal} onAlertes={() => setPlusPage('alertes')} onEstimation={() => setPlusPage('estimation')} onAssistant={() => setPlusPage('assistant')} />
             )}
             {tab === 'plus' && plusPage === 'alertes' && (
               <AlertesScreen
@@ -186,8 +217,9 @@ function Root() {
                 }}
               />
             )}
+            {tab === 'plus' && plusPage === 'estimation' && estimer}
             {tab === 'plus' && plusPage === 'assistant' && (
-              <AssistantScreen key={parcel?.idu} onAnnonce={() => { setOverlay(null); setSearchMode('annonce'); setTab('recherche'); }} parcel={parcel} data={data} backLabel="Plus" onBack={() => setPlusPage('menu')} />
+              <AssistantScreen key={parcel?.idu} onAnnonce={ouvrirAnnonce} parcel={parcel} data={data} backLabel="Plus" onBack={() => setPlusPage('menu')} />
             )}
           </View>
           </ScrollSlot.Provider>
@@ -205,6 +237,7 @@ function Root() {
                   setOverlay('division');
                 }}
                 onAssistant={() => setOverlay('assistant')}
+                onEstimation={() => setOverlay('estimation')}
                 onComparer={() => {
                   setOverlay(null);
                   setFavPage('comparer');
@@ -217,8 +250,9 @@ function Root() {
                 }}
               />
             )}
+            {overlay === 'estimation' && estimer}
             {overlay === 'assistant' && (
-              <AssistantScreen key={parcel?.idu} onAnnonce={() => { setOverlay(null); setSearchMode('annonce'); setTab('recherche'); }} parcel={parcel} data={data} backLabel="Fiche" onBack={() => setOverlay('fiche')} />
+              <AssistantScreen key={parcel?.idu} onAnnonce={ouvrirAnnonce} parcel={parcel} data={data} backLabel="Fiche" onBack={() => setOverlay('fiche')} />
             )}
             {overlay === 'division' && (
               <DivisionScreen
@@ -240,6 +274,7 @@ function Root() {
           setOverlay(null);
           if (t === 'plus' && tab === 'plus') setPlusPage('menu');
           if (t === 'favoris' && tab === 'favoris') setFavPage('liste');
+          if (t === 'annonce' && tab === 'annonce') setExemple(false);
           setTab(t);
         }}
       />
@@ -252,7 +287,7 @@ function Root() {
 const TABS: { id: Tab; label: string; icon: (c: string) => ReactNode }[] = [
   { id: 'carte', label: 'Carte', icon: (c) => <IconMap color={c} /> },
   { id: 'recherche', label: 'Recherche', icon: (c) => <IconSearch size={24} color={c} /> },
-  { id: 'estimation', label: 'Estimation', icon: (c) => <IconEuro color={c} /> },
+  { id: 'annonce', label: 'Annonce', icon: (c) => <IconAnnonce contour={c} /> },
   { id: 'favoris', label: 'Favoris', icon: (c) => <IconHeart size={24} color={c} /> },
   { id: 'plus', label: 'Plus', icon: (c) => <IconMore color={c} /> },
 ];
@@ -267,6 +302,16 @@ function TabBar({ tab, onChange, badge }: { tab: Tab; onChange: (t: Tab) => void
       {TABS.map((t) => {
         const on = t.id === tab;
         const c = on ? colors.primary : colors.textMuted;
+        // La fonction phare de l'appli : bouton plein, au centre, qui dépasse de la barre.
+        if (t.id === 'annonce') return (
+          <Pressable key={t.id} style={styles.item} onPress={() => onChange(t.id)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel="Annonce : retrouver le terrain d’une annonce">
+            <View style={styles.phare}>
+              {t.icon(colors.onPrimary)}
+              <Text maxFontSizeMultiplier={1.15} style={[styles.label, etroit && { fontSize: 12.5 }, { color: colors.onPrimary, fontWeight: '700' }]}>{t.label}</Text>
+              <View style={{ width: 32, height: 3, backgroundColor: on ? colors.onPrimary : 'transparent' }} />
+            </View>
+          </Pressable>
+        );
         return (
           <Pressable
             key={t.id}
@@ -297,6 +342,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     paddingTop: 6, paddingHorizontal: 4,
   },
   item: { flex: 1, alignItems: 'center', gap: 3, minHeight: 56 },
+  phare: { position: 'absolute', top: -20, bottom: 0, left: 0, right: 0, borderRadius: 10, borderWidth: 4, borderColor: colors.surface, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', gap: 1 },
   pill: { width: 56, height: 34, borderRadius: 2, alignItems: 'center', justifyContent: 'center' },
   label: { fontSize: 14, fontWeight: '600' },
   dot: { position: 'absolute', top: 2, right: 12, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.pin, borderWidth: 2, borderColor: colors.surface },

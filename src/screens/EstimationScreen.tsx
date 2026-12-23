@@ -11,14 +11,14 @@ import type { ParcelData } from '../state/useParcelData';
 import type { LngLat } from '../geo/geometry';
 import { type Palette, chiffres } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeProvider';
-import { Card, ErrorText, Eyebrow, Loading, Note, Segment, Source, useUI } from '../components/ui';
+import { Card, EnTete, ErrorText, Eyebrow, Loading, Note, Segment, Source, useUI } from '../components/ui';
 import { Evolution } from '../components/Ventes';
 
 type TypeEstim = 'maison' | 'appartement' | 'terrain';
 
-type Props = { parcel: Parcel | null; data: ParcelData | null };
+type Props = { parcel: Parcel | null; data: ParcelData | null; retour: string; onBack: () => void };
 
-export function EstimationScreen({ parcel, data }: Props) {
+export function EstimationScreen({ parcel, data, retour, onBack }: Props) {
   const bottomScroll = useBottomScroll();
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -75,12 +75,13 @@ export function EstimationScreen({ parcel, data }: Props) {
   }, [stat, surface, busy, error, result]);
 
   return (
+    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
+    <EnTete titre="Estimation" retour={retour} onBack={onBack} />
     <ScrollView {...bottomScroll}
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, gap: 14, paddingBottom: 40 }}
+      contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={ui.h1}>Estimation</Text>
       <Text style={ui.sub}>Une fourchette de prix, d’après les ventes réelles autour du bien.</Text>
 
       <Card style={{ gap: 10 }}>
@@ -144,7 +145,7 @@ export function EstimationScreen({ parcel, data }: Props) {
         </View>
       </Card>
 
-      {!place && <Note>Choisissez une adresse, ou touchez un terrain sur la carte puis revenez ici.</Note>}
+      {!place && <Note>Choisissez une adresse. Vous pouvez aussi estimer un terrain depuis sa fiche.</Note>}
       {busy && <Loading label="Analyse des ventes autour…" />}
       {error && <ErrorText>{error}</ErrorText>}
 
@@ -183,6 +184,7 @@ export function EstimationScreen({ parcel, data }: Props) {
         </>
       )}
     </ScrollView>
+    </View>
   );
 }
 

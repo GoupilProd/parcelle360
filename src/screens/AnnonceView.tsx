@@ -47,6 +47,7 @@ import { pointInGeometry } from "../api/calques";
 type Props = {
   actif: boolean;
   onPleinEcran: (plein: boolean) => void;
+  onExemple: () => void;
   onPickParcel: (p: Parcel) => void;
   onPickPlace: (p: Place) => void;
   sharedUrl?: string | null;
@@ -77,6 +78,7 @@ function mesure(v: string) {
 export function AnnonceView({
   actif,
   onPleinEcran,
+  onExemple,
   onPickParcel,
   onPickPlace,
   sharedUrl,
@@ -428,7 +430,7 @@ export function AnnonceView({
   const marge = terrainLu ? Math.max(3, terrainLu * Number(tol)) : null;
 
   if (etape === "coller") return (
-    <ScrollView key="coller" {...bottomScroll} contentContainerStyle={{ paddingTop: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <ScrollView key="coller" {...bottomScroll} contentContainerStyle={{ paddingBottom: 44 }} keyboardShouldPersistTaps="handled">
       <View style={styles.plan}><PlanInconnu width={width} /></View>
       <View style={{ padding: 18, gap: 14 }}>
         <Text style={ui.h1} accessibilityRole="header">Quel terrain se cache derrière l’annonce ?</Text>
@@ -446,6 +448,7 @@ export function AnnonceView({
         </View>
         {lien && <Button title="Ouvrir l’annonce et la lire" onPress={() => setBrowserUrl(lien)} />}
         {!lienSeul && <Button title="Lire les informations" variant={lien ? "secondary" : "primary"} disabled={texte.trim().length < 5} onPress={lire} />}
+        <Button title="Voir un exemple" variant="secondary" onPress={onExemple} />
         {lectureNote && <Note>{lectureNote}</Note>}
         <View style={styles.astuce}>
           <Svg width={40} height={40} viewBox="0 0 48 48" fill="none" stroke={colors.primary} strokeWidth={2.6} strokeLinejoin="round" strokeLinecap="round">
@@ -758,7 +761,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   },
   label: { fontSize: 16, fontWeight: "600", color: colors.text },
   suggestion: { minHeight: 48, justifyContent: "center", borderTopWidth: 1, borderTopColor: colors.border },
-  plan: { borderTopWidth: 2, borderBottomWidth: 2, borderColor: colors.borderStrong, overflow: "hidden" },
+  plan: { borderBottomWidth: 2, borderColor: colors.borderStrong, overflow: "hidden" },
   astuce: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border },
   entete: { flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderBottomWidth: 2, borderBottomColor: colors.borderStrong },
   retour: { width: 48, height: 48, borderRadius: 8, borderWidth: 2, borderColor: colors.borderStrong, alignItems: "center", justifyContent: "center" },

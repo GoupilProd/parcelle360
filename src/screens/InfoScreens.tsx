@@ -25,9 +25,9 @@ const SOURCES: [string, string, string][] = [
   ['Autres vues de rue', 'KartaView', 'https://kartaview.org/'],
 ];
 
-type MoreProps = { alertesNouvelles: number; onAlertes: () => void; onAssistant: () => void };
+type MoreProps = { alertesNouvelles: number; onAlertes: () => void; onEstimation: () => void; onAssistant: () => void };
 
-export function MoreScreen({ alertesNouvelles, onAlertes, onAssistant }: MoreProps) {
+export function MoreScreen({ alertesNouvelles, onAlertes, onEstimation, onAssistant }: MoreProps) {
   const bottomScroll = useBottomScroll();
   const { colors } = useTheme();
   const ui = useUI();
@@ -39,6 +39,7 @@ export function MoreScreen({ alertesNouvelles, onAlertes, onAssistant }: MorePro
       <Text style={ui.sub}>Outils, alertes et préférences</Text>
       <Card style={{ gap: 0, paddingVertical: 2 }}>
         <Lien premier titre="Mes alertes" detail={alertesNouvelles > 0 ? `${alertesNouvelles} nouvelle${alertesNouvelles > 1 ? 's' : ''} vente${alertesNouvelles > 1 ? 's' : ''} à voir` : 'Suivre les ventes d’un secteur'} onPress={onAlertes} />
+        <Lien titre="Estimation" detail="Le prix d’un bien, d’après les ventes autour" onPress={onEstimation} />
         <Lien titre="Assistant foncier" detail="Poser une question sur la parcelle choisie" onPress={onAssistant} />
       </Card>
       <AppearanceControl />

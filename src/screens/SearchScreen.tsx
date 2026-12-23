@@ -1,4 +1,4 @@
-import { ScrollSlot, useBottomScroll, type useScrollSlot } from '../components/BottomScroll';
+import { useBottomScroll } from '../components/BottomScroll';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../components/Texte';
@@ -10,7 +10,6 @@ import { useTheme, useThemedStyles } from '../ThemeProvider';
 import { ErrorText, Loading, Note, Segment, useUI } from '../components/ui';
 import { IconBack, IconSearch } from '../components/icons';
 import { CriteresView } from './CriteresView';
-import { AnnonceView } from './AnnonceView';
 
 type Props = {
   onPickPlace: (p: Place) => void;
@@ -19,19 +18,11 @@ type Props = {
   actif: boolean;
   mode: Mode;
   onMode: (m: Mode) => void;
-  annonceScroll: ReturnType<typeof useScrollSlot>;
-  numeroPartage: number;
-  sharedUrl?: string | null;
-  onSharedHandled?: () => void;
 };
 
-export type Mode = 'lieu' | 'ventes' | 'annonce';
+export type Mode = 'lieu' | 'ventes';
 
-export function SearchScreen({ onPickPlace, onPickParcel, onClose, actif, mode, onMode, annonceScroll, numeroPartage, sharedUrl, onSharedHandled }: Props) {
-  // L'annonce prend tout l'écran dès qu'une étape est ouverte : elle porte son propre retour.
-  const [pleinEcran, setPleinEcran] = useState(false);
-  const [annonceVue, setAnnonceVue] = useState(false);
-  if (mode === 'annonce' && !annonceVue) setAnnonceVue(true);
+export function SearchScreen({ onPickPlace, onPickParcel, onClose, actif, mode, onMode }: Props) {
   const bottomScroll = useBottomScroll();
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -69,13 +60,13 @@ export function SearchScreen({ onPickPlace, onPickParcel, onClose, actif, mode, 
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 10 }}>
-      {!(mode === 'annonce' && pleinEcran) && <View style={{ paddingHorizontal: 16, gap: 10 }}>
+      <View style={{ paddingHorizontal: 16, gap: 10 }}>
         <View style={{flexDirection:'row',alignItems:'center',gap:14}}>
           {onClose && <Pressable onPress={onClose} accessibilityRole="button" style={{width:48,height:48,borderRadius:8,borderWidth:2,borderColor:colors.borderStrong,alignItems:'center',justifyContent:'center'}} accessibilityLabel="Retour à la carte"><IconBack/></Pressable>}
           <Text accessibilityRole="header" style={[ui.h1,{flex:1,fontSize:25}]}>Rechercher</Text>
         </View>
         <Segment
-          options={[['lieu', 'Adresse'], ['ventes', 'Ventes'], ['annonce', 'Annonce']]}
+          options={[['lieu', 'Adresse'], ['ventes', 'Ventes']]}
           value={mode}
           onChange={(v) => onMode(v as Mode)}
         />
@@ -103,13 +94,8 @@ export function SearchScreen({ onPickPlace, onPickParcel, onClose, actif, mode, 
           />
         </View>
         )}
-      </View>}
-      {annonceVue && <View style={mode === 'annonce' ? { flex: 1 } : { display: 'none' }}>
-        <ScrollSlot.Provider value={annonceScroll}>
-          <AnnonceView key={numeroPartage} actif={actif && mode === 'annonce'} onPleinEcran={setPleinEcran} onPickPlace={onPickPlace} onPickParcel={onPickParcel} sharedUrl={sharedUrl} onSharedHandled={onSharedHandled} />
-        </ScrollSlot.Provider>
-      </View>}
-      {mode === 'annonce' || !actif ? null : mode === 'ventes' ? (
+      </View>
+      {!actif ? null : mode === 'ventes' ? (
         <CriteresView onShowOnMap={onPickPlace} />
       ) : (
       <FlatList {...bottomScroll}

@@ -30,6 +30,7 @@ import { bbox, formatM, formatM2, pathLengthM, ringAreaM2, type LngLat } from '.
 import { type Palette, chiffres } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeProvider';
 import { Button, Eyebrow, Kpi, Loading } from '../components/ui';
+import { PanneauAnnonce, usePanneauAnnonce } from '../components/PanneauAnnonce';
 import { ThemeToggle } from '../components/AppearanceControl';
 import { IconClose, IconLocate, IconRuler, IconSearch, IconHeart, Logo } from '../components/icons';
 
@@ -44,6 +45,8 @@ type Props = {
   onRetourPistes?: () => void;
   onOpenFiche: () => void;
   onOpenSearch: () => void;
+  /** Mise en avant de la recherche par annonce ; absente quand la carte n'est pas au premier plan. */
+  annonce?: { enCours: boolean; ouvrir: () => void; exemple: () => void };
 };
 
 const MIN_PARCEL_ZOOM = 15;
@@ -64,11 +67,13 @@ const SWATCHES: Partial<Record<CalqueId, string>> = {
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 type Loaded = { box: Bounds; fills: GeoJSON.FeatureCollection; labels: GeoJSON.FeatureCollection };
 
-export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel, onRetourPistes, onOpenFiche, onOpenSearch }: Props) {
+export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel, onRetourPistes, onOpenFiche, onOpenSearch, annonce }: Props) {
   const { colors, shadow, mode } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const camera = useRef<CameraRef>(null);
+  const panneau = usePanneauAnnonce();
+  const [hauteurPanneau, setHauteurPanneau] = useState(0);
   const [base, setBase] = useState<'plan' | 'ortho'>('plan');
   const [cadastre, setCadastre] = useState(true);
   const [showLayers, setShowLayers] = useState(false);
@@ -280,6 +285,8 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
   const terrain = parcel?.contenance ?? data?.computedAreaM2 ?? 0;
   const address = data?.address.status === 'ok' ? data.address.data : null;
   const zoneLabel = data?.zoning.status === 'ok' && data.zoning.data.libelle ? ` · zone ${data.zoning.data.libelle}` : '';
+  const panneauVisible = !!annonce && panneau.ouvert !== null && !parcel && !measuring && !showLayers;
+  const basCarte = panneauVisible ? hauteurPanneau : 0;
   const title = address?.label ?? (parcel ? `Parcelle ${parcelLabel(parcel)}` : '');
 
   const tooFar = CALQUES.filter((c) => on[c.id] && zoom < c.minZoom);
@@ -300,9 +307,10 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
         logo={false}
         compass
         compassPosition={{ top: insets.top + 145, left: 14 }}
-        attributionPosition={{ bottom: 8, left: 8 }}
+        attributionPosition={{ bottom: basCarte + 8, left: 8 }}
         onPress={(e) => onPress(e.nativeEvent.lngLat)}
         onRegionDidChange={(e) => {
+          if (e.nativeEvent.userInteraction) panneau.effacer();
           const bounds = e.nativeEvent.bounds as Bounds;
           const nextZoom = e.nativeEvent.zoom;
           setView(prev => prev && prev.zoom === nextZoom && bounds.every((v,i) => v === prev.bounds[i])
@@ -456,6 +464,7 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
               on={on[c.id]}
               onPress={() => {
                 const next = !on[c.id];
+                if (next) panneau.effacer();
                 setOn((o) => ({ ...o, [c.id]: next }));
                 // La 3D incline la carte ; on la remet à plat en la coupant
                 if (c.id === 'bat3d') {
@@ -501,7 +510,7 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
       )}
 
       {!measuring && !parcel && legend.length > 0 && (
-        <View style={[styles.legend, shadow]} pointerEvents="none">
+        <View style={[styles.legend, shadow, { bottom: basCarte + 30 }]} pointerEvents="none">
           {loadingCalques.size > 0 && <Loading label="Chargement des calques…" />}
           {legend.map((g) => (
             <View key={g.title} style={{ gap: 4 }}>
@@ -585,6 +594,15 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
           </View>
           <Text style={styles.attribution}>{ATTRIBUTION}</Text>
         </View>
+      ) : panneauVisible ? (
+        <PanneauAnnonce
+          ouvert={!!panneau.ouvert}
+          enCours={annonce.enCours}
+          onBasculer={panneau.basculer}
+          onAnnonce={() => { panneau.utiliser(); annonce.ouvrir(); }}
+          onExemple={annonce.exemple}
+          onLayout={(e) => setHauteurPanneau(Math.round(e.nativeEvent.layout.height))}
+        />
       ) : null}
     </View>
   );
@@ -661,6 +679,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     backgroundColor: colors.surface,
     borderTopWidth: 2, borderColor: colors.borderStrong,
     padding: 16,
+    // Le bouton Annonce dépasse un peu sur le bas de la carte.
+    paddingBottom: 26,
     gap: 12,
   },
   sheetHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
