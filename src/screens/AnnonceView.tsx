@@ -196,6 +196,17 @@ export function AnnonceView({
     setCommuneManque(false);
   };
 
+  // Texte retiré d'un coup, gardé le temps de pouvoir revenir en arrière.
+  const [efface, setEfface] = useState<string | null>(null);
+  const champTexte = useRef<ChampTexte>(null);
+  const toutEffacer = () => {
+    if (texte.trim()) setEfface(texte);
+    changerTexte("");
+    setCorriger(false);
+    setIgnoreSurface(false);
+    setEtape("coller");
+  };
+
   const lien = texte.match(/https?:\/\/[^\s"'<>]+/i)?.[0] ?? null;
   const lienSeul = !!lien && texte.replace(lien, "").trim().length < 40;
 
@@ -401,7 +412,7 @@ export function AnnonceView({
   useEffect(() => { onPleinEcran(plein); }, [onPleinEcran, plein]);
   if (res && !busy && commune) return (
     <HeritageResults actif={actif} annonce={criteres} result={res} commune={commune} onPick={onPickParcel}
-      onEdit={modifier} publishedId={idAdresse} point={adresseResultat?.center} address={adresseResultat?.label}/>
+      onEdit={modifier} onNouvelle={toutEffacer} publishedId={idAdresse} point={adresseResultat?.center} address={adresseResultat?.label}/>
   );
 
   const navigateur = browserUrl && (
@@ -435,10 +446,20 @@ export function AnnonceView({
       <View style={{ padding: 18, gap: 14 }}>
         <Text style={ui.h1} accessibilityRole="header">Quel terrain se cache derrière l’annonce ?</Text>
         <View style={{ gap: 6 }}>
-          <Text style={styles.label}>Lien ou texte de l’annonce</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, minHeight: 44 }}>
+            <Text style={[styles.label, { flexShrink: 1 }]}>Lien ou texte de l’annonce</Text>
+            {!!texte && <Pressable onPress={() => { toutEffacer(); champTexte.current?.focus(); }} accessibilityRole="button" accessibilityLabel="Effacer tout le texte de l’annonce"
+              style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 12, borderWidth: 2, borderColor: colors.borderStrong, borderRadius: 8, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+              <Text style={{ fontSize: 16, fontWeight: "700", color: colors.text }}>Tout effacer</Text>
+            </Pressable>}
+            {!texte && !!efface && <Pressable onPress={() => { changerTexte(efface); setEfface(null); }} accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center", paddingLeft: 8 }}>
+              <Text style={{ fontSize: 16, fontWeight: "600", color: colors.text, textDecorationLine: "underline" }}>Remettre le texte</Text>
+            </Pressable>}
+          </View>
           <TextInput
+            ref={champTexte}
             value={texte}
-            onChangeText={changerTexte}
+            onChangeText={(v) => { setEfface(null); changerTexte(v); }}
             multiline
             placeholder={"Collez le lien ou tout le texte. Exemple :\nMaison 120 m²\nLe Rheu 35650\nTerrain 486 m²"}
             placeholderTextColor={colors.textMuted}

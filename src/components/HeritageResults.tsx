@@ -1,5 +1,5 @@
 // Résultats d'une recherche par annonce : toutes les pistes sur le plan, une piste en détail, ou deux côte à côte.
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { type ComponentRef, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Text } from './Texte';
@@ -8,7 +8,9 @@ import { ApercuBati } from './PlanBati';
 import { SynthesePistes } from './SynthesePistes';
 import { PhotoCompare } from './PhotoCompare';
 import { Jauge, Pli } from './Annonce';
+import { PanneauTirable } from './PanneauTirable';
 import { PlanPistes } from './PlanPistes';
+import { ARRETS, type Arret } from '../geo/panneau';
 import type { Annonce } from '../geo/annonceIndices';
 import type { Candidate, Commune, Recherche } from '../api/annonce';
 import { parcelLabel, type Parcel } from '../api/cadastre';
@@ -104,10 +106,10 @@ function Legende() {
   </View>;
 }
 
-type Props = { actif: boolean; annonce: Annonce; result: Recherche; commune: Commune; onEdit: () => void; onPick: (p: Parcel) => void;
+type Props = { actif: boolean; annonce: Annonce; result: Recherche; commune: Commune; onEdit: () => void; onNouvelle: () => void; onPick: (p: Parcel) => void;
   publishedId: string | null; point?: LngLat; address?: string };
 
-export function HeritageResults({ actif, annonce, result, commune, onEdit, onPick, publishedId, point, address }: Props) {
+export function HeritageResults({ actif, annonce, result, commune, onEdit, onNouvelle, onPick, publishedId, point, address }: Props) {
   const { colors: c } = useTheme();
   const ui = useUI();
   const scroll = useBottomScroll();
@@ -120,6 +122,12 @@ export function HeritageResults({ actif, annonce, result, commune, onEdit, onPic
   const [zoom, setZoom] = useState<{ rang: number; cle: number } | null>(null);
   const [album, change] = useState<Album>({ photos: [], position: 0 });
   const [largeur, setLargeur] = useState(0);
+  const [zone, setZone] = useState<{ l: number; h: number } | null>(null);
+  const [arret, setArret] = useState<Arret>('milieu');
+  const defile = useRef<ComponentRef<typeof ScrollView>>(null);
+  const lignesY = useRef<Record<string, number>>({});
+  const { ref: attacher } = scroll;
+  const refListe = useCallback((v: ComponentRef<typeof ScrollView> | null) => { defile.current = v; attacher(v); }, [attacher]);
   const retour = useCallback(() => { if (vue === 'liste') onEdit(); else setVue(vue === 'comparer' ? 'piste' : 'liste'); }, [vue, onEdit]);
   useRetour(actif, retour);
 
@@ -144,6 +152,7 @@ export function HeritageResults({ actif, annonce, result, commune, onEdit, onPic
     <Note>{removed.length ? 'Toutes les pistes ont été écartées.' : !result.complete ? 'Recherche incomplète. Réessayez dans quelques instants.' : 'Aucune piste trouvée. Vérifiez la commune et les critères ou élargissez l’écart de surface.'}</Note>
     {!!removed.length && <Button title={'Réafficher les pistes écartées (' + removed.length + ')'} onPress={() => exclude([])} />}
     <Button title="Modifier les critères" variant="secondary" onPress={onEdit} />
+    <Button title="Chercher une autre annonce" variant="secondary" onPress={onNouvelle} />
     {sources}
   </View>;
 
@@ -152,18 +161,27 @@ export function HeritageResults({ actif, annonce, result, commune, onEdit, onPic
       <Carre label="Modifier les critères" onPress={onEdit}><IconBack /></Carre>
       <View style={{ flex: 1 }}>
         <Text style={[ui.h2, { fontSize: 21 }]} accessibilityRole="header">{list.length} piste{list.length > 1 ? 's' : ''}, {commune.nom}</Text>
-        <Text style={ui.sub} numberOfLines={1}>{[annonce.terrain ? 'terrain ' + surface(annonce.terrain) : null, annonce.habitable ? 'maison ' + surface(annonce.habitable) : null, !result.complete ? 'analyse partielle' : null].filter(Boolean).join(', ')}</Text>
+        <Text style={ui.sub} numberOfLines={2}>{[annonce.terrain ? 'terrain ' + surface(annonce.terrain) : null, annonce.habitable ? 'maison ' + surface(annonce.habitable) : null, !result.complete ? 'analyse partielle' : null].filter(Boolean).join(', ')}</Text>
       </View>
     </View>
-    <View style={{ flex: 4, minHeight: 190, borderBottomWidth: 2, borderBottomColor: c.borderStrong }}>
-      <PlanPistes pistes={pistes} choisie={rang(active)} zoom={zoom} onChoisir={(n) => { const i = list.findIndex((v) => rang(v) === n); if (i >= 0) go(i); }} />
-    </View>
-    <ScrollView key="liste" {...scroll} style={{ flex: 5 }} contentContainerStyle={{ padding: 12, gap: 2, paddingBottom: 24 }}>
+    <View style={{ flex: 1, minHeight: 0 }} onLayout={(e) => { const { width, height } = e.nativeEvent.layout; setZone({ l: Math.round(width), h: Math.round(height) }); }}>
+    {zone && <>
+    <PlanPistes pistes={pistes} choisie={rang(active)} zoom={zoom} largeur={zone.l} hauteur={zone.h} masque={Math.round(zone.h * ARRETS[arret === 'haut' ? 'milieu' : arret])}
+      onChoisir={(n) => {
+        const i = list.findIndex((v) => rang(v) === n);
+        if (i < 0) return;
+        go(i);
+        // La ligne de la piste touchée vient en haut de la liste.
+        defile.current?.scrollTo({ y: Math.max(0, (lignesY.current[list[i].parcel.idu] ?? 0) - 6), animated: true });
+      }} />
+    <PanneauTirable hauteur={zone.h} arret={arret} onArret={setArret} titre={list.length > 1 ? 'La meilleure en premier' : 'Une piste'}>
+    <ScrollView key="liste" {...scroll} ref={refListe} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 12, gap: 2, paddingBottom: 24 }}>
       <Legende />
       {list.map((v, i) => {
         const on = v === active;
         return <Pressable key={v.parcel.idu} accessibilityRole="button" accessibilityState={{ selected: on }}
           accessibilityLabel={'Piste ' + rang(v) + ', parcelle ' + refOf(v) + ', ' + surface(v.terrain) + ', critères : ' + resumeCriteres(v.criteres)}
+          onLayout={(e) => { lignesY.current[v.parcel.idu] = e.nativeEvent.layout.y; }}
           onPress={() => { go(i); setZoom({ rang: rang(v), cle: Date.now() }); }}
           style={{ ...row, minHeight: 64, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 8, borderWidth: 3, borderColor: on ? c.borderStrong : 'transparent' }}>
           <ParcelShape parcel={v.parcel.geometry} width={48} height={48} padding={4} background="transparent" />
@@ -185,10 +203,14 @@ export function HeritageResults({ actif, annonce, result, commune, onEdit, onPic
           key={list.map((v) => v.parcel.idu).join('|') + '-' + (album.photos.length === 0 ? 'vide' : album.photos.some((p) => p.indice !== undefined) ? 'modele' : 'local')}
           publishedId={publishedId} liste={list} photos={album.photos} partiel={!result.complete}
           ouvrir={(i) => { go(i); setZoom(null); setVue('piste'); }} />}
+        <Button title="Chercher une autre annonce" variant="secondary" onPress={onNouvelle} />
         {sources}
       </View>
     </ScrollView>
-    <View style={{ padding: 12, borderTopWidth: 1, borderTopColor: c.border }}>
+    </PanneauTirable>
+    </>}
+    </View>
+    <View style={{ padding: 12, paddingBottom: 26, borderTopWidth: 1, borderTopColor: c.border }}>
       <Button title={'Examiner la piste ' + rang(active)} onPress={() => { setZoom(null); setVue('piste'); }} />
     </View>
   </View>;
@@ -289,7 +311,7 @@ export function HeritageResults({ actif, annonce, result, commune, onEdit, onPic
       {sources}
     </View>
     </ScrollView>
-    <View style={{ ...row, padding: 12, borderTopWidth: 1, borderTopColor: c.border }}>
+    <View style={{ ...row, padding: 12, paddingBottom: 26, borderTopWidth: 1, borderTopColor: c.border }}>
         <Button style={{ flex: 2 }} variant="secondary" title="Écarter" onPress={() => {
           if (choice === active.parcel.idu) retain('');
           const suivante = list[index + 1] ?? list[index - 1];
