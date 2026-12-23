@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "parcelle360",
+    "name": "Parcelle360 test",
     "slug": "parcelle360",
     "version": "0.13.0",
     "orientation": "portrait",
@@ -16,7 +16,7 @@
       "bundleIdentifier": "fr.parcelle360.app"
     },
     "android": {
-      "package": "fr.parcelle360.app",
+      "package": "fr.parcelle360.app.test",
       "versionCode": 20,
       "adaptiveIcon": {
         "backgroundColor": "#123C38",
@@ -105,6 +105,6 @@
         }
       ]
     ],
-    "scheme": "parcelle360"
+    "scheme": "parcelle360test"
   }
 }
