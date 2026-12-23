@@ -187,7 +187,7 @@ export function HeritageResults({ actif, annonce, result, commune, onEdit, onNou
           <ParcelShape parcel={v.parcel.geometry} width={48} height={48} padding={4} background="transparent" />
           <Text style={{ width: 86, fontFamily: chiffres, fontSize: 30, fontWeight: '800', color: c.text }} numberOfLines={1} adjustsFontSizeToFit>{surface(Math.round(v.terrain))}</Text>
           <View style={{ flex: 1, gap: 4 }}>
-            <Text style={{ fontSize: 16, fontWeight: '700', color: c.text }} numberOfLines={1}>{rang(v)}. Parcelle {refOf(v)}{choice === v.parcel.idu ? ' (retenue)' : ''}</Text>
+            <Text style={{ fontSize: 16, fontWeight: '700', color: c.text }} numberOfLines={2}>{rang(v)}. Parcelle {refOf(v)}{choice === v.parcel.idu ? ' (retenue)' : ''}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 8, rowGap: 3 }}>
               <Jauge criteres={v.criteres} size={10} />
               <Text style={{ fontSize: 15, color: c.textMuted }}>{resumeCriteres(v.criteres)}</Text>
