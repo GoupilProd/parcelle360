@@ -61,7 +61,7 @@ export function rapportHtml(parcel: Parcel, data: ParcelData, ces?: number | nul
         `<div class="kpis">
           <div><span>Terrain</span><b>${esc(formatM2(terrain))}</b></div>
           <div><span>Bâti</span><b>${esc(formatM2(pot.batiM2))} · ${pct} %</b></div>
-          <div class="g"><span>Libre</span><b>${esc(formatM2(pot.libreM2))}</b></div>
+          <div class="l"><span>Libre</span><b>${esc(formatM2(pot.libreM2))}</b></div>
           <div class="g"><span>Emprise simulée</span><b>${pot.empriseRestanteM2 == null ? 'Non déterminée' : '≈ ' + esc(formatM2(pot.empriseRestanteM2))}</b></div>
         </div>
         <div class="bar"><i style="width:${pct}%"></i></div>
@@ -104,7 +104,7 @@ export function rapportHtml(parcel: Parcel, data: ParcelData, ces?: number | nul
           ? `<table class="list">${r.items
               .map((i) => `<tr><td>${esc(i.name)}</td><td class="lvl ${i.tone}">${esc(i.level)}</td></tr>`)
               .join('')}</table>`
-          : '<p>Aucun risque recensé à cette adresse.</p>',
+          : '<p>Aucun risque retourné par cette consultation. Cela ne garantit pas l’absence de risque : consultez le rapport officiel.</p>',
       ),
     );
   }
@@ -161,34 +161,35 @@ export function rapportHtml(parcel: Parcel, data: ParcelData, ces?: number | nul
 <style>
 @page{margin:28px}
 *{box-sizing:border-box}
-body{font-family:-apple-system,Roboto,'Helvetica Neue',Arial,sans-serif;color:#1D302D;font-size:11.5pt;line-height:1.45;margin:0}
-header{background:#123C38;color:#fff;padding:18px 22px;border-radius:12px;margin-bottom:16px}
-header small{color:#8FD3BE;font-weight:700;letter-spacing:.08em;font-size:9pt}
+body{font-family:-apple-system,Roboto,'Helvetica Neue',Arial,sans-serif;color:#1D2B64;font-size:11.5pt;line-height:1.45;margin:0}
+header{background:#1D2B64;color:#fff;padding:18px 22px;border-radius:6px;margin-bottom:16px}
+header small{color:#DDE2F3;font-weight:700;font-size:9pt}
 header h1{margin:4px 0 2px;font-size:20pt;line-height:1.15}
-header p{margin:0;color:#C4DDD5;font-size:10pt}
+header p{margin:0;color:#DDE2F3;font-size:10pt}
 section{margin:0 0 14px;page-break-inside:avoid}
-h2{font-size:13pt;margin:0 0 8px;padding-bottom:4px;border-bottom:2px solid #E4F2EE}
+h2{font-size:13pt;margin:0 0 8px;padding-bottom:4px;border-bottom:2px solid #1D2B64}
 h3{font-size:11pt;margin:10px 0 4px}
 table{width:100%;border-collapse:collapse}
-.kv th{text-align:left;font-weight:400;color:#5A6762;padding:4px 8px 4px 0;width:42%}
+.kv th{text-align:left;font-weight:400;color:#525C85;padding:4px 8px 4px 0;width:42%}
 .kv td{font-weight:600;padding:4px 0}
-.list td{padding:5px 6px;border-bottom:1px solid #EEF1F0;vertical-align:top}
+.list td{padding:5px 6px;border-bottom:1px solid #C3C8DC;vertical-align:top}
 .r{text-align:right;font-weight:700;white-space:nowrap}
 .kpis{display:flex;gap:8px;margin:4px 0 8px}
-.kpis div{flex:1;background:#F3F6F5;border-radius:8px;padding:8px 10px}
-.kpis div.g{background:#E3F5EC;color:#0E5E3E}
-.kpis span,.kpis em{display:block;font-size:9pt;color:#5A6762;font-style:normal}
+.kpis div{flex:1;background:#EDF0F9;border-radius:4px;padding:8px 10px}
+.kpis div.g{background:#FFD642;color:#1D2B64}
+.kpis div.l{background:#DCE9CB;color:#1D2B64}
+.kpis span,.kpis em{display:block;font-size:9pt;color:#525C85;font-style:normal}
 .kpis b{font-size:12pt}
-.bar{height:10px;border-radius:5px;background:#1F9D6A;overflow:hidden;margin-bottom:6px}
-.bar i{display:block;height:100%;background:#C9773A}
+.bar{height:10px;border:1px solid #1D2B64;background:#DCE9CB;overflow:hidden;margin-bottom:6px}
+.bar i{display:block;height:100%;background:#F4BDB8}
 .lvl{text-align:right;font-weight:700;white-space:nowrap}
-.lvl.high{color:#B42318}.lvl.mid{color:#7A4B00}.lvl.ok{color:#0E5E3E}.lvl.info{color:#3A4642}
+.lvl.high{color:#A3243F}.lvl.mid{color:#7A4300}.lvl.ok{color:#1D2B64}.lvl.info{color:#3A4679}
 .dpe{display:inline-block;width:22px;text-align:center;color:#fff;font-weight:800;border-radius:4px}
 ul{margin:4px 0 8px;padding-left:18px}
-ul.warn li{color:#7A2E0E;font-weight:600}
-footer{margin-top:18px;font-size:9pt;color:#5A6762;border-top:1px solid #E3E8E6;padding-top:8px}
+ul.warn li{color:#7A4300;font-weight:600}
+footer{margin-top:18px;font-size:9pt;color:#525C85;border-top:1px solid #C3C8DC;padding-top:8px}
 </style></head><body>
-<header><small>PARCELLE ${esc(parcelLabel(parcel).toUpperCase())} · RAPPORT PARCELLE360</small><h1>${esc(titre)}</h1><p>Établi le ${esc(today)} à partir des données publiques</p></header>
+<header><small>Rapport Parcelle360, parcelle ${esc(parcelLabel(parcel))}</small><h1>${esc(titre)}</h1><p>Établi le ${esc(today)} à partir des données publiques</p></header>
 ${parts.join('\n')}
 <footer>Sources : cadastre (DGFiP, Etalab, API Carto IGN), BD TOPO (IGN), Géoportail de l'urbanisme, Géorisques, ADEME (DPE), DVF (DGFiP), Sitadel (SDES). Données sous Licence Ouverte 2.0.
 Document indicatif : il ne remplace ni le certificat d'urbanisme, ni l'état des risques officiel, ni l'avis d'un notaire ou d'un géomètre. Aucun nom de propriétaire n'est affiché.</footer>

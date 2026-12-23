@@ -8,17 +8,16 @@ import { feature, featureCollection } from '@turf/helpers';
 import { parcelLabel, type Parcel } from '../api/cadastre';
 import type { Building } from '../api/batiments';
 import { divideParcel, formatM, formatM2, geometryAreaM2, pointOnSurface } from '../geo/geometry';
-import { type Palette } from '../theme';
+import { type Palette, chiffres } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeProvider';
-import { Card, Eyebrow, Source, useUI } from '../components/ui';
-import { IconBack } from '../components/icons';
+import { Card, EnTete, Segment, Source, useUI } from '../components/ui';
 import { ParcelShape } from '../components/ParcelShape';
 
 const lotColors = (colors: Palette) => [
-  { fill: colors.accentSoft, stroke: colors.primary, text: colors.primary },
-  { fill: colors.greenSoft, stroke: colors.green, text: colors.greenDark },
-  { fill: colors.blueSoft, stroke: colors.blue, text: colors.blue },
-  { fill: colors.warnSoft, stroke: colors.built, text: colors.warn },
+  { fill: colors.surface, stroke: colors.primary, text: colors.text },
+  { fill: colors.greenSoft, stroke: colors.primary, text: colors.text },
+  { fill: colors.blueSoft, stroke: colors.primary, text: colors.text },
+  { fill: colors.warnSoft, stroke: colors.primary, text: colors.text },
 ];
 const LETTERS = ['A', 'B', 'C', 'D'];
 const MIN_LOT_M2 = 150;
@@ -97,15 +96,7 @@ export function DivisionScreen({ parcel, buildings, ces, onBack }: Props) {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
-      <View style={styles.header}>
-        <Pressable onPress={onBack} style={styles.hBtn} accessibilityLabel="Retour à la fiche">
-          <IconBack />
-        </Pressable>
-        <View style={{ flex: 1 }}>
-          <Eyebrow>Simulateur</Eyebrow>
-          <Text style={styles.title}>Division de {parcelLabel(parcel)}</Text>
-        </View>
-      </View>
+      <EnTete titre="Diviser le terrain" sous={`Parcelle ${parcelLabel(parcel)}, simulation`} retour="Retour à la fiche" onBack={onBack} />
       <ScrollView {...bottomScroll} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
         <Card style={{ padding: 10, alignItems: 'center' }}>
           <ParcelShape
@@ -120,19 +111,13 @@ export function DivisionScreen({ parcel, buildings, ces, onBack }: Props) {
             labels={lots
               .map((l, i) => {
                 const at = pointOnSurface(l.geometry);
-                return at ? { at, text: `${LETTERS[i]} · ${formatM2(l.area)}`, color: LOT_COLORS[i].text, bold: true } : null;
+                return at ? { at, text: LETTERS[i], color: LOT_COLORS[i].text, bold: true } : null;
               })
               .filter((x): x is NonNullable<typeof x> => !!x)}
           />
           <View style={styles.ctrlRow}>
             <Text style={styles.ctrlLabel}>Nombre de lots</Text>
-            <View style={styles.segment}>
-              {[2, 3, 4].map((n) => (
-                <Pressable key={n} onPress={() => setCount(n)} style={[styles.segBtn, count === n && styles.segOn]} accessibilityState={{ selected: count === n }}>
-                  <Text style={[styles.segText, count === n && { color: colors.primary }]}>{n}</Text>
-                </Pressable>
-              ))}
-            </View>
+            <View style={{ width: 168 }}><Segment options={[['2', '2'], ['3', '3'], ['4', '4']]} value={String(count)} onChange={(v) => setCount(Number(v))} /></View>
           </View>
           <Stepper
             label="Orientation de la limite"
@@ -156,13 +141,13 @@ export function DivisionScreen({ parcel, buildings, ces, onBack }: Props) {
             return (
               <Card
                 key={i}
-                style={{ flexBasis: '47%', flexGrow: 1, gap: 4, padding: 14, backgroundColor: free ? colors.greenSoft : colors.surface }}
+                style={{ flexBasis: '47%', flexGrow: 1, gap: 4, padding: 14, borderWidth: 2, borderColor: colors.borderStrong, backgroundColor: free ? colors.buildable : colors.surface }}
               >
-                <Text style={{ fontSize: 13, fontWeight: '800', letterSpacing: 1, color: LOT_COLORS[i].text }}>
-                  LOT {LETTERS[i]} · {free ? 'À BÂTIR' : 'BÂTI'}
+                <Text style={{ fontSize: 16, fontWeight: '700', color: free ? colors.onBuildable : colors.text }}>
+                  Lot {LETTERS[i]}, {free ? 'sans bâtiment' : 'déjà bâti'}
                 </Text>
-                <Text style={{ fontSize: 24, fontWeight: '800', color: colors.text }}>{formatM2(l.area)}</Text>
-                <Text style={{ fontSize: 15, color: colors.textSoft }}>
+                <Text style={{ fontFamily: chiffres, fontSize: 38, lineHeight: 43, fontWeight: '800', color: free ? colors.onBuildable : colors.text }}>{formatM2(l.area)}</Text>
+                <Text style={{ fontSize: 15, lineHeight: 20, color: free ? colors.onBuildable : colors.textSoft }}>
                   {free ? ces == null ? "Emprise non déterminée" : `Emprise simulée ≈ ${formatM2(l.area * ces)}` : `Bâti ${formatM2(l.built)}`}
                 </Text>
               </Card>
@@ -185,7 +170,7 @@ export function DivisionScreen({ parcel, buildings, ces, onBack }: Props) {
                 </Text>
               </View>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text }}>{c.t}</Text>
+                <Text style={{ fontSize: 17, fontWeight: '700', color: colors.text }}>{c.t}</Text>
                 <Text style={{ fontSize: 15, color: colors.textMuted }}>{c.d}</Text>
               </View>
             </View>
@@ -213,7 +198,7 @@ function Stepper({ label, value, onMinus, onPlus }: { label: string; value: stri
         <Pressable style={styles.stepBtn} onPress={onMinus} accessibilityLabel={`${label} : moins`}>
           <Text style={styles.stepText}>−</Text>
         </Pressable>
-        <Text style={{ width: 56, textAlign: 'center', fontSize: 15, fontWeight: '700', color: colors.text }}>{value}</Text>
+        <Text style={{ width: 56, textAlign: 'center', fontSize: 17, fontWeight: '700', color: colors.text }}>{value}</Text>
         <Pressable style={styles.stepBtn} onPress={onPlus} accessibilityLabel={`${label} : plus`}>
           <Text style={styles.stepText}>+</Text>
         </Pressable>
@@ -223,30 +208,13 @@ function Stepper({ label, value, onMinus, onPlus }: { label: string; value: stri
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingTop: 10,
-    paddingBottom: 6,
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  hBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 18, fontWeight: '700', color: colors.text },
   ctrlRow: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4, paddingTop: 10, gap: 8 },
-  ctrlLabel: { fontSize: 14, color: colors.textSoft, flex: 1 },
-  segment: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: 8, padding: 4, gap: 4 },
-  segBtn: { width: 44, height: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: colors.surface },
-  segText: { fontSize: 15, fontWeight: '700', color: colors.textMuted },
+  ctrlLabel: { fontSize: 16, fontWeight: '600', color: colors.text, flex: 1 },
   stepBtn: {
     width: 44,
     height: 44,
     borderRadius: 8,
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: colors.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',

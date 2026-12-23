@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { IconBack } from './icons';
 import { Text } from './Texte';
 import { type Palette, chiffres, radius, spacing } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeProvider';
@@ -15,17 +17,17 @@ export function Eyebrow({ children, color }: { children: ReactNode; color?: stri
   return <Text style={[s.eyebrow, { color: color ?? colors.eyebrow }]}>{children}</Text>;
 }
 
-export function Kpi({ label, value, tone }: { label: string; value: string; tone?: 'green' | 'built' }) {
+export function Kpi({ label, value, tone }: { label: string; value: string; tone?: 'green' | 'built' | 'buildable' }) {
   const { colors } = useTheme();
   const s = useUI();
-  const bg = tone === 'green' ? colors.greenSoft : colors.surfaceAlt;
-  const fg = tone === 'green' ? colors.greenDark : colors.text;
+  const bg = tone === 'buildable' ? colors.buildable : tone === 'green' ? colors.greenSoft : colors.surfaceAlt;
+  const fg = tone === 'buildable' ? colors.onBuildable : tone === 'green' ? colors.greenDark : colors.text;
   return (
     <View style={[s.kpi, { backgroundColor: bg }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         {tone === 'built' && <View style={[s.dot, { backgroundColor: colors.built }]} />}
         {tone === 'green' && <View style={[s.dot, { backgroundColor: colors.green }]} />}
-        <Text style={[s.kpiLabel, tone === 'green' && { color: colors.greenDark }]}>{label}</Text>
+        <Text style={[s.kpiLabel, { color: tone ? fg : colors.textMuted }]}>{label}</Text>
       </View>
       <Text style={[s.kpiValue, { color: fg }]} numberOfLines={1} adjustsFontSizeToFit>
         {value}
@@ -75,6 +77,57 @@ export function Button({
   );
 }
 
+export function Segment({ options, value, onChange }: { options: [string, string][]; value: string; onChange: (v: string) => void }) {
+  const { colors: c } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: options.length > 3 ? 6 : 8 }}>
+      {options.map(([v, label]) => {
+        const on = v === value;
+        return (
+          <Pressable key={v} onPress={() => onChange(v)} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }}
+            style={{ flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minHeight: 46, paddingHorizontal: options.length > 3 ? 4 : 9, borderRadius: radius.md, borderWidth: 2, borderColor: c.borderStrong, backgroundColor: on ? c.primary : c.surface, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontSize: 16, fontWeight: on ? '700' : '600', color: on ? c.onPrimary : c.text }} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** En-tête d'un écran ouvert par-dessus un autre : un seul retour, toujours au même endroit. */
+export function EnTete({ titre, sous, retour, onBack, droite }: { titre: string; sous?: string; retour: string; onBack: () => void; droite?: ReactNode }) {
+  const { colors: c } = useTheme();
+  const s = useUI();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 2, borderBottomColor: c.borderStrong, backgroundColor: c.surface }}>
+      <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={retour}
+        style={{ width: 48, height: 48, borderRadius: radius.md, borderWidth: 2, borderColor: c.borderStrong, alignItems: 'center', justifyContent: 'center' }}><IconBack /></Pressable>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={[s.h1, { fontSize: 23, lineHeight: 27 }]} numberOfLines={2} accessibilityRole="header">{titre}</Text>
+        {sous ? <Text style={s.sub} numberOfLines={2}>{sous}</Text> : null}
+      </View>
+      {droite}
+    </View>
+  );
+}
+
+/** Ligne qui ouvre un autre écran ou lance une action. */
+export function Lien({ titre, valeur, detail, onPress, premier = false, ouvert }: { titre: string; valeur?: string; detail?: string; onPress: () => void; premier?: boolean; /** Ligne qui se déplie sur place plutôt que d'ouvrir un écran. */ ouvert?: boolean }) {
+  const { colors: c } = useTheme();
+  const s = useUI();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={[titre, valeur, detail].filter(Boolean).join(', ')} accessibilityState={ouvert === undefined ? undefined : { expanded: ouvert }}
+      style={({ pressed }) => ({ minHeight: 58, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: premier ? 0 : 1, borderTopColor: c.border, opacity: pressed ? 0.6 : 1 })}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ fontSize: 17, lineHeight: 22, fontWeight: valeur ? '400' : '700', color: c.text }}>{titre}</Text>
+        {detail ? <Text style={s.sub}>{detail}</Text> : null}
+      </View>
+      {valeur ? <Text style={{ flexShrink: 1, maxWidth: '58%', textAlign: 'right', fontSize: 17, lineHeight: 22, fontWeight: '700', color: c.text }}>{valeur}</Text> : null}
+      <Svg width={12} height={20} viewBox="0 0 12 20" fill="none" stroke={c.primary} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" accessible={false} style={ouvert === undefined ? undefined : { transform: [{ rotate: ouvert ? '-90deg' : '90deg' }] }}><Path d="M2 3l7 7-7 7" /></Svg>
+    </Pressable>
+  );
+}
+
 export function Note({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const s = useUI();
   return (
@@ -84,10 +137,10 @@ export function Note({ children, style }: { children: ReactNode; style?: StylePr
   );
 }
 
-export function Row({ k, v }: { k: string; v: ReactNode }) {
+export function Row({ k, v, premier = false }: { k: string; v: ReactNode; premier?: boolean }) {
   const s = useUI();
   return (
-    <View style={s.row}>
+    <View style={[s.row, premier && { borderTopWidth: 0 }]}>
       <Text style={s.rowK}>{k}</Text>
       {typeof v === 'string' ? <Text style={s.rowV}>{v}</Text> : v}
     </View>
@@ -111,7 +164,7 @@ export function Loading({ label = 'Chargement…' }: { label?: string }) {
 
 export function ErrorText({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
-  return <Text style={{ color: colors.danger, fontSize: 14, lineHeight: 20 }}>{children}</Text>;
+  return <Text style={{ color: colors.danger, fontSize: 16, lineHeight: 22 }}>{children}</Text>;
 }
 
 export function Pill({ label, bg, fg }: { label: string; bg: string; fg: string }) {

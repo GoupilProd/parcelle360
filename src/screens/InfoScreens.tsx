@@ -1,12 +1,11 @@
 import { useBottomScroll } from '../components/BottomScroll';
 import { useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, ScrollView, View } from 'react-native';
 import { Text } from '../components/Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
-import { type Palette } from '../theme';
-import { useTheme, useThemedStyles } from '../ThemeProvider';
-import { Card, Note, Row, useUI } from '../components/ui';
+import { useTheme } from '../ThemeProvider';
+import { Card, Lien, Note, Row, useUI } from '../components/ui';
 
 import { AppearanceControl } from '../components/AppearanceControl';
 
@@ -31,31 +30,17 @@ type MoreProps = { alertesNouvelles: number; onAlertes: () => void; onAssistant:
 export function MoreScreen({ alertesNouvelles, onAlertes, onAssistant }: MoreProps) {
   const bottomScroll = useBottomScroll();
   const { colors } = useTheme();
-  const st = useThemedStyles(makeStyles);
   const ui = useUI();
   const insets = useSafeAreaInsets();
   const [sourcesOpen,setSourcesOpen] = useState(false);
   return (
-    <ScrollView {...bottomScroll} style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, gap: 12 }}>
-      <Text style={ui.h1}>Votre espace</Text>
+    <ScrollView {...bottomScroll} style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, gap: 14, paddingBottom: 40 }}>
+      <Text style={ui.h1}>Plus</Text>
       <Text style={ui.sub}>Outils, alertes et préférences</Text>
-      <Pressable style={st.item} onPress={onAlertes} accessibilityRole="button">
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text style={st.t}>Mes alertes</Text>
-          <Text style={st.d}>Consulter les nouvelles ventes d’un secteur</Text>
-        </View>
-        {alertesNouvelles > 0 && (
-          <View style={st.badge}>
-            <Text style={st.badgeText}>{alertesNouvelles}</Text>
-          </View>
-        )}
-      </Pressable>
-      <Pressable style={st.item} onPress={onAssistant} accessibilityRole="button">
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text style={st.t}>Assistant foncier</Text>
-          <Text style={st.d}>Analyser la parcelle sélectionnée, relever les points de vigilance</Text>
-        </View>
-      </Pressable>
+      <Card style={{ gap: 0, paddingVertical: 2 }}>
+        <Lien premier titre="Mes alertes" detail={alertesNouvelles > 0 ? `${alertesNouvelles} nouvelle${alertesNouvelles > 1 ? 's' : ''} vente${alertesNouvelles > 1 ? 's' : ''} à voir` : 'Suivre les ventes d’un secteur'} onPress={onAlertes} />
+        <Lien titre="Assistant foncier" detail="Poser une question sur la parcelle choisie" onPress={onAssistant} />
+      </Card>
       <AppearanceControl />
       <Card style={{ gap: 0, paddingVertical: 4 }}>
         <Pressable accessibilityRole="button" accessibilityState={{expanded:sourcesOpen}} onPress={()=>setSourcesOpen(v=>!v)}
@@ -79,26 +64,7 @@ export function MoreScreen({ alertesNouvelles, onAlertes, onAssistant }: MorePro
           touchez « Me localiser ». Aucun nom de propriétaire n’est affiché.
         </Text>
       </Card>
-      <Text style={{ textAlign: 'center', color: colors.textMuted, fontSize: 15 }}>parcelle360 · version {Constants.expoConfig?.version ?? '1.0.0'}</Text>
+      <Text style={{ textAlign: 'center', color: colors.textMuted, fontSize: 15 }}>Parcelle360, version {Constants.expoConfig?.version ?? '1.0.0'}</Text>
     </ScrollView>
   );
 }
-
-const makeStyles = (colors: Palette) => StyleSheet.create({
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 8,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    minHeight: 60,
-  },
-  t: { fontSize: 16, fontWeight: '700', color: colors.text },
-  d: { fontSize: 15, color: colors.textMuted },
-  badge: { minWidth: 26, height: 26, borderRadius: 8, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 },
-  badgeText: { color: colors.onPrimary, fontWeight: '800', fontSize: 15 },
-});

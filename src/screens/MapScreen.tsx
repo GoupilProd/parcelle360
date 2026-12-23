@@ -340,8 +340,8 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
             paint={{ 'text-color': '#784B2A', 'text-halo-color': '#FFFFFF', 'text-halo-width': 1.5 }} />
         </GeoJSONSource>
         <GeoJSONSource id="potentiel" data={on.pot && pot ? pot.fills : EMPTY}>
-          <Layer id="pot-fill" type="fill" filter={['==', ['get', 'nul'], 0]} paint={{ 'fill-color': ['get', 'color'], 'fill-opacity': 0.5 }} />
-          <Layer id="pot-line" type="line" paint={{ 'line-color': ['get', 'color'], 'line-width': 1.2 }} />
+          <Layer id="pot-fill" type="fill" filter={['==', ['get', 'nul'], 0]} paint={{ 'fill-color': ['get', 'color'], 'fill-opacity': 0.62 }} />
+          <Layer id="pot-line" type="line" paint={{ 'line-color': '#1D2B64', 'line-width': 1.2 }} />
         </GeoJSONSource>
         <GeoJSONSource id="batiments" data={on.bat3d ? EMPTY : buildings}>
           <Layer id="batiments-fill" type="fill" paint={{ 'fill-color': colors.built, 'fill-opacity': 0.9, 'fill-outline-color': colors.builtLine }} />
@@ -377,7 +377,7 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
             type="symbol"
             minzoom={17}
             layout={{ 'text-field': ['get', 'label'], 'text-font': LABEL_FONT, 'text-size': 12 }}
-            paint={{ 'text-color': '#0E5E3E', 'text-halo-color': '#FFFFFF', 'text-halo-width': 2 }}
+            paint={{ 'text-color': '#1D2B64', 'text-halo-color': '#FFFFFF', 'text-halo-width': 2 }}
           />
         </GeoJSONSource>
         <GeoJSONSource id="prix" data={on.prix && prix ? prix.labels : EMPTY}>

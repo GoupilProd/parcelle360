@@ -9,9 +9,9 @@ import { parcelLabel, type Parcel } from '../api/cadastre';
 import { ventesAutour, formatEuros, type VentesResult } from '../api/ventes';
 import type { ParcelData } from '../state/useParcelData';
 import type { LngLat } from '../geo/geometry';
-import { type Palette } from '../theme';
+import { type Palette, chiffres } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeProvider';
-import { Card, ErrorText, Eyebrow, Loading, Note, Source, useUI } from '../components/ui';
+import { Card, ErrorText, Eyebrow, Loading, Note, Segment, Source, useUI } from '../components/ui';
 import { Evolution } from '../components/Ventes';
 
 type TypeEstim = 'maison' | 'appartement' | 'terrain';
@@ -81,13 +81,13 @@ export function EstimationScreen({ parcel, data }: Props) {
       keyboardShouldPersistTaps="handled"
     >
       <Text style={ui.h1}>Estimation</Text>
-      <Text style={ui.sub}>Une fourchette de prix à partir des ventes réelles autour du bien (DVF).</Text>
+      <Text style={ui.sub}>Une fourchette de prix, d’après les ventes réelles autour du bien.</Text>
 
       <Card style={{ gap: 10 }}>
         <Eyebrow>Le bien</Eyebrow>
         {place ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: colors.text }}>{place.label}</Text>
+            <Text style={{ flex: 1, fontSize: 18, lineHeight: 23, fontWeight: '700', color: colors.text }}>{place.label}</Text>
             <Pressable onPress={() => { setPlace(null); setResponse(null); setSurfaces({}); }} hitSlop={10}>
               <Text style={{ color: colors.primary, fontWeight: '700' }}>Changer</Text>
             </Pressable>
@@ -126,17 +126,9 @@ export function EstimationScreen({ parcel, data }: Props) {
             )}
           </>
         )}
-        <View style={styles.segment}>
-          {(['maison', 'appartement', 'terrain'] as const).map((t) => (
-            <Pressable key={t} onPress={() => setType(t)} style={[styles.segBtn, type === t && styles.segOn]} accessibilityState={{ selected: type === t }}>
-              <Text style={[styles.segText, type === t && { color: colors.primary }]}>
-                {t === 'maison' ? 'Maison' : t === 'appartement' ? 'Appartement' : 'Terrain'}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+        <Segment options={[['maison', 'Maison'], ['appartement', 'Appartement'], ['terrain', 'Terrain']]} value={type} onChange={(v) => setType(v as TypeEstim)} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Text style={{ flex: 1, fontSize: 14, color: colors.textSoft }}>
+          <Text style={{ flex: 1, fontSize: 16, fontWeight: '600', color: colors.text }}>
             {type === 'terrain' ? 'Surface du terrain' : 'Surface habitable'}
           </Text>
           <TextInput
@@ -163,8 +155,8 @@ export function EstimationScreen({ parcel, data }: Props) {
               <Eyebrow color={colors.heroMuted}>Estimation indicative</Eyebrow>
               {estimate ? (
                 <>
-                  <Text style={{ color: colors.onHero, fontSize: 34, fontWeight: '800' }}>≈ {formatEuros(roundPrice(estimate.mid))}</Text>
-                  <Text style={{ color: colors.heroMuted, fontSize: 14 }}>
+                  <Text style={{ fontFamily: chiffres, color: colors.onHero, fontSize: 52, lineHeight: 58, fontWeight: '800' }}>≈ {formatEuros(roundPrice(estimate.mid))}</Text>
+                  <Text style={{ color: colors.onHero, fontSize: 17, fontWeight: '600' }}>
                     Fourchette : {formatEuros(roundPrice(estimate.low))} à {formatEuros(roundPrice(estimate.high))}
                   </Text>
                 </>
@@ -200,19 +192,15 @@ function roundPrice(v: number) {
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
   input: {
-    height: 48,
-    borderWidth: 1,
+    minHeight: 50,
+    borderWidth: 2,
     borderColor: colors.borderStrong,
     borderRadius: 8,
     paddingHorizontal: 12,
-    fontSize: 15,
+    fontSize: 17,
     color: colors.text,
     backgroundColor: colors.surface,
   },
   suggestion: { paddingVertical: 8, gap: 2, borderTopWidth: 1, borderTopColor: colors.border },
-  segment: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: 8, padding: 4, gap: 4 },
-  segBtn: { flex: 1, height: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: colors.surface },
-  segText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
 });
 

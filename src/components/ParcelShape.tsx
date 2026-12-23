@@ -1,6 +1,7 @@
 // Dessin vectoriel d'une parcelle (et de ses bâtiments / lots) à l'échelle.
 import Svg, { Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { makeFrame, polygonsOf, toLocal, type LngLat } from '../geo/geometry';
+import { police } from '../theme';
 import { useTheme } from '../ThemeProvider';
 
 type Shape = { geometry: GeoJSON.Geometry; fill: string; stroke?: string; strokeWidth?: number; opacity?: number };
@@ -97,7 +98,8 @@ export function ParcelShape({
             key={i}
             x={x}
             y={y}
-            fontSize={12}
+            fontSize={lb.bold ? 17 : 12}
+            fontFamily={police}
             fontWeight={lb.bold ? '800' : '600'}
             fill={lb.color ?? colors.primary}
             textAnchor="middle"
@@ -108,7 +110,7 @@ export function ParcelShape({
       })}
       {scaleBar && metres && <>
         <Rect x={7} y={height-32} width={Math.max(58,metres*scale+14)} height={28} fill={colors.bg}/>
-        <SvgText x={14} y={height-17} fontSize={11} fill={colors.text}>{metres + ' m'}</SvgText>
+        <SvgText x={14} y={height-17} fontSize={13} fontFamily={police} fill={colors.text}>{metres + ' m'}</SvgText>
         <Line x1={14} y1={height-10} x2={14+metres*scale} y2={height-10} stroke={colors.text} strokeWidth={2}/>
       </>}
     </Svg>

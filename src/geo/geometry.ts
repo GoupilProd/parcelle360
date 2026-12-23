@@ -256,7 +256,7 @@ export function divideParcel(geometry: GeoJSON.Geometry, angleDeg: number, share
 
 export function formatM2(v: number | null | undefined): string {
   if (v == null || !Number.isFinite(v)) return "Non déterminé";
-  return `${Math.round(v).toLocaleString('fr-FR')} m²`;
+  return `${Math.round(v).toLocaleString('fr-FR')}\u00a0m²`;
 }
 
 export function formatM(v: number): string {

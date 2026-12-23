@@ -253,11 +253,11 @@ export async function potentielParcelles(b: Bounds, zones: ZonePlu[] | Promise<Z
 }
 
 export const POT_COLORS: Record<Potentiel['level'], string> = {
-  Élevé: '#1F9D6A',
-  Moyen: '#7CC4A4',
-  Faible: '#E9C46A',
-  Nul: '#B9C4C0',
-  Indéterminé: '#89929E',
+  Élevé: '#FFC400',
+  Moyen: '#FFDE6B',
+  Faible: '#FFF0B8',
+  Nul: '#C3C8DC',
+  Indéterminé: '#8B93B5',
 };
 
 export function potentielToGeoJSON(list: ParcellePotentiel[]): { fills: GeoJSON.FeatureCollection; labels: GeoJSON.FeatureCollection } {

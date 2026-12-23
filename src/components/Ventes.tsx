@@ -3,9 +3,9 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Texte';
 import { TYPE_LABEL, formatEuros, type StatType, type Vente, type VentesResult } from '../api/ventes';
-import { type Palette } from '../theme';
+import { type Palette, chiffres } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeProvider';
-import { Card, Note, useUI } from './ui';
+import { Card, Note, Segment, useUI } from './ui';
 
 type Filtre = 'tous' | 'maison' | 'appartement' | 'terrain';
 const FILTRES: { id: Filtre; label: string }[] = [
@@ -25,8 +25,8 @@ export function PrixSecteur({ result }: { result: VentesResult }) {
       {items.map((t) => {
         const st = result.stats[t]!;
         return (
-          <View key={t} style={[styles.statBox, t === 'terrain' ? { backgroundColor: colors.greenSoft } : t === 'maison' ? { backgroundColor: colors.warnSoft } : null]}>
-            <Text style={styles.statLabel}>{TYPE_LABEL[t]}s</Text>
+          <View key={t} style={styles.statBox}>
+            <Text style={styles.statLabel}>{t === 'appartement' ? 'Apparts' : TYPE_LABEL[t] + 's'}</Text>
             <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
               {st.medianeM2.toLocaleString('fr-FR')} €/m²
             </Text>
@@ -48,13 +48,13 @@ export function Evolution({ stat, label }: { stat: StatType; label: string }) {
   return (
     <Card style={{ gap: 10 }}>
       <Text style={ui.h2}>Évolution du prix au m² ({label})</Text>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 130 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 150 }}>
         {years.map(([an, v]) => (
           <View key={an} style={{ flex: 1, alignItems: 'center', gap: 4, justifyContent: 'flex-end', height: '100%' }}>
-            <Text style={{ fontSize: 10, color: colors.textSoft, fontVariant: ['tabular-nums'] }}>
-              {Math.round(v.medianeM2 / 100) / 10}k
+            <Text style={{ fontFamily: chiffres, fontWeight: '800', fontSize: 18, color: colors.text }}>
+              {v.medianeM2.toLocaleString('fr-FR')}
             </Text>
-            <View style={{ width: '70%', height: `${Math.max(6, (v.medianeM2 / max) * 80)}%`, backgroundColor: colors.primary, borderRadius: 4 }} />
+            <View style={{ width: '70%', height: `${Math.max(6, (v.medianeM2 / max) * 68)}%`, backgroundColor: colors.primary }} />
             <Text style={{ fontSize: 13, color: colors.textMuted }}>{an}</Text>
           </View>
         ))}
@@ -75,18 +75,7 @@ export function ListeVentes({ ventes, highlight }: { ventes: Vente[]; highlight?
   });
   return (
     <View style={{ gap: 10 }}>
-      <View style={styles.segment}>
-        {FILTRES.map((f) => (
-          <Pressable
-            key={f.id}
-            onPress={() => setFiltre(f.id)}
-            style={[styles.segBtn, filtre === f.id && styles.segOn]}
-            accessibilityState={{ selected: filtre === f.id }}
-          >
-            <Text style={[styles.segText, filtre === f.id && { color: colors.primary }]}>{f.label}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <Segment options={FILTRES.map((f) => [f.id, f.label])} value={filtre} onChange={(v) => setFiltre(v as Filtre)} />
       {list.length === 0 && <Note>Aucune vente de ce type dans le rayon.</Note>}
       {list.slice(0, n).map((v) => (
         <VenteCard key={v.id} v={v} mine={!!highlight && v.parcelles.includes(highlight)} />
@@ -113,16 +102,12 @@ function VenteCard({ v, mine }: { v: Vente; mine: boolean }) {
     .join(' · ');
   return (
     <View style={[styles.vente, mine && { borderColor: colors.primary, borderWidth: 2 }]}>
-      <View style={{width:7,alignItems:'center',paddingTop:4}}>
-        <View style={{width:7,height:7,borderRadius:4,backgroundColor:colors.primary}}/>
-        <View style={{width:1,flex:1,backgroundColor:colors.border}}/>
-      </View>
       <View style={{ flex: 1, gap: 3 }}>
         <Text style={{color:colors.textMuted,fontSize:15,fontWeight:'600'}}>{new Date(v.date).toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}</Text>
         <Text style={styles.venteTitle}>
           {TYPE_LABEL[v.type]}
           {v.terrainABatir ? ' à bâtir' : ''}
-          {mine ? ' · cette parcelle' : ''}
+          {mine ? ', cette parcelle' : ''}
         </Text>
         {details ? <Text style={styles.venteMeta}>{details}</Text> : null}
         <Text style={styles.venteMeta} numberOfLines={1}>
@@ -137,19 +122,19 @@ function VenteCard({ v, mine }: { v: Vente; mine: boolean }) {
   );
 }
 
-function capitalizeWords(s: string) {
-  return s.toLowerCase().replace(/(^|\s|-)(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
+export function capitalizeWords(s: string) {
+  return s
+    .toLowerCase()
+    .replace(/(^|[\s'’-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase())
+    .replace(/([\s-])(De|Du|Des|La|Le|Les|Et|Sur|Sous|En|Aux?|Rue|Avenue|Chemin|Allée|Place|Impasse|Route|Boulevard|Square)(?=[\s-])/gu, (m) => m.toLowerCase())
+    .replace(/([\s-])([DL])(?=['’])/gu, (m) => m.toLowerCase());
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
-  statBox: { flex: 1, backgroundColor: colors.accentSoft, borderRadius: 8, padding: 12, gap: 2, minWidth: 0 },
+  statBox: { flex: 1, backgroundColor: colors.accentSoft, borderRadius: 8, paddingVertical: 12, paddingHorizontal: 9, gap: 2, minWidth: 0 },
   statLabel: { fontSize: 15, color: colors.textSoft },
-  statValue: { fontSize: 17, fontWeight: '800', color: colors.text },
+  statValue: { fontFamily: chiffres, fontSize: 23, lineHeight: 30, fontWeight: '800', color: colors.text },
   statSub: { fontSize: 15, color: colors.textMuted },
-  segment: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: 8, padding: 4, gap: 4 },
-  segBtn: { flex: 1, height: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: colors.surface },
-  segText: { fontSize: 15, fontWeight: '600', color: colors.textMuted },
   vente: {
     flexDirection: 'row',
     gap: 12,
@@ -159,9 +144,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  venteTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
+  venteTitle: { fontSize: 17, fontWeight: '600', color: colors.text },
   venteMeta: { fontSize: 15, color: colors.textMuted },
-  ventePrice: { fontSize: 15, fontWeight: '700', color: colors.text },
+  ventePrice: { fontSize: 18, fontWeight: '700', color: colors.text },
   more: { alignItems: 'center', paddingVertical: 12 },
 });
 

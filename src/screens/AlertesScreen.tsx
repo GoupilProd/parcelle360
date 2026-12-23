@@ -10,8 +10,8 @@ import type { Place } from '../api/geocode';
 import { useAlertes, type Alerte } from '../state/alertes';
 import { type Palette } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeProvider';
-import { Button, Card, ErrorText, Eyebrow, Loading, Note, useUI } from '../components/ui';
-import { IconBack } from '../components/icons';
+import { Button, Card, ErrorText, Loading, Note, useUI, EnTete } from '../components/ui';
+import { capitalizeWords } from '../components/Ventes';
 import { descVente, formatMois } from './CriteresView';
 
 type Props = { onBack: () => void; onCreate: () => void; onShowOnMap: (p: Place) => void };
@@ -24,13 +24,9 @@ export function AlertesScreen({ onBack, onCreate, onShowOnMap }: Props) {
   const insets = useSafeAreaInsets();
   const { alertes, verification, verifier } = useAlertes();
   return (
-    <ScrollView {...bottomScroll} style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 8, gap: 14, paddingBottom: 40 }}>
-      <Pressable onPress={onBack} style={styles.back} accessibilityLabel="Retour">
-        <IconBack />
-        <Text style={{ fontSize: 15, fontWeight: '600', color: colors.primary }}>Plus</Text>
-      </Pressable>
-      <Eyebrow>Veille immobilière</Eyebrow>
-      <Text style={ui.h1}>Mes alertes</Text>
+    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
+    <EnTete titre="Mes alertes" retour="Retour" onBack={onBack} />
+    <ScrollView {...bottomScroll} style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
       <Text style={ui.sub}>
         Vos recherches de ventes enregistrées. Elles sont relancées à chaque ouverture de l’appli, et les ventes jamais vues
         apparaissent ici comme nouvelles.
@@ -54,6 +50,7 @@ export function AlertesScreen({ onBack, onCreate, onShowOnMap }: Props) {
         à ces dates-là. L’appli ne vous envoie pas de notification : ouvrez-la pour voir les nouveautés.
       </Note>
     </ScrollView>
+    </View>
   );
 }
 
@@ -121,8 +118,8 @@ function AlerteCard({ a, onShowOnMap }: { a: Alerte; onShowOnMap: (p: Place) => 
             onPress={() => v.lon != null && v.lat != null && onShowOnMap({ id: v.id, label: v.adresse, detail: v.commune, kind: 'address', center: [v.lon, v.lat] })}
           >
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text }}>{descVente(v)}</Text>
-              <Text style={{ fontSize: 15, color: colors.textMuted }} numberOfLines={1}>{v.adresse || v.commune}</Text>
+              <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{descVente(v)}</Text>
+              <Text style={{ fontSize: 15, color: colors.textMuted }} numberOfLines={1}>{capitalizeWords(v.adresse) || v.commune}</Text>
             </View>
             <View style={{ alignItems: 'flex-end' }}>
               <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }}>{formatEuros(v.valeur)}</Text>
@@ -146,8 +143,8 @@ function AlerteCard({ a, onShowOnMap }: { a: Alerte; onShowOnMap: (p: Place) => 
           <Button title="Supprimer" style={{ flex: 1, height: 44, backgroundColor: colors.danger }} onPress={() => supprimer(a.id)} />
         </View>
       ) : (
-        <Pressable onPress={() => setConfirm(true)} hitSlop={8}>
-          <Text style={{ color: colors.danger, fontWeight: '600', fontSize: 14 }}>Supprimer l’alerte</Text>
+        <Pressable onPress={() => setConfirm(true)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
+          <Text style={{ color: colors.danger, fontWeight: '700', fontSize: 16 }}>Supprimer l’alerte</Text>
         </Pressable>
       )}
     </Card>
@@ -155,7 +152,6 @@ function AlerteCard({ a, onShowOnMap }: { a: Alerte; onShowOnMap: (p: Place) => 
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
-  back: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 44 },
   switch: { width: 52, height: 32, borderRadius: 8, padding: 3, flexDirection: 'row' },
   knob: { width: 26, height: 26, borderRadius: 8, backgroundColor: colors.onPhoto },
   vente: { flexDirection: 'row', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.border },

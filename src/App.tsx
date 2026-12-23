@@ -100,7 +100,7 @@ function Root() {
       if (overlay === 'division' || overlay === 'assistant') return setOverlay('fiche'), true;
       if (tab === 'plus' && plusPage !== 'menu') return setPlusPage('menu'), true;
       if (tab === 'favoris' && favPage !== 'liste') return setFavPage('liste'), true;
-      if (overlay === 'fiche') return setOverlay(null), true;
+      if (overlay === 'fiche') return retourEcran(pileRetour) || setOverlay(null), true;
       if (tab === 'recherche' && retourEcran(pileRetour)) return true;
       if (tab !== 'carte') return setTab('carte'), true;
       if (parcel && parcel.idu === pisteOuverte) return setSearchMode('annonce'), setTab('recherche'), true;
@@ -114,6 +114,7 @@ function Root() {
   const panelWidth = split ? Math.max(440, Math.min(640, width * .43)) : width;
   const panelStyle = split ? {position: 'absolute' as const, top: 0, bottom: 0, right: 0, width: panelWidth, borderLeftWidth: 1, borderLeftColor: colors.border, backgroundColor: colors.bg} : StyleSheet.absoluteFill;
   return (
+    <RetourProvider value={pileRetour}>
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
       <View style={{ flex: 1 }}>
@@ -136,7 +137,6 @@ function Root() {
         </View>
         {(tab === 'recherche' || rechercheVue) && (
           <ScrollSlot.Provider value={panelScroll}>
-          <RetourProvider value={pileRetour}>
           {/* Reste monté : une recherche par annonce n'est pas perdue en changeant d'onglet */}
           <View style={[panelStyle, tab !== 'recherche' && { display: 'none' }]}>
               <SearchScreen
@@ -159,7 +159,6 @@ function Root() {
                 }}
               />
           </View>
-          </RetourProvider>
           </ScrollSlot.Provider>
         )}
         {tab !== 'carte' && tab !== 'recherche' && (
@@ -246,6 +245,7 @@ function Root() {
       />
       </View>
     </View>
+    </RetourProvider>
   );
 }
 
@@ -261,6 +261,7 @@ function TabBar({ tab, onChange, badge }: { tab: Tab; onChange: (t: Tab) => void
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
+  const etroit = useWindowDimensions().width < 380;
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
       {TABS.map((t) => {
@@ -279,7 +280,7 @@ function TabBar({ tab, onChange, badge }: { tab: Tab; onChange: (t: Tab) => void
               {t.icon(c)}
               {t.id === 'plus' && badge > 0 && <View style={styles.dot} />}
             </View>
-            <Text style={[styles.label, { color: c }, on && { fontWeight: '700' }]}>{t.label}</Text>
+            <Text maxFontSizeMultiplier={1.15} style={[styles.label, etroit && { fontSize: 12.5 }, { color: c }, on && { fontWeight: '700' }]}>{t.label}</Text>
           </Pressable>
         );
       })}

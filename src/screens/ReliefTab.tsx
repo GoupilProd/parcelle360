@@ -7,11 +7,15 @@ import { fetchRelief } from '../api/relief';
 import { planRelief, type Relief } from '../geo/relief';
 import { ParcelShape } from '../components/ParcelShape';
 import { Button, Card, Kpi, Loading, Note, Row, Source, useUI } from '../components/ui';
+import { chiffres, police } from '../theme';
 import { useTheme } from '../ThemeProvider';
 
 const fmt = (v: number, precision = 1) => v.toLocaleString('fr-FR', { maximumFractionDigits: precision });
 const metres = (v: number | null) => v == null ? 'Non déterminé' : `${fmt(v)} m`;
 type State = { status: 'loading' } | { status: 'error' } | { status: 'ok'; relief: Relief };
+
+/** Point placé un peu après `vers`, pour écrire la lettre hors du terrain. */
+const auDela = (de: [number, number], vers: [number, number]): [number, number] => [vers[0] + (vers[0] - de[0]) * 0.09, vers[1] + (vers[1] - de[1]) * 0.09];
 
 export function ReliefTab({ parcel }: { parcel: Parcel }) {
   const { colors } = useTheme();
@@ -49,16 +53,16 @@ export function ReliefTab({ parcel }: { parcel: Parcel }) {
       )}
       {relief && (
         <Card style={{ backgroundColor: colors.hero, borderWidth: 0 }}>
-          <Text style={{ color: colors.heroMuted, fontSize: 14, fontWeight: '700' }}>Dénivelé observé</Text>
-          <Text style={{ color: colors.onHero, fontSize: relief.denivele == null ? 25 : 36, fontWeight: '800' }}>
+          <Text style={{ color: colors.onHero, fontSize: 17, fontWeight: '700' }}>Dénivelé observé</Text>
+          <Text style={{ fontFamily: chiffres, color: colors.onHero, fontSize: relief.denivele == null ? 36 : 60, lineHeight: relief.denivele == null ? 42 : 66, fontWeight: '800' }}>
             {metres(relief.denivele)}
           </Text>
           {relief.denivele != null ? (
-            <Text style={{ color: colors.heroMuted, fontSize: 14, lineHeight: 21 }}>
+            <Text style={{ color: colors.heroMuted, fontSize: 16, lineHeight: 22 }}>
               Entre {metres(relief.altitudeMin)} et {metres(relief.altitudeMax)} d’altitude parmi les points mesurés.
             </Text>
           ) : (
-            <Text style={{ color: colors.heroMuted, fontSize: 14, lineHeight: 21 }}>
+            <Text style={{ color: colors.heroMuted, fontSize: 16, lineHeight: 22 }}>
               Trop peu de points valides pour estimer le dénivelé de ce terrain.
             </Text>
           )}
@@ -86,7 +90,7 @@ export function ReliefTab({ parcel }: { parcel: Parcel }) {
           <View style={{ alignItems: 'center' }}>
             <ParcelShape parcel={parcel.geometry} width={chartWidth} height={180}
               lines={[line]} padding={22}
-              labels={[{ at: line[0], text: 'A', bold: true }, { at: line[line.length - 1], text: 'B', bold: true }]}
+              labels={[{ at: auDela(line[line.length - 1], line[0]), text: 'A', bold: true }, { at: auDela(line[0], line[line.length - 1]), text: 'B', bold: true }]}
               background={colors.surfaceAlt}
             />
           </View>
@@ -94,7 +98,7 @@ export function ReliefTab({ parcel }: { parcel: Parcel }) {
           {relief?.penteMoyennePct != null && (
             <>
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Kpi label="Pente moyenne sur la coupe" value={`${fmt(relief.penteMoyennePct)} %`} tone="green" />
+                <Kpi label="Pente moyenne sur la coupe" value={`${fmt(relief.penteMoyennePct)} %`} />
               </View>
               <Text style={ui.sub}>Cela correspond à environ {fmt(relief.penteMoyennePct / 10)} m de variation verticale pour 10 m de distance parcourue sur cette coupe.</Text>
             </>
@@ -130,18 +134,18 @@ function ProfileChart({ relief }: { relief: Relief }) {
         {[topValue, (topValue + bottomValue) / 2, bottomValue].map((level, i) => (
           <Line key={i} x1={55} x2={299} y1={py(level)} y2={py(level)} stroke={colors.borderStrong} strokeWidth={1} strokeDasharray="3 4" />
         ))}
-        <SvgText x={49} y={31} textAnchor="end" fill={colors.textMuted} fontSize={10}>{fmt(topValue)} m</SvgText>
-        <SvgText x={49} y={134} textAnchor="end" fill={colors.textMuted} fontSize={10}>{fmt(bottomValue)} m</SvgText>
+        <SvgText x={49} y={31} textAnchor="end" fill={colors.textMuted} fontSize={13} fontFamily={police}>{fmt(topValue)} m</SvgText>
+        <SvgText x={49} y={134} textAnchor="end" fill={colors.textMuted} fontSize={13} fontFamily={police}>{fmt(bottomValue)} m</SvgText>
         <Line x1={55} y1={130} x2={299} y2={130} stroke={colors.borderStrong} />
         {relief.profile.slice(1).map((p, i) => {
           const previous = relief.profile[i];
           if (p.altitude == null || previous.altitude == null) return null;
           return <Line key={i} x1={px(previous.distanceM)} y1={py(previous.altitude)} x2={px(p.distanceM)} y2={py(p.altitude)}
-            stroke={colors.greenDark} strokeWidth={2.5} strokeLinecap="round" />;
+            stroke={colors.primary} strokeWidth={2.5} strokeLinecap="round" />;
         })}
-        {valid.map((p, i) => <Circle key={i} cx={px(p.distanceM)} cy={py(p.altitude!)} r={2.8} fill={colors.greenDark} />)}
-        <SvgText x={55} y={148} textAnchor="start" fill={colors.text} fontSize={11}>A · 0 m</SvgText>
-        <SvgText x={299} y={148} textAnchor="end" fill={colors.text} fontSize={11}>{fmt(length)} m · B</SvgText>
+        {valid.map((p, i) => <Circle key={i} cx={px(p.distanceM)} cy={py(p.altitude!)} r={2.8} fill={colors.primary} />)}
+        <SvgText x={55} y={148} textAnchor="start" fill={colors.text} fontSize={13} fontFamily={police}>A · 0 m</SvgText>
+        <SvgText x={299} y={148} textAnchor="end" fill={colors.text} fontSize={13} fontFamily={police}>{fmt(length)} m · B</SvgText>
       </Svg>
       <Text style={ui.sub}>Altitude sur la coupe : {metres(min)} à {metres(max)}. Échelle verticale amplifiée.</Text>
       {valid.length !== relief.profile.length && <Text style={ui.sub}>Les interruptions du tracé correspondent aux données manquantes.</Text>}

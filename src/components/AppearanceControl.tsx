@@ -3,7 +3,7 @@ import { Text } from './Texte';
 import { useTheme } from '../ThemeProvider';
 import type { ThemePreference } from '../theme';
 import { IconMoon, IconSun } from './icons';
-import { Card, useUI } from './ui';
+import { Card, Segment, useUI } from './ui';
 
 export function ThemeToggle() {
   const { mode, setPreference, colors } = useTheme();
@@ -21,20 +21,11 @@ const OPTIONS: {id: ThemePreference; label: string}[] = [
   {id:'system',label:'Auto'}, {id:'light',label:'Clair'}, {id:'dark',label:'Sombre'},
 ];
 export function AppearanceControl() {
-  const { preference, setPreference, colors } = useTheme();
+  const { preference, setPreference } = useTheme();
   const ui = useUI();
   return <Card>
     <Text style={ui.h2}>Apparence</Text>
     <Text style={ui.sub}>Plan de jour ou plan de nuit. Le mode Auto suit votre appareil.</Text>
-    <View style={{flexDirection:'row',gap:4,padding:4,backgroundColor:colors.surfaceAlt,borderRadius: 8}}>
-      {OPTIONS.map(option => {
-        const selected = preference === option.id;
-        return <Pressable key={option.id} accessibilityRole="button" accessibilityState={{selected}}
-          onPress={() => setPreference(option.id)}
-          style={{flex:1,minHeight:44,borderRadius: 8,alignItems:'center',justifyContent:'center',backgroundColor:selected?colors.primary:colors.surfaceAlt}}>
-          <Text style={{fontWeight:'700',fontSize:14,color:selected?colors.onPrimary:colors.text}}>{option.label}</Text>
-        </Pressable>;
-      })}
-    </View>
+    <Segment options={OPTIONS.map((o) => [o.id, o.label])} value={preference} onChange={(v) => setPreference(v as ThemePreference)} />
   </Card>;
 }

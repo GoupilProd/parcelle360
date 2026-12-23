@@ -36,13 +36,13 @@ import {
   Loading,
   Note,
   Row,
+  Segment,
   Source,
   useUI,
 } from "../components/ui";
 import { HeritageResults } from "../components/HeritageResults";
 import { VerificationVisuelle } from "../components/VerificationVisuelle";
 import { pointInGeometry } from "../api/calques";
-import { Segment } from "./CriteresView";
 
 type Props = {
   actif: boolean;

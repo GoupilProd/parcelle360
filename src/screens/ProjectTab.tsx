@@ -9,7 +9,7 @@ import { buildingGroups, type BdnbResult } from '../api/bdnb';
 import { daylightAtSolstices, rentalScenario, simulatePlacement } from '../geo/projet';
 import { pointOnSurface } from '../geo/geometry';
 import { ParcelShape } from '../components/ParcelShape';
-import { Button, Card, Kpi, Loading, Note, Row, Source, useUI } from '../components/ui';
+import { Button, Card, Kpi, Lien, Loading, Note, Row, Source, useUI } from '../components/ui';
 import { useTheme } from '../ThemeProvider';
 
 type Target='infos'|'relief'|'urba'|'risques'|'energie'|'ventes';
@@ -34,8 +34,8 @@ const checks:Record<Goal,Step[]>={
 function Toggle({title,onPress,selected}:{title:string;onPress:()=>void;selected:boolean}){
   const { colors } = useTheme();
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{selected}}
-    style={{padding:12,borderRadius: 8,borderWidth:1,borderColor:selected?colors.primary:colors.border,backgroundColor:selected?colors.accentSoft:colors.surface,minHeight:46,justifyContent:'center'}}>
-    <Text style={{color:colors.primary,fontWeight:selected?'800':'600',fontSize:14}}>{title}</Text>
+    style={{padding:12,borderRadius: 8,borderWidth:2,borderColor:selected?colors.borderStrong:colors.border,backgroundColor:selected?colors.primary:colors.surface,minHeight:46,justifyContent:'center'}}>
+    <Text style={{color:selected?colors.onPrimary:colors.text,fontWeight:selected?'700':'600',fontSize:16}}>{title}</Text>
   </Pressable>;
 }
 export function ProjectTab({parcel,data,onOpen,onDivision}:{parcel:Parcel;data:ParcelData|null;onOpen:(target:Target)=>void;onDivision:()=>void}){
@@ -63,13 +63,7 @@ export function ProjectTab({parcel,data,onOpen,onDivision}:{parcel:Parcel;data:P
     {goal&&<>
       <Card>
         <Text style={ui.h2}>À vérifier avant de décider</Text>
-        {checks[goal].map(step=><Pressable key={step.target} onPress={()=>onOpen(step.target)} accessibilityRole="button"
-          style={{paddingVertical:12,borderTopWidth:1,borderTopColor:colors.border,gap:5}}>
-          <View style={{flexDirection:'row',justifyContent:'space-between',gap:10}}>
-            <Text style={{color:colors.primary,fontWeight:'700',fontSize:15,flex:1}}>{step.title}</Text>
-            <Text style={{color:colors.primary,fontSize:18}}>›</Text>
-          </View><Text style={ui.sub}>{step.description}</Text>
-        </Pressable>)}
+        <View>{checks[goal].map((step,i)=><Lien key={step.target} premier={!i} titre={step.title} detail={step.description} onPress={()=>onOpen(step.target)}/>)}</View>
       </Card>
       {land&&<RoadCard parcel={parcel}/>}
       {land&&<SunCard parcel={parcel}/>}
@@ -105,7 +99,7 @@ function RoadCard({parcel}:{parcel:Parcel}){
     {error&&<><Note>Voirie indisponible pour le moment.</Note><Button title="Réessayer" variant="secondary" onPress={()=>{setError(false);setState(null);setAttempt(n=>n+1)}}/></>}
     {state&&<>
       {state.roads.length?state.roads.map((r,i)=><View key={i} style={{gap:4,borderTopWidth:1,borderTopColor:colors.border,paddingTop:10}}>
-        <Text style={{fontWeight:'700',fontSize:15,color:colors.text}}>{r.name} · {r.distanceM<1?'À la limite ou sur la parcelle':`≈ ${fmt(r.distanceM,0)} m`}</Text>
+        <Text style={{fontWeight:'700',fontSize:17,color:colors.text}}>{r.name} · {r.distanceM<1?'À la limite ou sur la parcelle':`≈ ${fmt(r.distanceM,0)} m`}</Text>
         <Text style={ui.sub}>{r.nature}{r.access?` · Accès véhicules déclaré : ${r.access}`:''}</Text>
       </View>):<Text style={ui.sub}>Aucune voie cartographiée trouvée à moins de {state.radiusM} m dans la réponse.</Text>}
       {state.partial&&<Note>Résultats partiels : le réseau peut être incomplet.</Note>}
@@ -127,7 +121,7 @@ function SunCard({parcel}:{parcel:Parcel}){
       <Kpi label="Vers le 21 décembre" value={hours(sun.decemberHours)}/>
     </View>
     <View style={{alignItems:'center',gap:4}}>
-      <Text style={{fontWeight:'800',color:colors.primary}}>↑ NORD</Text>
+      <Text style={{fontWeight:'800',color:colors.primary}}>↑ Nord</Text>
       <Text style={ui.sub}>Sur les plans du simulateur, le nord est en haut. L’est est à droite.</Text>
     </View>
     <Source>Durées astronomiques approximatives, horizon dégagé. Elles ne mesurent ni les heures de soleil effectives, ni l’ombre des bâtiments, arbres ou reliefs, ni le potentiel photovoltaïque.</Source>
@@ -158,13 +152,13 @@ function PlacementCard({parcel,data}:{parcel:Parcel;data:ParcelData|null}){
     <Text style={ui.h2}>Implantation indicative</Text>
     <Text style={ui.sub}>Rectangle à l’échelle. Ajustez ses dimensions et sa position avec les commandes.</Text>
     <View style={{alignItems:'center'}}>
-      <Text style={{fontWeight:'700',color:colors.primary,fontSize:15,marginBottom:4}}>↑ NORD</Text>
+      <Text style={{fontWeight:'700',color:colors.primary,fontSize:15,marginBottom:4}}>↑ Nord</Text>
       <ParcelShape parcel={parcel.geometry} width={chartWidth} height={220} padding={16} shapes={[
         ...(buildings??[]).map(b=>({geometry:b.geometry,fill:colors.built,opacity:0.8})),
-        {geometry:placement.geometry,fill:conflict?colors.danger:colors.accent,stroke:conflict?colors.danger:colors.primary,strokeWidth:2,opacity:.85}
+        {geometry:placement.geometry,fill:conflict?colors.danger:colors.buildable,stroke:conflict?colors.danger:colors.primary,strokeWidth:2,opacity:.85}
       ]}/>
     </View>
-    <View style={{flexDirection:'row',gap:8}}><Kpi label="Emprise simulée" value={fmt(placement.areaM2,0)+' m²'} tone="green"/></View>
+    <View style={{flexDirection:'row',gap:8}}><Kpi label="Emprise simulée" value={fmt(placement.areaM2,0)+' m²'} tone="buildable"/></View>
     <Note>{!placement.inside?'Le rectangle déborde ou touche une limite cadastrale.':placement.buildingConflict===true?'Le rectangle touche ou chevauche un bâtiment recensé.':placement.buildingConflict===null?'Position géométrique intérieure, mais données des bâtiments non disponibles.':'Rectangle à l’intérieur des limites dessinées, sans chevauchement repéré parmi les bâtiments chargés.'}</Note>
     {controls('Largeur',width,setWidth,2,40,1,' m')}
     {controls('Profondeur',depth,setDepth,2,40,1,' m')}
@@ -215,9 +209,9 @@ function BudgetCard(){
   return <Card>
     <Text style={ui.h2}>Simuler un budget locatif</Text>
     <Text style={ui.sub}>Saisissez vos hypothèses. Entrez 0 pour les postes sans coût.</Text>
-    {fields.map(([key,label])=><View key={key} style={{gap:6}}><Text style={{color:colors.text,fontSize:14,fontWeight:'600'}}>{label}</Text>
+    {fields.map(([key,label])=><View key={key} style={{gap:6}}><Text style={{color:colors.text,fontSize:16,fontWeight:'600'}}>{label}</Text>
       <TextInput value={v[key]} onChangeText={s=>setV(old=>({...old,[key]:s}))} keyboardType="decimal-pad" placeholder="À renseigner" placeholderTextColor={colors.textMuted}
-        accessibilityLabel={label} style={{borderRadius: 8,borderWidth:1,borderColor:colors.border,padding:12,minHeight:48,color:colors.text}}/>
+        accessibilityLabel={label} style={{borderRadius:8,borderWidth:2,borderColor:colors.borderStrong,padding:12,minHeight:50,fontSize:17,color:colors.text}}/>
     </View>)}
     {result?<View style={{gap:8}}>
       <Row k="Coût total renseigné" v={euros(result.total)}/>

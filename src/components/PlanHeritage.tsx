@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { Text } from './Texte';
 import { getJson, qs } from '../api/http';
@@ -20,10 +20,8 @@ async function surroundings(parcel: Parcel, layer: string, signal: AbortSignal) 
     .filter(f=>f.geometry.type==='Polygon'||f.geometry.type==='MultiPolygon');
 }
 
-// Le composant est remonté à chaque changement de parcelle.
-export function PlanHeritage({ parcel }: { parcel: Parcel }) {
-  const { colors:c } = useTheme();
-  const [width, setWidth] = useState(0);
+/** Parcelles et bâtiments autour du terrain. Le composant appelant est remonté à chaque parcelle. */
+export function useVoisins(parcel: Parcel) {
   const [lots,setLots] = useState<Parcel[]>([]);
   const [buildings,setBuildings] = useState<Feature[]>([]);
   const [missing,setMissing] = useState(false);
@@ -37,6 +35,15 @@ export function PlanHeritage({ parcel }: { parcel: Parcel }) {
     surroundings(parcel,'BDTOPO_V3:batiment',controller.signal).then(features=>{if(active)setBuildings(features);}).catch(fail);
     return ()=>{active=false;controller.abort();};
   },[parcel]);
+  const bati = useMemo(() => buildings.map((b) => b.geometry), [buildings]);
+  return { lots, features: buildings, bati, missing };
+}
+
+// Le composant est remonté à chaque changement de parcelle.
+export function PlanHeritage({ parcel }: { parcel: Parcel }) {
+  const { colors:c } = useTheme();
+  const [width, setWidth] = useState(0);
+  const { lots, features: buildings, missing } = useVoisins(parcel);
   const labels = lots.slice(0,12).flatMap(p=>{
     const at = pointOnSurface(p.geometry);
     return at ? [{at,text:parcelLabel(p),color:c.textMuted}] : [];

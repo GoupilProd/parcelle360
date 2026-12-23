@@ -13,9 +13,8 @@ import { potentielDe } from '../geo/analyse';
 import { formatM2 } from '../geo/geometry';
 import { type Palette } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeProvider';
-import { Button, Note, Source, useUI } from '../components/ui';
+import { Button, Note, Source, useUI, EnTete } from '../components/ui';
 import { ParcelShape } from '../components/ParcelShape';
-import { IconBack, IconClose } from '../components/icons';
 
 type Props = { onBack: () => void; onOpen: (p: Parcel) => void };
 
@@ -37,12 +36,12 @@ const LIGNES: Ligne[] = [
     label: 'Surface bâtie',
     cell: (p, d) => {
       const pot = potentielDe(p, d);
-      return pot ? { text: `${formatM2(pot.batiM2)} · ${Math.round(pot.batiPct * 100)} %` } : pending;
+      return pot ? { text: `${formatM2(pot.batiM2)}, ${Math.round(pot.batiPct * 100)}\u00a0%` } : pending;
     },
   },
   { label: 'Surface libre', best: 'max', cell: (p, d) => { const pot = potentielDe(p, d); return pot ? { text: formatM2(pot.libreM2), score: pot.libreM2 } : pending; } },
   {
-    label: 'Emprise simulée',
+    label: 'Encore possible au sol (simulation)',
     best: 'max',
     cell: (p, d) => {
       const pot = potentielDe(p, d);
@@ -50,12 +49,12 @@ const LIGNES: Ligne[] = [
     },
   },
   {
-    label: 'Zone du PLU',
+    label: 'Zone d’urbanisme',
     cell: (_, d) => {
       if (!d || d.zoning.status === 'loading') return pending;
-      if (d.zoning.status === 'error') return { text: '—' };
+      if (d.zoning.status === 'error') return { text: 'Indisponible' };
       const z = d.zoning.data;
-      return { text: z.status === 'zone' ? `${z.libelle ?? '?'}${z.type ? ` (${z.type})` : ''}` : z.status === 'rnu' ? 'RNU' : '—' };
+      return { text: z.status === 'zone' ? z.libelle ?? 'Zone publiée' : z.status === 'rnu' ? 'RNU' : '—' };
     },
   },
   {
@@ -63,47 +62,47 @@ const LIGNES: Ligne[] = [
     best: 'min',
     cell: (_, d) => {
       if (!d || d.risks.status === 'loading') return pending;
-      if (d.risks.status === 'error') return { text: '—' };
+      if (d.risks.status === 'error') return { text: 'Indisponible' };
       const n = d.risks.data.items.filter((i) => i.tone === 'high' || i.tone === 'mid');
-      return { text: n.length ? n.map((i) => i.name.replace('Retrait-gonflement des argiles', 'Argiles')).join(', ') : 'Aucun dans la réponse', score: n.length };
+      return { text: n.length ? n.map((i) => i.name.replace('Retrait-gonflement des argiles', 'Argiles')).join(', ') : 'Aucun retourné', score: n.length };
     },
   },
   {
-    label: 'DPE proche (non confirmé)',
+    label: 'Diagnostic énergie proche, à confirmer',
     cell: (_, d) => {
       if (!d || d.dpe.status === 'loading') return pending;
-      return d.dpe.status === 'ok' && d.dpe.data[0] ? { text: `Classe ${d.dpe.data[0].energy}` } : { text: '—' };
+      return d.dpe.status === 'ok' && d.dpe.data[0] ? { text: `Classe ${d.dpe.data[0].energy}` } : { text: 'Indisponible' };
     },
   },
   {
-    label: 'Prix maisons (secteur)',
+    label: 'Prix des maisons autour',
     cell: (_, d) => {
       if (!d || d.ventes.status === 'loading') return pending;
       const s = d.ventes.status === 'ok' ? d.ventes.data.stats.maison : undefined;
-      return s ? { text: `${s.medianeM2.toLocaleString('fr-FR')} €/m²` } : { text: '—' };
+      return s ? { text: `${s.medianeM2.toLocaleString('fr-FR')} €/m²` } : { text: 'Indisponible' };
     },
   },
   {
-    label: 'Prix terrains (secteur)',
+    label: 'Prix des terrains autour',
     cell: (_, d) => {
       if (!d || d.ventes.status === 'loading') return pending;
       const s = d.ventes.status === 'ok' ? d.ventes.data.stats.terrain : undefined;
-      return s ? { text: `${s.medianeM2.toLocaleString('fr-FR')} €/m²` } : { text: '—' };
+      return s ? { text: `${s.medianeM2.toLocaleString('fr-FR')} €/m²` } : { text: 'Indisponible' };
     },
   },
   {
-    label: 'Vente récente recensée',
+    label: 'Dernière vente de la parcelle',
     cell: (p, d) => {
       if (!d || d.ventes.status === 'loading') return pending;
       const v = d.ventes.status === 'ok' ? d.ventes.data.ventes.filter((x) => x.parcelles.includes(p.idu)).sort((a, b) => b.date.localeCompare(a.date))[0] : undefined;
-      return v ? { text: `${formatEuros(v.valeur)} (${v.date.slice(0, 4)})` } : { text: 'Aucune dans la liste chargée' };
+      return v ? { text: `${formatEuros(v.valeur)} (${v.date.slice(0, 4)})` } : { text: 'Aucune trouvée' };
     },
   },
   {
     label: 'Permis à proximité',
     cell: (_, d) => {
       if (!d || d.permis.status === 'loading') return pending;
-      return d.permis.status === 'ok' ? { text: String(d.permis.data.length) } : { text: '—' };
+      return d.permis.status === 'ok' ? { text: String(d.permis.data.length) } : { text: 'Indisponible' };
     },
   },
 ];
@@ -121,36 +120,28 @@ export function ComparateurScreen({ onBack, onOpen }: Props) {
   const candidats = favorites.filter((f) => !has(f.parcel.idu));
 
   return (
-    <ScrollView {...bottomScroll} style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 8, gap: 14, paddingBottom: 40 }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
+    <EnTete titre="Comparateur" retour="Retour aux favoris" onBack={onBack} />
+    <ScrollView {...bottomScroll} style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
       {items.map((i) => (
         <Loader key={i.parcel.idu} parcel={i.parcel} onData={onData} />
       ))}
-      <Pressable onPress={onBack} style={styles.back} accessibilityLabel="Retour">
-        <IconBack />
-        <Text style={{ fontSize: 15, fontWeight: '600', color: colors.primary }}>Favoris</Text>
-      </Pressable>
-      <Text style={ui.h1}>Comparateur</Text>
-      <Text style={ui.sub}>Jusqu’à {MAX_COMPARAISON} parcelles côte à côte. En vert, la meilleure valeur de chaque ligne.</Text>
+      <Text style={ui.sub}>Jusqu’à {MAX_COMPARAISON} parcelles côte à côte. En vert, la valeur la plus favorable.</Text>
 
       {items.length === 0 ? (
         <Note>Ajoutez des parcelles depuis leur fiche (« Ajouter au comparateur ») ou depuis vos favoris ci-dessous.</Note>
       ) : (
         <View style={styles.table}>
           <View style={styles.row}>
-            <View style={styles.labelCol} />
             {items.map((i) => (
-              <View key={i.parcel.idu} style={styles.col}>
-                <Pressable onPress={() => onOpen(i.parcel)} style={{ alignItems: 'center', gap: 4 }} accessibilityLabel={`Ouvrir ${i.title}`}>
-                  <ParcelShape parcel={i.parcel.geometry} width={52} height={52} padding={6} />
-                  <Text style={styles.head} numberOfLines={2}>
-                    {i.title}
-                  </Text>
-                  <Text style={styles.headSub} numberOfLines={1}>
-                    {parcelLabel(i.parcel)} · {i.parcel.communeName}
-                  </Text>
+              <View key={i.parcel.idu} style={[styles.col, { alignItems: 'center', gap: 4 }]}>
+                <Pressable onPress={() => onOpen(i.parcel)} style={{ alignItems: 'center', gap: 4, flex: 1 }} accessibilityRole="button" accessibilityLabel={`Voir ${i.title} sur la carte`}>
+                  <ParcelShape parcel={i.parcel.geometry} width={76} height={76} padding={6} background="transparent" />
+                  <Text style={styles.head} numberOfLines={3}>{i.title}</Text>
+                  <Text style={styles.headSub} numberOfLines={1}>{parcelLabel(i.parcel)}</Text>
                 </Pressable>
-                <Pressable onPress={() => remove(i.parcel.idu)} hitSlop={8} accessibilityLabel="Retirer du comparateur" style={styles.remove}>
-                  <IconClose />
+                <Pressable onPress={() => remove(i.parcel.idu)} accessibilityRole="button" accessibilityLabel={`Retirer ${i.title}`} style={styles.remove}>
+                  <Text style={{ fontSize: 15, fontWeight: '600', color: colors.text, textDecorationLine: 'underline' }}>Retirer</Text>
                 </Pressable>
               </View>
             ))}
@@ -161,13 +152,15 @@ export function ComparateurScreen({ onBack, onOpen }: Props) {
             const target = l.best && items.length > 1 && scores.length === items.length ? (l.best === 'max' ? Math.max(...scores) : Math.min(...scores)) : null;
             const unique = target !== null && scores.filter((v) => v === target).length < scores.length;
             return (
-              <View key={l.label} style={[styles.row, styles.line]}>
-                <Text style={[styles.labelCol, styles.label]}>{l.label}</Text>
+              <View key={l.label} style={styles.line}>
+                <Text style={styles.label}>{l.label}</Text>
+                <View style={styles.row}>
                 {cells.map((c, k) => (
                   <View key={k} style={[styles.col, unique && c.score === target && styles.best]}>
                     <Text style={[styles.value, unique && c.score === target && { color: colors.greenDark }]}>{c.text}</Text>
                   </View>
                 ))}
+                </View>
               </View>
             );
           })}
@@ -194,22 +187,21 @@ export function ComparateurScreen({ onBack, onOpen }: Props) {
         l’adresse la plus proche.
       </Source>
     </ScrollView>
+    </View>
   );
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
-  back: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 44 },
-  table: { backgroundColor: colors.surface, borderRadius: 8, borderWidth: 1, borderColor: colors.border, paddingVertical: 8 },
-  row: { flexDirection: 'row', alignItems: 'stretch', paddingHorizontal: 8 },
-  line: { borderTopWidth: 1, borderTopColor: colors.border },
-  labelCol: { width: 92, paddingVertical: 10, paddingRight: 6 },
-  label: { fontSize: 15, color: colors.textMuted },
-  col: { flex: 1, minWidth: 0, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 8 },
+  table: { borderTopWidth: 2, borderBottomWidth: 2, borderColor: colors.borderStrong, marginHorizontal: -16, paddingBottom: 8 },
+  row: { flexDirection: 'row', alignItems: 'stretch', paddingHorizontal: 12, gap: 6 },
+  line: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10, paddingBottom: 6 },
+  label: { fontSize: 15, color: colors.textMuted, paddingHorizontal: 16 },
+  col: { flex: 1, minWidth: 0, paddingVertical: 5, paddingHorizontal: 6, borderRadius: 4 },
   best: { backgroundColor: colors.greenSoft },
-  value: { fontSize: 15, fontWeight: '600', color: colors.text },
+  value: { fontSize: 17, lineHeight: 21, fontWeight: '700', color: colors.text },
   head: { fontSize: 15, fontWeight: '700', color: colors.text, textAlign: 'center' },
-  headSub: { fontSize: 13, color: colors.textMuted, textAlign: 'center' },
-  remove: { position: 'absolute', top: 2, right: 0, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  headSub: { fontSize: 15, color: colors.textMuted, textAlign: 'center' },
+  remove: { minHeight: 44, justifyContent: 'center' },
   fav: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: 12 },
 });
 

@@ -1,8 +1,9 @@
+import { capitalizeWords } from '../components/Ventes';
 import { useBottomScroll } from '../components/BottomScroll';
 // Recherche de ventes par caractéristiques (type, surface, pièces, prix), autour d'une commune ou d'une adresse.
-import { useState } from 'react';
+import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Text, TextInput } from '../components/Texte';
+import { Text, TextInput, type ChampTexte } from '../components/Texte';
 import type { Place } from '../api/geocode';
 import { useSuggestions } from '../state/useSuggestions';
 import { rechercherVentes, resumeCriteres, type Criteres, type Lieu, type TypeRecherche } from '../api/criteres';
@@ -10,7 +11,7 @@ import { formatEuros, TYPE_LABEL, type Vente } from '../api/ventes';
 import { useAlertes } from '../state/alertes';
 import { type Palette } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeProvider';
-import { Button, Card, ErrorText, Eyebrow, Loading, Note, Source, useUI } from '../components/ui';
+import { Button, Card, ErrorText, Loading, Note, Source, useUI, Segment } from '../components/ui';
 
 type Props = { onShowOnMap: (p: Place) => void };
 
@@ -51,8 +52,26 @@ export function CriteresView({ onShowOnMap }: Props) {
     annees,
   };
 
+  const defile = useRef<ComponentRef<typeof ScrollView>>(null);
+  const champLieu = useRef<ChampTexte>(null);
+  const yResultats = useRef(0);
+  const [lieuManque, setLieuManque] = useState(false);
+  const { ref: attacher } = bottomScroll;
+  const refDefile = useCallback((vue: ComponentRef<typeof ScrollView> | null) => { defile.current = vue; attacher(vue); }, [attacher]);
+  // Les résultats arrivent sous un long formulaire : on y descend.
+  useEffect(() => {
+    if (!result) return;
+    const t = setTimeout(() => defile.current?.scrollTo({ y: Math.max(0, yResultats.current - 12), animated: true }), 80);
+    return () => clearTimeout(t);
+  }, [result]);
+
   const lancer = async () => {
-    if (!lieu) return;
+    if (!lieu) {
+      setLieuManque(true);
+      defile.current?.scrollTo({ y: 0, animated: true });
+      champLieu.current?.focus();
+      return;
+    }
     setBusy(true);
     setResult(null);
     setError(null);
@@ -84,10 +103,10 @@ export function CriteresView({ onShowOnMap }: Props) {
   );
 
   return (
-    <ScrollView {...bottomScroll} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <ScrollView {...bottomScroll} ref={refDefile} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       <Text style={ui.sub}>Retrouvez les ventes réelles (DVF) qui correspondent à vos critères, autour d’une commune ou d’une adresse.</Text>
       <Card style={{ gap: 12 }}>
-        <Eyebrow>Où</Eyebrow>
+        <Text style={ui.h2}>Où</Text>
         {lieu ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: colors.text }}>{lieu.label}</Text>
@@ -98,13 +117,15 @@ export function CriteresView({ onShowOnMap }: Props) {
         ) : (
           <>
             <TextInput
+              ref={champLieu}
               value={query}
               onChangeText={setQuery}
               placeholder="Commune ou adresse"
               placeholderTextColor={colors.textMuted}
-              style={styles.input}
+              style={[styles.input, lieuManque && { borderColor: colors.danger, borderWidth: 3 }]}
               accessibilityLabel="Commune ou adresse"
             />
+            {lieuManque && <ErrorText>Indiquez une commune ou une adresse, puis choisissez-la dans la liste.</ErrorText>}
             {suggestions.map((s) => (
               <Pressable
                 key={s.id}
@@ -112,6 +133,7 @@ export function CriteresView({ onShowOnMap }: Props) {
                 onPress={() => {
                   setLieu({ label: s.label, center: s.center });
                   setQuery('');
+                  setLieuManque(false);
 
                 }}
               >
@@ -129,7 +151,7 @@ export function CriteresView({ onShowOnMap }: Props) {
       </Card>
 
       <Card style={{ gap: 12 }}>
-        <Eyebrow>Quoi</Eyebrow>
+        <Text style={ui.h2}>Quoi</Text>
         <Segment
           options={[['maison', 'Maison'], ['appartement', 'Appartement'], ['terrain', 'Terrain']]}
           value={type}
@@ -152,13 +174,13 @@ export function CriteresView({ onShowOnMap }: Props) {
             <Segment options={[['3', '3 ans'], ['5', '5 ans']]} value={String(annees)} onChange={(v) => setAnnees(Number(v) as 3 | 5)} />
           </View>
         </View>
-        <Button title="Rechercher les ventes" onPress={lancer} disabled={!lieu || busy} />
+        <Button title="Rechercher les ventes" onPress={lancer} disabled={busy} />
       </Card>
 
-      {!lieu && <Note>Choisissez d’abord une commune ou une adresse : la recherche se fait dans un rayon de 1,5 km au plus.</Note>}
       {busy && <Loading label="Recherche des ventes…" />}
       {error && <ErrorText>{error}</ErrorText>}
 
+      <View onLayout={(e) => { yResultats.current = e.nativeEvent.layout.y; }} />
       {result && !busy && (
         <>
           <Text style={ui.h2}>
@@ -191,7 +213,7 @@ export function CriteresView({ onShowOnMap }: Props) {
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={{ fontSize: 15, fontWeight: '600', color: colors.text }}>{descVente(v)}</Text>
                 <Text style={{ fontSize: 15, color: colors.textMuted }} numberOfLines={1}>
-                  {v.adresse || v.commune}
+                  {capitalizeWords(v.adresse) || v.commune}
                 </Text>
               </View>
               <View style={{ alignItems: 'flex-end', gap: 2 }}>
@@ -211,11 +233,13 @@ export function CriteresView({ onShowOnMap }: Props) {
 }
 
 export function descVente(v: Vente): string {
+  const surfaceTerrain = v.terrain ? `${Math.round(v.terrain).toLocaleString('fr-FR')}\u00a0m²` : null;
+  if (v.type === 'terrain') return surfaceTerrain ? `Terrain de ${surfaceTerrain}` : 'Terrain';
   const bits = [TYPE_LABEL[v.type]];
-  if (v.surface) bits.push(`${Math.round(v.surface)} m²`);
-  if (v.pieces) bits.push(`${v.pieces} p.`);
-  if (v.terrain && v.type !== 'appartement') bits.push(`terrain ${Math.round(v.terrain).toLocaleString('fr-FR')} m²`);
-  return bits.join(' · ');
+  if (v.surface) bits.push(`${Math.round(v.surface)}\u00a0m²`);
+  if (v.pieces) bits.push(`${v.pieces}\u00a0pièce${v.pieces > 1 ? 's' : ''}`);
+  if (surfaceTerrain && v.type !== 'appartement') bits.push(`terrain ${surfaceTerrain}`);
+  return bits.join(', ');
 }
 
 export function formatMois(iso: string): string {
@@ -224,24 +248,10 @@ export function formatMois(iso: string): string {
   return m ? `${mois[Number(m) - 1] ?? ''} ${y}` : y;
 }
 
-export function Segment({ options, value, onChange }: { options: [string, string][]; value: string; onChange: (v: string) => void }) {
-  const { colors } = useTheme();
-  const styles = useThemedStyles(makeStyles);
-  return (
-    <View style={styles.segment}>
-      {options.map(([v, label]) => (
-        <Pressable key={v} onPress={() => onChange(v)} style={[styles.segBtn, value === v && styles.segOn]} accessibilityState={{ selected: value === v }}>
-          <Text style={[styles.segText, value === v && { color: colors.onPrimary, fontWeight: '700' }]} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
 const makeStyles = (colors: Palette) => StyleSheet.create({
   input: {
     height: 48,
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: colors.borderStrong,
     borderRadius: 8,
     paddingHorizontal: 12,
@@ -253,10 +263,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   grid: { flexDirection: 'row', gap: 10 },
   field: { flex: 1, gap: 6, minWidth: 0 },
   label: { fontSize: 15, fontWeight: '600', color: colors.text },
-  segment: { flexDirection: 'row', gap: 8 },
-  segBtn: { flex: 1, minHeight: 46, borderRadius: 8, borderWidth: 2, borderColor: colors.borderStrong, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: colors.primary },
-  segText: { fontSize: 16, fontWeight: '600', color: colors.text },
   vente: {
     flexDirection: 'row',
     gap: 12,
