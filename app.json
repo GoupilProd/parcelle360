@@ -19,7 +19,7 @@
       "package": "fr.parcelle360.app.test",
       "versionCode": 20,
       "adaptiveIcon": {
-        "backgroundColor": "#123C38",
+        "backgroundColor": "#8FC3E6",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
