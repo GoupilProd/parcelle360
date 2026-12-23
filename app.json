@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Parcelle360 test",
+    "name": "Le Pisteur",
     "slug": "parcelle360",
     "version": "0.13.0",
     "orientation": "portrait",
@@ -38,7 +38,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "parcelle360 utilise votre position pour centrer la carte sur le terrain où vous êtes."
+          "locationWhenInUsePermission": "Le Pisteur utilise votre position pour centrer la carte sur le terrain où vous êtes."
         }
       ],
       [

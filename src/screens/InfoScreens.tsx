@@ -65,7 +65,7 @@ export function MoreScreen({ alertesNouvelles, onAlertes, onEstimation, onAssist
           touchez « Me localiser ». Aucun nom de propriétaire n’est affiché.
         </Text>
       </Card>
-      <Text style={{ textAlign: 'center', color: colors.textMuted, fontSize: 15 }}>Parcelle360, version {Constants.expoConfig?.version ?? '1.0.0'}</Text>
+      <Text style={{ textAlign: 'center', color: colors.textMuted, fontSize: 15 }}>Le Pisteur, l’enquête terrain. Version {Constants.expoConfig?.version ?? '1.0.0'}</Text>
     </ScrollView>
   );
 }

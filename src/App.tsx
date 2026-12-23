@@ -75,7 +75,7 @@ function Root() {
   const [sharedUrl, setSharedUrl] = useState<string | null>(null);
   const incoming = useIncomingShare();
 
-  // Une annonce partagée depuis une autre appli (Leboncoin → Partager → Parcelle360)
+  // Une annonce partagée depuis une autre appli (Leboncoin → Partager → Le Pisteur)
   const incomingValue = incoming.sharedPayloads.find(x => x.shareType === 'url' || x.shareType === 'text')?.value || null;
   const [previousShare, setPreviousShare] = useState<string | null>(null);
   const [shareNumber, setShareNumber] = useState(0);

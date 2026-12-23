@@ -210,7 +210,7 @@ export function AnnonceView({
   const lien = texte.match(/https?:\/\/[^\s"'<>]+/i)?.[0] ?? null;
   const lienSeul = !!lien && texte.replace(lien, "").trim().length < 40;
 
-  // Annonce partagée depuis une autre appli (Leboncoin → Partager → Parcelle360)
+  // Annonce partagée depuis une autre appli (Leboncoin → Partager → Le Pisteur)
   useEffect(() => {
     if (!sharedUrl) return;
     onSharedHandled?.();
@@ -477,7 +477,7 @@ export function AnnonceView({
           </Svg>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 17, fontWeight: "700", color: colors.text }}>Plus rapide depuis Leboncoin</Text>
-            <Text style={ui.sub}>Touchez Partager, puis Parcelle360. L’annonce s’ouvre ici directement.</Text>
+            <Text style={ui.sub}>Touchez Partager, puis Le Pisteur. L’annonce s’ouvre ici directement.</Text>
           </View>
         </View>
         <Button title={lu ? "Revenir aux informations lues" : "Remplir à la main"} variant="secondary" onPress={() => setEtape("verifier")} />

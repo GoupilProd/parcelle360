@@ -189,7 +189,7 @@ ul{margin:4px 0 8px;padding-left:18px}
 ul.warn li{color:#7A4300;font-weight:600}
 footer{margin-top:18px;font-size:9pt;color:#525C85;border-top:1px solid #C3C8DC;padding-top:8px}
 </style></head><body>
-<header><small>Rapport Parcelle360, parcelle ${esc(parcelLabel(parcel))}</small><h1>${esc(titre)}</h1><p>Établi le ${esc(today)} à partir des données publiques</p></header>
+<header><small>Rapport Le Pisteur, parcelle ${esc(parcelLabel(parcel))}</small><h1>${esc(titre)}</h1><p>Établi le ${esc(today)} à partir des données publiques</p></header>
 ${parts.join('\n')}
 <footer>Sources : cadastre (DGFiP, Etalab, API Carto IGN), BD TOPO (IGN), Géoportail de l'urbanisme, Géorisques, ADEME (DPE), DVF (DGFiP), Sitadel (SDES). Données sous Licence Ouverte 2.0.
 Document indicatif : il ne remplace ni le certificat d'urbanisme, ni l'état des risques officiel, ni l'avis d'un notaire ou d'un géomètre. Aucun nom de propriétaire n'est affiché.</footer>
