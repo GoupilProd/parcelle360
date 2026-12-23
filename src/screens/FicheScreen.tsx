@@ -1,6 +1,7 @@
 import { useBottomScroll } from '../components/BottomScroll';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from '../components/Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { parcelLabel, type Parcel } from '../api/cadastre';
 import { ZONE_TYPE_LABEL } from '../api/urbanisme';
@@ -9,7 +10,7 @@ import type { ParcelData } from '../state/useParcelData';
 import { useFavorites } from '../state/favorites';
 import { computePotentiel, defaultCes } from '../geo/potentiel';
 import { formatM2 } from '../geo/geometry';
-import { type Palette } from '../theme';
+import { type Palette, chiffres } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeProvider';
 import { Button, Card, ErrorText, Eyebrow, Kpi, Loading, Note, Pill, Row, Source, useUI } from '../components/ui';
 import { IconBack, IconRuler, IconSplit, IconHeart } from '../components/icons';
@@ -273,27 +274,27 @@ function PotentielTab({
         )}
       </Card>
 
-      <Card style={{ backgroundColor: colors.hero, borderWidth: 0 }}>
+      <Card style={{ backgroundColor: colors.buildable, borderWidth: 0 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Eyebrow color="#C4DDD5">SIMULATION</Eyebrow>
+          <Eyebrow color={colors.onBuildable}>Simulation</Eyebrow>
           <Pill label={p.empriseRestanteM2 == null ? 'À vérifier' : 'Indicative'} bg={bg} fg={fg} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-          <Text style={{ color: colors.onHero, fontSize: 34, fontWeight: '800' }}>{p.empriseRestanteM2 == null ? 'Non déterminée' : '≈ ' + formatM2(p.empriseRestanteM2)}</Text>
-          {p.empriseRestanteM2 != null && <Text style={{ color: colors.heroMuted, fontSize: 14 }}>de surface au sol supplémentaire</Text>}
+          <Text style={{ color: colors.onBuildable, fontFamily: chiffres, fontSize: 60, lineHeight: 64, fontWeight: '800' }}>{p.empriseRestanteM2 == null ? 'Non déterminée' : '≈ ' + formatM2(p.empriseRestanteM2)}</Text>
+          {p.empriseRestanteM2 != null && <Text style={{ color: colors.onBuildable, fontSize: 14 }}>de surface au sol supplémentaire</Text>}
         </View>
-        <Text style={{ color: colors.heroMuted, fontSize: 13, lineHeight: 19 }}>{p.explication}</Text>
+        <Text style={{ color: colors.onBuildable, fontSize: 13, lineHeight: 19 }}>{p.explication}</Text>
         <Pressable style={styles.simToggle} accessibilityRole="button" accessibilityState={{ expanded: showSimulation }} onPress={() => setShowSimulation(v => !v)}>
-          <Text style={{ color: colors.onHero, fontSize: 14, fontWeight: '700' }}>{showSimulation ? 'Masquer les réglages −' : 'Modifier mon hypothèse +'}</Text>
+          <Text style={{ color: colors.onBuildable, fontSize: 14, fontWeight: '700' }}>{showSimulation ? 'Masquer les réglages −' : 'Modifier mon hypothèse +'}</Text>
         </Pressable>
         {showSimulation && (ces == null ? (
           <Button title="Essayer avec 40 %" variant="secondary" onPress={() => setCes(0.4)} />
         ) : <View style={styles.cesRow}>
-          <Text style={{ color: colors.onHero, fontSize: 13, flex: 1 }}>Part du terrain occupable par des bâtiments</Text>
+          <Text style={{ color: colors.onBuildable, fontSize: 13, flex: 1 }}>Part du terrain occupable par des bâtiments</Text>
           <Pressable style={styles.cesBtn} onPress={() => setCes(Math.max(0, Math.round((ces - 0.05) * 100) / 100))} accessibilityLabel="Diminuer l'emprise">
             <Text style={styles.cesBtnText}>−</Text>
           </Pressable>
-          <Text style={{ color: colors.onHero, fontSize: 16, fontWeight: '700', width: 52, textAlign: 'center' }}>{Math.round(ces * 100)} %</Text>
+          <Text style={{ color: colors.onBuildable, fontSize: 16, fontWeight: '700', width: 52, textAlign: 'center' }}>{Math.round(ces * 100)} %</Text>
           <Pressable style={styles.cesBtn} onPress={() => setCes(Math.min(1, Math.round((ces + 0.05) * 100) / 100))} accessibilityLabel="Augmenter l'emprise">
             <Text style={styles.cesBtnText}>+</Text>
           </Pressable>
@@ -409,7 +410,7 @@ function PermisListe({ data }: { data: ParcelData }) {
       {st.status === 'ok' &&
         st.data.map((p) => (
           <Card key={p.id} style={[{ gap: 4 }, p.surSameParcel && { borderColor: colors.primary, borderWidth: 2 }]}>
-            {p.surSameParcel && <Eyebrow>SUR CETTE PARCELLE</Eyebrow>}
+            {p.surSameParcel && <Eyebrow>Sur cette parcelle</Eyebrow>}
             <Text style={{ fontSize: 15, fontWeight: '600', color: colors.text }}>{permisTitre(p)}</Text>
             <Text style={{ fontSize: 13, color: colors.textMuted }}>
               {[p.adresse, p.parcelle && `parcelle ${p.parcelle}`].filter(Boolean).join(' · ')}
@@ -554,20 +555,20 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingTop: 10, paddingBottom: 6 },
   hBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 24, fontWeight: '800', color: colors.text },
-  summary: { marginHorizontal: 16, marginTop: 8, marginBottom: 8, padding: 14, flexDirection: 'row', gap: 16, backgroundColor: colors.accentSoft, borderRadius: 18 },
+  summary: { marginHorizontal: 16, marginTop: 8, marginBottom: 8, padding: 14, flexDirection: 'row', gap: 16, backgroundColor: colors.accentSoft, borderRadius: 8 },
   summaryLabel: { fontSize: 13, color: colors.textMuted, marginBottom: 4 },
   summaryValue: { fontSize: 22, fontWeight: '800', color: colors.primary },
   summaryZone: { fontSize: 17, fontWeight: '700', color: colors.primary },
-  simToggle: { minHeight: 44, justifyContent: 'center', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.2)' },
+  simToggle: { minHeight: 44, justifyContent: 'center', borderTopWidth: 1, borderTopColor: 'rgba(20,31,76,0.35)' },
   tabsWrap: { borderBottomWidth: 1, borderBottomColor: colors.border },
   tab: { paddingHorizontal: 14, height: 46, justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
   tabOn: { borderBottomColor: colors.primary },
   tabText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
   bar: { flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden' },
   cesRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 4 },
-  cesBtn: { width: 40, height: 40, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
-  cesBtnText: { color: colors.onHero, fontSize: 20, fontWeight: '700' },
-  zoneBox: { borderRadius: 12, backgroundColor: colors.accentSoft, padding: 14, gap: 4 },
+  cesBtn: { width: 44, height: 44, borderRadius: 8, borderWidth: 2, borderColor: colors.onBuildable, alignItems: 'center', justifyContent: 'center' },
+  cesBtnText: { color: colors.onBuildable, fontSize: 20, fontWeight: '700' },
+  zoneBox: { borderRadius: 8, backgroundColor: colors.accentSoft, padding: 14, gap: 4 },
   riskRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -575,7 +576,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     padding: 12,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 12,
+    borderRadius: 8,
     backgroundColor: colors.surface,
   },
   dpeBadge: { width: 40, height: 40, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },

@@ -1,6 +1,7 @@
 import { useBottomScroll } from '../components/BottomScroll';
 import { useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../components/Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import { type Palette } from '../theme';
@@ -91,13 +92,13 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 16,
+    borderRadius: 8,
     paddingVertical: 14,
     paddingHorizontal: 16,
     minHeight: 60,
   },
   t: { fontSize: 16, fontWeight: '700', color: colors.text },
   d: { fontSize: 13, color: colors.textMuted },
-  badge: { minWidth: 26, height: 26, borderRadius: 13, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 },
+  badge: { minWidth: 26, height: 26, borderRadius: 8, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 },
   badgeText: { color: colors.onPrimary, fontWeight: '800', fontSize: 13 },
 });

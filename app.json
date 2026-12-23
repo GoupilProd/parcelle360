@@ -9,7 +9,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#FAF7EE"
+      "backgroundColor": "#FFFFFF"
     },
     "ios": {
       "supportsTablet": true,
@@ -51,6 +51,55 @@
             "enabled": true,
             "singleShareMimeTypes": [
               "text/plain"
+            ]
+          }
+        }
+      ],
+      [
+        "expo-font",
+        {
+          "android": {
+            "fonts": [
+              {
+                "fontFamily": "Sofia Sans",
+                "fontDefinitions": [
+                  {
+                    "path": "./assets/fonts/SofiaSans_400Regular.ttf",
+                    "weight": 400
+                  },
+                  {
+                    "path": "./assets/fonts/SofiaSans_500Medium_Italic.ttf",
+                    "weight": 500,
+                    "style": "italic"
+                  },
+                  {
+                    "path": "./assets/fonts/SofiaSans_600SemiBold.ttf",
+                    "weight": 600
+                  },
+                  {
+                    "path": "./assets/fonts/SofiaSans_700Bold.ttf",
+                    "weight": 700
+                  }
+                ]
+              },
+              {
+                "fontFamily": "Sofia Sans Extra Condensed",
+                "fontDefinitions": [
+                  {
+                    "path": "./assets/fonts/SofiaSansExtraCondensed_800ExtraBold.ttf",
+                    "weight": 800
+                  }
+                ]
+              }
+            ]
+          },
+          "ios": {
+            "fonts": [
+              "./assets/fonts/SofiaSans_400Regular.ttf",
+              "./assets/fonts/SofiaSans_500Medium_Italic.ttf",
+              "./assets/fonts/SofiaSans_600SemiBold.ttf",
+              "./assets/fonts/SofiaSans_700Bold.ttf",
+              "./assets/fonts/SofiaSansExtraCondensed_800ExtraBold.ttf"
             ]
           }
         }

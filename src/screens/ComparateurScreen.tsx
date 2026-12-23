@@ -1,7 +1,8 @@
 import { useBottomScroll } from '../components/BottomScroll';
 // Comparateur de parcelles : jusqu'à 3 terrains côte à côte, avec la meilleure valeur de chaque ligne en vert.
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../components/Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { parcelLabel, type Parcel } from '../api/cadastre';
 import { formatEuros } from '../api/ventes';
@@ -198,7 +199,7 @@ export function ComparateurScreen({ onBack, onOpen }: Props) {
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
   back: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 44 },
-  table: { backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: colors.border, paddingVertical: 8 },
+  table: { backgroundColor: colors.surface, borderRadius: 8, borderWidth: 1, borderColor: colors.border, paddingVertical: 8 },
   row: { flexDirection: 'row', alignItems: 'stretch', paddingHorizontal: 8 },
   line: { borderTopWidth: 1, borderTopColor: colors.border },
   labelCol: { width: 92, paddingVertical: 10, paddingRight: 6 },
@@ -209,6 +210,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   head: { fontSize: 13, fontWeight: '700', color: colors.text, textAlign: 'center' },
   headSub: { fontSize: 11, color: colors.textMuted, textAlign: 'center' },
   remove: { position: 'absolute', top: 2, right: 0, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  fav: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 12 },
+  fav: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: 12 },
 });
 

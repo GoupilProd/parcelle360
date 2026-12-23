@@ -1,7 +1,8 @@
 // Comparaison manuelle pour une adresse explicitement publiée et vérifiée.
 // Aucune collecte des photos de l'annonce, ni géolocalisation à partir d'une photo.
 import { useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import type { LngLat } from '../geo/geometry';
 import { type Palette } from '../theme';
 import { useThemedStyles } from '../ThemeProvider';

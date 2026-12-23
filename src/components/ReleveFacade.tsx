@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
+import { Text } from './Texte';
 import { corriger, comparerFacades, type Repere, type Facade } from '../geo/facade';
 import { Button, Note, Source, useUI } from './ui';
 

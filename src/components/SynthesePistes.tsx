@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Linking, View } from 'react-native';
+import { Text } from './Texte';
 import type { Candidate } from '../api/annonce';
 import { parcelLabel } from '../api/cadastre';
 import { anglesRue } from '../api/panoramax';

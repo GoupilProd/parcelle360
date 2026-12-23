@@ -1,6 +1,7 @@
 // Affichage des ventes DVF : prix au m² du secteur, évolution, liste des ventes.
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import { TYPE_LABEL, formatEuros, type StatType, type Vente, type VentesResult } from '../api/ventes';
 import { type Palette } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeProvider';
@@ -141,19 +142,19 @@ function capitalizeWords(s: string) {
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
-  statBox: { flex: 1, backgroundColor: colors.accentSoft, borderRadius: 12, padding: 12, gap: 2, minWidth: 0 },
+  statBox: { flex: 1, backgroundColor: colors.accentSoft, borderRadius: 8, padding: 12, gap: 2, minWidth: 0 },
   statLabel: { fontSize: 12, color: colors.textSoft },
   statValue: { fontSize: 17, fontWeight: '800', color: colors.text },
   statSub: { fontSize: 12, color: colors.textMuted },
-  segment: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: 12, padding: 4, gap: 4 },
-  segBtn: { flex: 1, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  segment: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: 8, padding: 4, gap: 4 },
+  segBtn: { flex: 1, height: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   segOn: { backgroundColor: colors.surface },
   segText: { fontSize: 13, fontWeight: '600', color: colors.textMuted },
   vente: {
     flexDirection: 'row',
     gap: 12,
     padding: 12,
-    borderRadius: 16,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,

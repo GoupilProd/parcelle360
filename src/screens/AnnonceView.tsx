@@ -10,14 +10,11 @@ import { AnnonceBrowser } from "../components/AnnonceBrowser";
 import { type LngLat } from "../geo/geometry";
 import { AssistantError, extraitsIA, verifierAdressePubliee } from "../api/assistant";
 import type { Place } from "../api/geocode";
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { GrandChamp, PlanInconnu, Pli, Regle } from '../components/Annonce';
+import { IconBack } from '../components/icons';
+import { Text, TextInput } from '../components/Texte';
 import {
   chercherParcelles,
   communesPour,
@@ -35,6 +32,7 @@ import {
   ErrorText,
   Loading,
   Note,
+  Source,
   useUI,
 } from "../components/ui";
 import { HeritageResults } from "../components/HeritageResults";
@@ -82,6 +80,9 @@ export function AnnonceView({
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const ui = useUI();
+  const { width } = useWindowDimensions();
+  // Deux étapes : coller l’annonce, puis vérifier ce qui a été lu.
+  const [etape, setEtape] = useState<"coller" | "verifier">("coller");
   const [texte, setTexte] = useState(sharedUrl ?? "");
   const [browserUrl, setBrowserUrl] = useState<string | null>(() => sharedUrl?.match(/https?:\/\/[^\s"'<>]+/i)?.[0] ?? null);
   const [adresse, setAdresse] = useState("");
@@ -217,6 +218,7 @@ export function AnnonceView({
     setAdresseMessage(null);
     setLuDepuis(source);
     setLu(a);
+    setEtape("verifier");
     setIgnoreSurface(false);
     setScan("");
     setRes(null);
@@ -355,6 +357,13 @@ export function AnnonceView({
   );
   const idAdresse = contenantAdresse && contenantAdresse.length === 1 ? contenantAdresse[0].parcel.idu : null;
 
+  // Le bouton retour d’Android revient d’abord au collage de l’annonce.
+  useEffect(() => {
+    if (etape !== "verifier") return;
+    const back = BackHandler.addEventListener("hardwareBackPress", () => { setEtape("coller"); return true; });
+    return () => back.remove();
+  }, [etape]);
+
   const showing = !!res && !busy && !!commune;
   useEffect(() => { onResults(showing); }, [onResults, showing]);
   if (res && !busy && commune) return (
@@ -362,84 +371,70 @@ export function AnnonceView({
       onEdit={()=>setRes(null)} publishedId={idAdresse} point={adresseResultat?.center} address={adresseResultat?.label}/>
   );
 
-  return (
-    <ScrollView {...bottomScroll}
-      contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}
-      keyboardShouldPersistTaps="handled"
-    >
-      <Text style={ui.sub}>
-        Collez le lien ou le texte d’une annonce pour comparer ses informations au cadastre.
-      </Text>
-
-      <Card style={{ gap: 10 }}>
-        <Text style={ui.h2}>Analyser une annonce</Text>
-        <TextInput
-          value={texte}
-          onChangeText={changerTexte}
-          multiline
-          placeholder={
-            "Collez ici le titre, le prix, la ville et les critères de l'annonce.\nEx. : Maison 5 pièces 120 m² · Le Rheu 35650 · Surface du terrain 486 m²"
-          }
-          placeholderTextColor={colors.textMuted}
-          style={[
-            styles.input,
-            { height: 130, paddingTop: 10, textAlignVertical: "top" },
-          ]}
-          accessibilityLabel="Texte de l'annonce"
+  const navigateur = browserUrl && (
+        <AnnonceBrowser
+          url={browserUrl}
+          onClose={() => setBrowserUrl(null)}
+          onRead={(a) => {
+            let host = "la page";
+            try {
+              host = new URL(a.pageUrl || browserUrl).hostname.replace(/^www\./, "");
+            } catch {
+              // adresse illisible
+            }
+            setBrowserUrl(null);
+            changerTexte(a.texte);
+            setSourceUrl(a.pageUrl || browserUrl);
+            setLectureNote([a.suggestionsIgnorees ? "Les annonces suggérées ont été écartées." : null, a.partial ? "Lecture partielle : vérifiez et complétez les champs manquants." : null].filter(Boolean).join(" ") || null);
+            appliquer(a, null, host);
+          }}
         />
-        {lien && (
-          <Button
-            title="Ouvrir l'annonce et la lire"
-            onPress={() => setBrowserUrl(lien)}
+  );
+  const terrainLu = criteres.terrain;
+  const marge = terrainLu ? Math.max(3, terrainLu * Number(tol)) : null;
+
+  if (etape === "coller") return (
+    <ScrollView key="coller" {...bottomScroll} contentContainerStyle={{ paddingTop: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+      <View style={styles.plan}><PlanInconnu width={width} /></View>
+      <View style={{ padding: 18, gap: 14 }}>
+        <Text style={ui.h1} accessibilityRole="header">Quel terrain se cache derrière l’annonce ?</Text>
+        <View style={{ gap: 6 }}>
+          <Text style={styles.label}>Lien ou texte de l’annonce</Text>
+          <TextInput
+            value={texte}
+            onChangeText={changerTexte}
+            multiline
+            placeholder={"Collez le lien, ou le titre, la ville et les surfaces.\nEx. : Maison 120 m², Le Rheu 35650, terrain 486 m²"}
+            placeholderTextColor={colors.textMuted}
+            style={[styles.input, { height: 112, paddingTop: 12, textAlignVertical: "top" }]}
+            accessibilityLabel="Lien ou texte de l’annonce"
           />
-        )}
-        {!lienSeul && (
-          <Button
-            title={lu ? "Relire et réinitialiser les champs" : "Lire les informations"}
-            variant="secondary"
-            disabled={texte.trim().length < 5}
-            onPress={lire}
-          />
-        )}
-        {!lien && (
-          <Text style={{ fontSize: 12, color: colors.textMuted }}>
-            Astuce : dans l’appli Leboncoin, touchez Partager puis Parcelle360
-            sur une annonce, elle s’ouvrira directement ici.
-          </Text>
-        )}
-        {!lienSeul && texte.trim().length >= 10 && (
-          <>
-            <Note>Facultatif : l’IA distante peut repérer les passages utiles du texte. Le bouton envoie au maximum 6 000 octets de texte à Cloudflare, après retrait automatique des liens, e-mails et numéros de téléphone courants. Ne collez pas de données personnelles.</Note>
-            {iaCodeRequis && <TextInput value={iaCode} onChangeText={setIaCode} placeholder="Code d’accès privé" secureTextEntry autoCapitalize="none" style={styles.input} />}
-            <Button title={iaBusy ? "Analyse en cours…" : "Repérer les indices avec l’IA"} variant="secondary" disabled={iaBusy} onPress={analyserIA} />
-            {iaMessage && <Note>{iaMessage}</Note>}
-            {extraits.length > 0 && (
-              <Card style={{ gap: 6 }}>
-                <Text style={styles.label}>Passages repérés par l’IA</Text>
-                {extraits.map((e, i) => <Text key={i} style={ui.sub}>« {e} »</Text>)}
-                <Note>Ces extraits proviennent du texte. Vérifiez le lien avec le bien avant de les utiliser.</Note>
-                <Button title="Compléter les champs vides" variant="secondary" onPress={() => {
-                  const extra = lireAnnonce(extraits.join("\n"));
-                  if (!lu) { appliquer(lireAnnonce(texte), null, luDepuis); return; }
-                  if (!terrain && (lu.surfacesTerrain?.length ?? 0) < 2 && extra.terrain) setTerrain(String(extra.terrain));
-                  if (!habitable && (lu.surfacesHabitables?.length ?? 0) < 2 && extra.habitable) setHabitable(String(extra.habitable));
-                  setInfos(prev => ({ ...prev, prix: prev.prix || String(extra.prix ?? ""),
-                    pieces: prev.pieces || String(extra.pieces ?? ""), emprise: prev.emprise || String(extra.emprise ?? "") }));
-                }} />
-              </Card>
-            )}
-          </>
-        )}
-        {lu && (
-          <View style={{gap: 5}}>
-            <Text style={styles.label}>Lecture de l’annonce</Text>
-            {(lu.surfacesHabitables?.length ?? 0) > 1 && <Note>Surfaces habitables différentes : {lu.surfacesHabitables?.join(" / ")} m². Vérifiez le descriptif et renseignez la bonne valeur.</Note>}
-            {(lu.surfacesTerrain?.length ?? 0) > 1 && <Note>Surfaces de terrain différentes : {lu.surfacesTerrain?.join(" / ")} m². Vérifiez et renseignez la bonne valeur.</Note>}
-            {!!lu.conflitsDpe?.length && <Note>Plusieurs valeurs détectées pour {lu.conflitsDpe.join(", ")}. Vérifiez ces champs.</Note>}
-            <Button title={sources ? "Masquer les extraits" : "Vérifier les extraits de l’annonce"} variant="secondary" onPress={() => setSources(!sources)} />
-            {sources && <Text selectable style={ui.sub}>{texte.split(/\n/).filter(l => /m²|m2|DPE|GES|énergie|climat|kwh|co₂|co2|diagnostic|€|pièces|\d{5}/i.test(l)).join("\n") || texte}</Text>}
+        </View>
+        {lien && <Button title="Ouvrir l’annonce et la lire" onPress={() => setBrowserUrl(lien)} />}
+        {!lienSeul && <Button title="Lire les informations" variant={lien ? "secondary" : "primary"} disabled={texte.trim().length < 5} onPress={lire} />}
+        {lectureNote && <Note>{lectureNote}</Note>}
+        <View style={styles.astuce}>
+          <Svg width={40} height={40} viewBox="0 0 48 48" fill="none" stroke={colors.primary} strokeWidth={2.6} strokeLinejoin="round" strokeLinecap="round">
+            <Path d="M8 22v20h32V22M24 32V6M14 15l10-10 10 10" />
+          </Svg>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 17, fontWeight: "700", color: colors.text }}>Plus rapide depuis Leboncoin</Text>
+            <Text style={ui.sub}>Touchez Partager, puis Parcelle360. L’annonce s’ouvre ici directement.</Text>
           </View>
-        )}
+        </View>
+        <Button title={lu ? "Revenir aux informations lues" : "Remplir à la main"} variant="secondary" onPress={() => setEtape("verifier")} />
+      </View>
+      {navigateur}
+    </ScrollView>
+  );
+
+  return (
+    <ScrollView key="verifier" {...bottomScroll} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+      <View style={styles.entete}>
+        <Pressable onPress={() => setEtape("coller")} accessibilityRole="button" accessibilityLabel="Revenir au collage de l’annonce" style={styles.retour}><IconBack /></Pressable>
+        <Text style={[ui.h1, { flex: 1, fontSize: 24, lineHeight: 28 }]} accessibilityRole="header">Vérifiez les informations</Text>
+      </View>
+      <View style={styles.bloc}>
         {lectureNote && <Note>{lectureNote}</Note>}
         {luDepuis && (
           <Note>
@@ -458,45 +453,19 @@ export function AnnonceView({
             l’adresse dans « Adresse ».
           </Note>
         )}
-      </Card>
-
-      <Card style={{ gap: 12 }}>
-        <Text style={ui.h2}>Vérifier et corriger</Text>
-        <Note>Pas d’adresse publique ? Comparez les caractéristiques cadastrales. Les résultats ne prouvent pas la localisation du logement.</Note>
+        {lu && <>
+            {(lu.surfacesHabitables?.length ?? 0) > 1 && <Note>Surfaces habitables différentes : {lu.surfacesHabitables?.join(" / ")} m². Vérifiez le descriptif et renseignez la bonne valeur.</Note>}
+            {(lu.surfacesTerrain?.length ?? 0) > 1 && <Note>Surfaces de terrain différentes : {lu.surfacesTerrain?.join(" / ")} m². Vérifiez et renseignez la bonne valeur.</Note>}
+            {!!lu.conflitsDpe?.length && <Note>Plusieurs valeurs détectées pour {lu.conflitsDpe.join(", ")}. Vérifiez ces champs.</Note>}
+        </>}
         <Segment
-          options={[
-            ["maison", "Maison"],
-            ["terrain", "Terrain"],
-            ["appartement", "Appartement"],
-          ]}
+          options={[["maison", "Maison"], ["terrain", "Terrain"], ["appartement", "Appartement"]]}
           value={type}
           onChange={(v) => setType(v as "maison" | "terrain" | "appartement")}
         />
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          <View style={styles.field}>
-            <Text style={styles.label}>Surface du terrain (m²)</Text>
-            <TextInput
-              value={terrain}
-              onChangeText={setTerrain}
-              keyboardType="decimal-pad"
-              style={styles.input}
-              placeholder="Ex. 486"
-              placeholderTextColor={colors.textMuted}
-            />
-          </View>
-          {type === "maison" && (
-            <View style={styles.field}>
-              <Text style={styles.label}>Surface habitable (m²)</Text>
-              <TextInput
-                value={habitable}
-                onChangeText={setHabitable}
-                keyboardType="decimal-pad"
-                style={styles.input}
-                placeholder="Facultatif"
-                placeholderTextColor={colors.textMuted}
-              />
-            </View>
-          )}
+        <View style={{ flexDirection: "row", gap: 20 }}>
+          <GrandChamp label="Terrain" value={terrain} onChange={setTerrain} placeholder="Ex. 486" />
+          {type === "maison" && <GrandChamp label="Surface habitable" value={habitable} onChange={setHabitable} placeholder="Facultatif" />}
         </View>
         {type === "maison" && <>
           {proposition && <View style={{gap:8}}>
@@ -509,46 +478,7 @@ export function AnnonceView({
             }} />
             <Button variant="secondary" title="Ignorer" onPress={() => setIgnoreSurface(true)} />
           </View>}
-          <Text style={ui.h2}>Diagnostic énergétique</Text>
-          {!!lecteur && <Button title={lecture ? "Lecture en cours…" : "Lire une capture du DPE"} variant="secondary" disabled={lecture} onPress={lireCapture} />}
-          {!!scan && <Card style={{gap:8}}>
-            <Text style={styles.label}>Lecture sur le téléphone · touchez une valeur pour la reprendre</Text>
-            {Object.entries(valeurs).filter(([,v]) => v != null).map(([k,v]) =>
-              <Button key={k} variant="secondary" title={({dpe:"DPE",ges:"GES",kwh:"kWh/m²/an",co2:"kg CO₂/m²/an",dateDpe:"Date"}[k] ?? k) + " · " + v}
-                onPress={() => setInfos(prev => ({...prev,[k]:String(v)}))} />)}
-            <Text selectable style={ui.sub}>{scan}</Text>
-            <Button title="Fermer la lecture" variant="secondary" onPress={() => setScan("")} />
-          </Card>}
-          <Note>Indiquez les chiffres si vous les connaissez. Ils comptent davantage que les lettres. Laissez les valeurs inconnues vides.</Note>
-          {(["dpe", "ges"] as const).map(key => (
-            <View key={key} style={{gap: 6}}>
-              <Text style={styles.label}>{key === "dpe" ? "Classe énergie (DPE)" : "Classe climat (GES)"} · {infos[key] || "À renseigner"}</Text>
-              <View style={{flexDirection:"row", flexWrap:"wrap", gap:5}}>
-                {["A","B","C","D","E","F","G",""].map(letter => (
-                  <Pressable key={letter} accessibilityRole="button" accessibilityState={{selected:infos[key] === letter}}
-                    accessibilityLabel={key.toUpperCase() + " " + (letter || "inconnu")}
-                    onPress={() => setInfos(prev => ({...prev,[key]:letter}))}
-                    style={{minWidth:44,minHeight:44,paddingHorizontal:9,borderRadius:10,alignItems:"center",justifyContent:"center",
-                      backgroundColor:infos[key] === letter ? colors.primary : colors.surfaceAlt}}>
-                    <Text style={{fontWeight:"700",color:infos[key] === letter ? colors.surface : colors.text}}>{letter || "Inconnu"}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            </View>
-          ))}
-          {champs.map(([key,label,exemple]) => (
-            <View key={key} style={{gap:5}}>
-              {key === "emprise" && <Text style={ui.h2}>Autres informations</Text>}
-              <Text style={styles.label}>{label}</Text>
-              <TextInput value={infos[key]} style={styles.input} accessibilityLabel={label}
-                keyboardType={key === "dateDpe" ? "default" : "decimal-pad"}
-                onChangeText={v => setInfos(prev => ({...prev,[key]:v}))}
-                placeholder={exemple} placeholderTextColor={colors.textMuted} />
-            </View>
-          ))}
-          <Note>Le prix et les pièces restent des repères pour votre comparaison. Ils ne changent pas le classement.</Note>
         </>}
-        {erreurSaisie && <ErrorText>{erreurSaisie}</ErrorText>}
         <View style={{ gap: 6 }}>
           <Text style={styles.label}>Commune</Text>
           {commune ? (
@@ -563,18 +493,14 @@ export function AnnonceView({
               <Text
                 style={{
                   flex: 1,
-                  fontSize: 15,
-                  fontWeight: "600",
+                  fontSize: 22,
+                  fontWeight: "700",
                   color: colors.text,
                 }}
               >
                 {commune.nom} ({commune.codePostal})
               </Text>
-              <Pressable onPress={() => { version.current++; setManualQuery(true); setCommune(null); }} hitSlop={10}>
-                <Text style={{ color: colors.primary, fontWeight: "700" }}>
-                  Changer
-                </Text>
-              </Pressable>
+              <Button title="Changer" variant="secondary" onPress={() => { version.current++; setManualQuery(true); setCommune(null); }} />
             </View>
           ) : (
             <>
@@ -602,21 +528,89 @@ export function AnnonceView({
             </>
           )}
         </View>
-        <View style={{ gap: 6 }}>
-          <Text style={styles.label}>
-            Écart accepté sur la surface du terrain
-          </Text>
-          <Segment options={TOLERANCES} value={tol} onChange={setTol} />
-        </View>
+      </View>
+
+      {type !== "appartement" && <View style={styles.bande}>
+        <Text style={ui.h2}>{terrainLu && marge ? "Terrains cherchés : de " + Math.ceil(terrainLu - marge).toLocaleString("fr-FR") + " à " + Math.floor(terrainLu + marge).toLocaleString("fr-FR") + " m²" : "Écart accepté sur le terrain"}</Text>
+        <Regle ecart={Number(tol)} />
+        <Segment options={TOLERANCES} value={tol} onChange={setTol} />
+        <Text style={{ fontSize: 16, lineHeight: 22, color: colors.text }}>Les annonces arrondissent souvent. Élargissez si rien ne sort.</Text>
+      </View>}
+
+      <View style={styles.bloc}>
+        {type === "maison" && <>
+          <Text style={ui.h2}>Diagnostic énergétique</Text>
+          {!!lecteur && <Button title={lecture ? "Lecture en cours…" : "Lire une capture du DPE"} variant="secondary" disabled={lecture} onPress={lireCapture} />}
+          {!!scan && <Card style={{gap:8}}>
+            <Text style={styles.label}>Lecture sur le téléphone · touchez une valeur pour la reprendre</Text>
+            {Object.entries(valeurs).filter(([,v]) => v != null).map(([k,v]) =>
+              <Button key={k} variant="secondary" title={({dpe:"DPE",ges:"GES",kwh:"kWh/m²/an",co2:"kg CO₂/m²/an",dateDpe:"Date"}[k] ?? k) + " · " + v}
+                onPress={() => setInfos(prev => ({...prev,[k]:String(v)}))} />)}
+            <Text selectable style={ui.sub}>{scan}</Text>
+            <Button title="Fermer la lecture" variant="secondary" onPress={() => setScan("")} />
+          </Card>}
+          {(["dpe", "ges"] as const).map(key => (
+            <View key={key} style={{gap: 6}}>
+              <Text style={styles.label}>{key === "dpe" ? "Classe énergie, DPE" : "Classe climat, GES"} · {infos[key] || "inconnue"}</Text>
+              <View style={{flexDirection:"row", gap:5}}>
+                {["A","B","C","D","E","F","G"].map(letter => (
+                  <Pressable key={letter} accessibilityRole="button" accessibilityState={{selected:infos[key] === letter}}
+                    accessibilityLabel={key.toUpperCase() + " " + letter}
+                    onPress={() => setInfos(prev => ({...prev,[key]:prev[key] === letter ? "" : letter}))}
+                    style={{flex:1,minHeight:46,borderRadius:8,borderWidth:2,borderColor:colors.borderStrong,alignItems:"center",justifyContent:"center",
+                      backgroundColor:infos[key] === letter ? colors.primary : colors.surface}}>
+                    <Text style={{fontSize:17,fontWeight:"700",color:infos[key] === letter ? colors.surface : colors.text}}>{letter}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          ))}
+          <Text style={ui.sub}>Les chiffres départagent mieux que les lettres. Laissez vide ce que vous ne savez pas.</Text>
+          {champs.filter(([key]) => (["kwh","co2","dateDpe"] as string[]).includes(key)).map(([key,label,exemple]) => (
+            <View key={key} style={{gap:5}}>
+              <Text style={styles.label}>{label}</Text>
+              <TextInput value={infos[key]} style={styles.input} accessibilityLabel={label}
+                keyboardType={key === "dateDpe" ? "default" : "decimal-pad"}
+                onChangeText={v => setInfos(prev => ({...prev,[key]:v}))}
+                placeholder={exemple} placeholderTextColor={colors.textMuted} />
+            </View>
+          ))}
+        </>}
+        {erreurSaisie && <ErrorText>{erreurSaisie}</ErrorText>}
         <Button
-          title="Comparer les parcelles"
+          title={busy ? "Recherche en cours…" : "Comparer les parcelles"}
           onPress={lancer}
           disabled={busy || !!erreurSaisie || type === "appartement" || !commune || !suffisant}
         />
-      </Card>
-
-      <Card style={{gap: 10}}>
-        <Text style={ui.h2}>Adresse du bien publiée ?</Text>
+        {!commune && type !== "appartement" && <Text style={ui.sub}>Choisissez la commune pour lancer la recherche.</Text>}
+      {busy && (
+        <Loading
+          label={
+            progress
+              ? `Analyse des bâtiments ${progress[0]}/${progress[1]}…`
+              : "Recherche dans le cadastre…"
+          }
+        />
+      )}
+      {error && <ErrorText>{error}</ErrorText>}
+        <View>
+          {type === "maison" && <Pli titre="Autres informations">
+          {champs.filter(([key]) => (["emprise","pieces","prix"] as string[]).includes(key)).map(([key,label,exemple]) => (
+            <View key={key} style={{gap:5}}>
+              <Text style={styles.label}>{label}</Text>
+              <TextInput value={infos[key]} style={styles.input} accessibilityLabel={label}
+                keyboardType={key === "dateDpe" ? "default" : "decimal-pad"}
+                onChangeText={v => setInfos(prev => ({...prev,[key]:v}))}
+                placeholder={exemple} placeholderTextColor={colors.textMuted} />
+            </View>
+          ))}
+            <Note>Le prix et les pièces restent des repères pour votre comparaison. Ils ne changent pas le classement.</Note>
+          </Pli>}
+          {lu && <Pli titre="Ce qui a été lu dans l’annonce">
+            <Button title={sources ? "Masquer les extraits" : "Vérifier les extraits de l’annonce"} variant="secondary" onPress={() => setSources(!sources)} />
+            {sources && <Text selectable style={ui.sub}>{texte.split(/\n/).filter(l => /m²|m2|DPE|GES|énergie|climat|kwh|co₂|co2|diagnostic|€|pièces|\d{5}/i.test(l)).join("\n") || texte}</Text>}
+          </Pli>}
+          <Pli titre="L’annonce donne l’adresse du bien">
         <Text style={ui.sub}>Si l’annonce indique une adresse complète, vérifiez-la sur la carte. Ne saisissez pas l’adresse de l’agence.</Text>
         <TextInput value={adresse} onChangeText={(v) => {
           adresseVersion.current++;
@@ -636,38 +630,32 @@ export function AnnonceView({
             <Button title="Voir l’adresse sur la carte" onPress={() => onPickPlace(adresseResultat)} />
           </View>
         )}
-      </Card>
-
-      {busy && (
-        <Loading
-          label={
-            progress
-              ? `Analyse des bâtiments ${progress[0]}/${progress[1]}…`
-              : "Recherche dans le cadastre…"
-          }
-        />
-      )}
-      {error && <ErrorText>{error}</ErrorText>}
-
-      {browserUrl && (
-        <AnnonceBrowser
-          url={browserUrl}
-          onClose={() => setBrowserUrl(null)}
-          onRead={(a) => {
-            let host = "la page";
-            try {
-              host = new URL(a.pageUrl || browserUrl).hostname.replace(/^www\./, "");
-            } catch {
-              // adresse illisible
-            }
-            setBrowserUrl(null);
-            changerTexte(a.texte);
-            setSourceUrl(a.pageUrl || browserUrl);
-            setLectureNote([a.suggestionsIgnorees ? "Les annonces suggérées ont été écartées." : null, a.partial ? "Lecture partielle : vérifiez et complétez les champs manquants." : null].filter(Boolean).join(" ") || null);
-            appliquer(a, null, host);
-          }}
-        />
-      )}
+          </Pli>
+          {!lienSeul && texte.trim().length >= 10 && <Pli titre="Aide de l’IA, facultative">
+            <Note>Facultatif : l’IA distante peut repérer les passages utiles du texte. Le bouton envoie au maximum 6 000 octets de texte à Cloudflare, après retrait automatique des liens, e-mails et numéros de téléphone courants. Ne collez pas de données personnelles.</Note>
+            {iaCodeRequis && <TextInput value={iaCode} onChangeText={setIaCode} placeholder="Code d’accès privé" secureTextEntry autoCapitalize="none" style={styles.input} />}
+            <Button title={iaBusy ? "Analyse en cours…" : "Repérer les indices avec l’IA"} variant="secondary" disabled={iaBusy} onPress={analyserIA} />
+            {iaMessage && <Note>{iaMessage}</Note>}
+            {extraits.length > 0 && (
+              <Card style={{ gap: 6 }}>
+                <Text style={styles.label}>Passages repérés par l’IA</Text>
+                {extraits.map((e, i) => <Text key={i} style={ui.sub}>« {e} »</Text>)}
+                <Note>Ces extraits proviennent du texte. Vérifiez le lien avec le bien avant de les utiliser.</Note>
+                <Button title="Compléter les champs vides" variant="secondary" onPress={() => {
+                  const extra = lireAnnonce(extraits.join("\n"));
+                  if (!lu) { appliquer(lireAnnonce(texte), null, luDepuis); return; }
+                  if (!terrain && (lu.surfacesTerrain?.length ?? 0) < 2 && extra.terrain) setTerrain(String(extra.terrain));
+                  if (!habitable && (lu.surfacesHabitables?.length ?? 0) < 2 && extra.habitable) setHabitable(String(extra.habitable));
+                  setInfos(prev => ({ ...prev, prix: prev.prix || String(extra.prix ?? ""),
+                    pieces: prev.pieces || String(extra.pieces ?? ""), emprise: prev.emprise || String(extra.emprise ?? "") }));
+                }} />
+              </Card>
+            )}
+          </Pli>}
+        </View>
+        <Source>Les résultats sont des pistes tirées du cadastre et des diagnostics publics. Ils ne prouvent pas l’emplacement du logement.</Source>
+      </View>
+      {navigateur}
     </ScrollView>
   );
 }
@@ -684,20 +672,21 @@ function sameName(a: string, b: string): boolean {
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
   input: {
-    minHeight: 48,
-    borderWidth: 1,
+    minHeight: 50,
+    borderWidth: 2,
     borderColor: colors.borderStrong,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    fontSize: 16,
+    borderRadius: 8,
+    paddingHorizontal: 14,
+    fontSize: 17,
     color: colors.text,
     backgroundColor: colors.surface,
   },
-  field: { flex: 1, gap: 6, minWidth: 0 },
-  label: { fontSize: 13, fontWeight: "600", color: colors.text },
-  suggestion: {
-    paddingVertical: 10,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
+  label: { fontSize: 16, fontWeight: "600", color: colors.text },
+  suggestion: { minHeight: 48, justifyContent: "center", borderTopWidth: 1, borderTopColor: colors.border },
+  plan: { borderTopWidth: 2, borderBottomWidth: 2, borderColor: colors.borderStrong, overflow: "hidden" },
+  astuce: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border },
+  entete: { flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderBottomWidth: 2, borderBottomColor: colors.borderStrong },
+  retour: { width: 48, height: 48, borderRadius: 8, borderWidth: 2, borderColor: colors.borderStrong, alignItems: "center", justifyContent: "center" },
+  bloc: { padding: 18, gap: 16 },
+  bande: { backgroundColor: colors.parcelFill, borderTopWidth: 2, borderBottomWidth: 2, borderColor: colors.borderStrong, padding: 18, gap: 12 },
 });

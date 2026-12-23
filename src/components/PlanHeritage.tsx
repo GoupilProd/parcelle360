@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { View, Text } from 'react-native';
+import { View } from 'react-native';
+import { Text } from './Texte';
 import { getJson, qs } from '../api/http';
 import { fixAxis } from '../api/calques';
 import { type Parcel, parcelLabel, toParcel } from '../api/cadastre';

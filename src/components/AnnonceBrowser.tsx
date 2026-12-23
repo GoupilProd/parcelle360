@@ -1,7 +1,8 @@
 // Fenêtre de navigation intégrée : la personne consulte l'annonce elle-même, puis touche
 // « Utiliser cette annonce » pour que l'appli lise la page affichée.
 import { useEffect, useRef, useState, type ComponentType, type Ref } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import { WebView as RNWebView, type WebViewMessageEvent, type WebViewNavigation, type WebViewProps } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { interpreterPage, scriptLecture, type AnnonceLue, type PageLue } from '../api/annoncePage';

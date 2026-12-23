@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Text, View, useWindowDimensions } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
+import { Text } from '../components/Texte';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
 import type { Parcel } from '../api/cadastre';
 import { fetchRelief } from '../api/relief';

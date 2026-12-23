@@ -1,7 +1,8 @@
 import { useBottomScroll } from '../components/BottomScroll';
 // Assistant foncier : questions guidées sur la parcelle sélectionnée, réponses tirées des données publiques.
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../components/Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { parcelLabel, type Parcel } from '../api/cadastre';
 import type { ParcelData } from '../state/useParcelData';
@@ -65,7 +66,7 @@ export function AssistantScreen({ parcel, data, onBack, backLabel, onAnnonce }: 
           </Card>
           {!!asked && (
             <View style={{gap:10}}>
-              <View style={{alignSelf:'flex-end',maxWidth:'90%',backgroundColor:colors.primary,borderRadius:18,borderBottomRightRadius:4,padding:12}}>
+              <View style={{alignSelf:'flex-end',maxWidth:'90%',backgroundColor:colors.primary,borderRadius: 8,borderBottomRightRadius:4,padding:12}}>
                 <Text style={{color:colors.onPrimary,fontSize:15,lineHeight:21,fontWeight:'600'}}>{asked}</Text>
               </View>
               <Card style={{borderTopLeftRadius:4}}>
@@ -101,8 +102,8 @@ export function AssistantScreen({ parcel, data, onBack, backLabel, onAnnonce }: 
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
   back: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 44 },
-  q: { minHeight: 52, flexDirection:'row', alignItems:'center', gap:10, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  input: { minHeight: 48, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, borderRadius: 12, fontSize: 16, color: colors.text },
-  alert: { backgroundColor: colors.warnSoft, borderRadius: 10, padding: 10 },
+  q: { minHeight: 52, flexDirection:'row', alignItems:'center', gap:10, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 8, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  input: { minHeight: 48, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, borderRadius: 8, fontSize: 16, color: colors.text },
+  alert: { backgroundColor: colors.warnSoft, borderRadius: 8, padding: 10 },
 });
 

@@ -1,6 +1,7 @@
 import { useBottomScroll } from '../components/BottomScroll';
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../components/Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { searchPlaces, type Place } from '../api/geocode';
 import { parseParcelQuery, parcelLabel, searchParcel, type Parcel } from '../api/cadastre';
@@ -143,7 +144,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     backgroundColor: colors.surface,
-    borderRadius: 14,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.borderStrong,
     paddingHorizontal: 12,
@@ -154,7 +155,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 14,
+    borderRadius: 8,
     paddingVertical: 12,
     paddingHorizontal: 14,
     gap: 2,

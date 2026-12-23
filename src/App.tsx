@@ -1,6 +1,7 @@
 import { ScrollSlot, useScrollSlot, useBarGestures } from './components/BottomScroll';
 import { useEffect, useState, type ReactNode } from 'react';
-import { BackHandler, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { BackHandler, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from './components/Texte';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FavoritesProvider } from './state/favorites';
@@ -229,7 +230,7 @@ function Root() {
 const TABS: { id: Tab; label: string; icon: (c: string) => ReactNode }[] = [
   { id: 'carte', label: 'Carte', icon: (c) => <IconMap color={c} /> },
   { id: 'recherche', label: 'Recherche', icon: (c) => <IconSearch size={24} color={c} /> },
-  { id: 'estimation', label: 'Estimer', icon: (c) => <IconEuro color={c} /> },
+  { id: 'estimation', label: 'Estimation', icon: (c) => <IconEuro color={c} /> },
   { id: 'favoris', label: 'Favoris', icon: (c) => <IconHeart size={24} color={c} /> },
   { id: 'plus', label: 'Plus', icon: (c) => <IconMore color={c} /> },
 ];
@@ -252,7 +253,7 @@ function TabBar({ tab, onChange, badge }: { tab: Tab; onChange: (t: Tab) => void
             accessibilityState={{ selected: on }}
             accessibilityLabel={t.label}
           >
-            <View style={[styles.pill, on && { borderTopWidth: 3, borderTopColor: colors.primary }]}>
+            <View style={styles.pill}>
               {t.icon(c)}
               {t.id === 'plus' && badge > 0 && <View style={styles.dot} />}
             </View>
@@ -269,11 +270,11 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     flexDirection: 'row',
     backgroundColor: colors.surface,
     borderTopWidth: 1,
-    borderTopColor: colors.borderStrong,
-    paddingTop: 8, paddingHorizontal: 8,
+    borderTopColor: colors.border,
+    paddingTop: 6, paddingHorizontal: 4,
   },
   item: { flex: 1, alignItems: 'center', gap: 3, minHeight: 56 },
   pill: { width: 56, height: 34, borderRadius: 2, alignItems: 'center', justifyContent: 'center' },
-  label: { fontSize: 11, fontWeight: '600' },
-  dot: { position: 'absolute', top: 2, right: 12, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.green, borderWidth: 2, borderColor: colors.surface },
+  label: { fontSize: 14, fontWeight: '600' },
+  dot: { position: 'absolute', top: 2, right: 12, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.pin, borderWidth: 2, borderColor: colors.surface },
 });

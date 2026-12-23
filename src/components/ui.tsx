@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { type Palette, radius, spacing } from '../theme';
+import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Text } from './Texte';
+import { type Palette, chiffres, radius, spacing } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeProvider';
-
-export const serif = Platform.OS === 'ios' ? 'Georgia' : 'serif';
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const s = useUI();
@@ -118,7 +117,7 @@ export function ErrorText({ children }: { children: ReactNode }) {
 export function Pill({ label, bg, fg }: { label: string; bg: string; fg: string }) {
   return (
     <View style={{ backgroundColor: bg, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
-      <Text style={{ color: fg, fontSize: 12, fontWeight: '700' }}>{label}</Text>
+      <Text style={{ color: fg, fontSize: 14, fontWeight: '700' }}>{label}</Text>
     </View>
   );
 }
@@ -132,16 +131,16 @@ const makeUI = (colors: Palette) => StyleSheet.create({
     padding: spacing.lg,
     gap: 14,
   },
-  eyebrow: { fontSize: 11, fontWeight: '700', letterSpacing: 1.1 },
-  h1: { fontFamily: serif, fontSize: 32, fontWeight: '700', color: colors.text, letterSpacing: -0.4 },
-  h2: { fontFamily: serif, fontSize: 20, fontWeight: '700', color: colors.text },
-  sub: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
+  eyebrow: { fontSize: 15, fontWeight: '600' },
+  h1: { fontSize: 30, lineHeight: 34, fontWeight: '700', color: colors.text },
+  h2: { fontSize: 20, lineHeight: 25, fontWeight: '700', color: colors.text },
+  sub: { fontSize: 16, lineHeight: 22, color: colors.textMuted },
   kpi: { flex: 1, borderRadius: radius.md, paddingVertical: 10, paddingHorizontal: 12, gap: 3, minWidth: 0 },
-  kpiLabel: { fontSize: 12, color: colors.textMuted },
-  kpiValue: { fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  dot: { width: 8, height: 8, borderRadius: 2 },
+  kpiLabel: { fontSize: 14, color: colors.textMuted },
+  kpiValue: { fontFamily: chiffres, fontSize: 28, lineHeight: 32, fontWeight: '800' },
+  dot: { width: 12, height: 12, borderWidth: 1, borderColor: colors.borderStrong },
   btn: {
-    minHeight: 50,
+    minHeight: 52,
     paddingVertical: 12,
     borderRadius: radius.md,
     flexDirection: 'row',
@@ -151,10 +150,10 @@ const makeUI = (colors: Palette) => StyleSheet.create({
     paddingHorizontal: 14,
   },
   btnPrimary: { backgroundColor: colors.primary },
-  btnSecondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong },
-  btnText: { fontFamily: serif, fontSize: 16, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
+  btnSecondary: { backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.borderStrong },
+  btnText: { fontSize: 17, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
   note: { backgroundColor: colors.accentSoft, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 14 },
-  noteText: { fontSize: 14, lineHeight: 21, color: colors.text },
+  noteText: { fontSize: 15, lineHeight: 21, color: colors.text },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -163,9 +162,9 @@ const makeUI = (colors: Palette) => StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  rowK: { fontSize: 14, color: colors.textMuted, flexShrink: 1 },
-  rowV: { fontSize: 14, fontWeight: '600', color: colors.text, textAlign: 'right', flexShrink: 1 },
-  source: { fontSize: 12, lineHeight: 17, color: colors.textMuted },
+  rowK: { fontSize: 16, color: colors.textMuted, flexShrink: 1 },
+  rowV: { fontSize: 16, fontWeight: '700', color: colors.text, textAlign: 'right', flexShrink: 1 },
+  source: { fontSize: 13, lineHeight: 18, color: colors.textMuted },
 });
 
 

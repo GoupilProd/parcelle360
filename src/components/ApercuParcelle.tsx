@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from './Texte';
 import { PhotoRue } from './PhotoRue';
 import { ParcelShape } from './ParcelShape';
 import { pointOnSurface, type LngLat } from '../geo/geometry';
@@ -37,11 +38,11 @@ export function ApercuParcelle({ geometry, adressePubliee }: { geometry: GeoJSON
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
   root: { gap: 8 },
-  tabs: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: 12, padding: 4, gap: 4 },
-  tab: { flex: 1, minHeight: 44, borderRadius: 9, paddingHorizontal: 8, justifyContent: 'center', alignItems: 'center' },
+  tabs: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: 8, padding: 4, gap: 4 },
+  tab: { flex: 1, minHeight: 44, borderRadius: 8, paddingHorizontal: 8, justifyContent: 'center', alignItems: 'center' },
   selected: { backgroundColor: colors.primary },
   tabText: { color: colors.textSoft, fontSize: 13, fontWeight: '700', textAlign: 'center' },
   selectedText: { color: colors.onPrimary },
-  plan: { backgroundColor: colors.surfaceAlt, alignItems: 'center', padding: 6, borderRadius: 12 },
+  plan: { backgroundColor: colors.surfaceAlt, alignItems: 'center', padding: 6, borderRadius: 8 },
   caption: { color: colors.textMuted, fontSize: 11, paddingBottom: 4 },
 });

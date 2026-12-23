@@ -5,6 +5,16 @@ import { useTheme } from '../ThemeProvider';
 
 type Shape = { geometry: GeoJSON.Geometry; fill: string; stroke?: string; strokeWidth?: number; opacity?: number };
 
+/** Échelle (pixels par mètre) qui fait tenir la parcelle dans le cadre. */
+export function echelleParcelle(parcel: GeoJSON.Geometry, width: number, height: number, padding: number) {
+  const polys = polygonsOf(parcel);
+  if (!polys.length) return Infinity;
+  const f = makeFrame(polys[0][0][0] as LngLat);
+  const pts = polys.flatMap((p) => p[0].map((pt) => toLocal(f, pt as LngLat)));
+  const etendue = (k: 0 | 1) => Math.max(...pts.map((p) => p[k])) - Math.min(...pts.map((p) => p[k])) || 1;
+  return Math.min((width - 2 * padding) / etendue(0), (height - 2 * padding) / etendue(1));
+}
+
 export function ParcelShape({
   parcel,
   shapes = [],
@@ -15,6 +25,7 @@ export function ParcelShape({
   padding = 14,
   background,
   scaleBar = false,
+  echelle,
 }: {
   parcel: GeoJSON.Geometry;
   shapes?: Shape[];
@@ -25,6 +36,7 @@ export function ParcelShape({
   padding?: number;
   background?: string;
   scaleBar?: boolean;
+  echelle?: number; // pixels par mètre, pour comparer deux terrains à la même échelle
 }) {
   const { colors } = useTheme();
   const polys = polygonsOf(parcel);
@@ -34,7 +46,7 @@ export function ParcelShape({
   const xs = all.map((p) => p[0]);
   const ys = all.map((p) => p[1]);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-  const scale = Math.min((width - 2 * padding) / (maxX - minX || 1), (height - 2 * padding) / (maxY - minY || 1));
+  const scale = echelle ?? Math.min((width - 2 * padding) / (maxX - minX || 1), (height - 2 * padding) / (maxY - minY || 1));
   const ox = (width - (maxX - minX) * scale) / 2;
   const oy = (height - (maxY - minY) * scale) / 2;
   const px = (pt: LngLat) => {
@@ -59,8 +71,8 @@ export function ParcelShape({
   }) : labels;
   return (
     <Svg width={width} height={height}>
-      <Rect x={0} y={0} width={width} height={height} rx={10} fill={background ?? colors.parcelBackground} />
-      <Path d={pathOf(parcel)} fill={colors.parcelFill} stroke={colors.selection} strokeWidth={2} fillRule="evenodd" />
+      <Rect x={0} y={0} width={width} height={height} fill={background ?? colors.parcelBackground} />
+      <Path d={pathOf(parcel)} fill={colors.parcelFill} stroke={colors.selection} strokeWidth={3} strokeLinejoin="round" fillRule="evenodd" />
       {shapes.map((sh, i) => (
         <Path
           key={i}

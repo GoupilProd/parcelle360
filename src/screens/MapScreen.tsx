@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../components/Texte';
 import { Camera, GeoJSONSource, Layer, Map, RasterSource, type CameraRef } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,9 +27,9 @@ import {
   type ZonePlu,
 } from '../api/calques';
 import { bbox, formatM, formatM2, pathLengthM, ringAreaM2, type LngLat } from '../geo/geometry';
-import { type Palette } from '../theme';
+import { type Palette, chiffres } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeProvider';
-import { serif, Button, Eyebrow, Kpi, Loading } from '../components/ui';
+import { Button, Eyebrow, Kpi, Loading } from '../components/ui';
 import { ThemeToggle } from '../components/AppearanceControl';
 import { IconClose, IconLocate, IconRuler, IconSearch, IconHeart, Logo } from '../components/icons';
 
@@ -56,6 +57,9 @@ const CALQUES: { id: CalqueId; label: string; minZoom: number; hint: string }[] 
   { id: 'inond', label: 'Inondation', minZoom: 0, hint: '' },
   { id: 'relief', label: 'Courbes de niveau', minZoom: 15.5, hint: 'les courbes de niveau' },
 ];
+const SWATCHES: Partial<Record<CalqueId, string>> = {
+  pot: POT_COLORS['Élevé'], prix: PRIX_COLORS.moyen, plu: ZONE_COLORS.AU, inond: '#7E95DA', relief: '#98623D', bat3d: '#D9A27A',
+};
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 type Loaded = { box: Bounds; fills: GeoJSON.FeatureCollection; labels: GeoJSON.FeatureCollection };
 
@@ -339,11 +343,11 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
           <Layer id="pot-line" type="line" paint={{ 'line-color': ['get', 'color'], 'line-width': 1.2 }} />
         </GeoJSONSource>
         <GeoJSONSource id="batiments" data={on.bat3d ? EMPTY : buildings}>
-          <Layer id="batiments-fill" type="fill" paint={{ 'fill-color': colors.built, 'fill-opacity': 0.55 }} />
+          <Layer id="batiments-fill" type="fill" paint={{ 'fill-color': colors.built, 'fill-opacity': 0.9, 'fill-outline-color': colors.builtLine }} />
         </GeoJSONSource>
         <GeoJSONSource id="selection" data={selection}>
-          <Layer id="selection-fill" type="fill" paint={{ 'fill-color': colors.selectionFill, 'fill-opacity': 0.35 }} />
-          <Layer id="selection-line" type="line" paint={{ 'line-color': colors.selection, 'line-width': 3.5 }} />
+          <Layer id="selection-fill" type="fill" paint={{ 'fill-color': colors.selectionFill, 'fill-opacity': 0.45 }} />
+          <Layer id="selection-line" type="line" paint={{ 'line-color': colors.selection, 'line-width': 4.5 }} />
         </GeoJSONSource>
         <GeoJSONSource id="bat3d" data={on.bat3d && bat3d ? bat3d.fills : EMPTY}>
           <Layer
@@ -450,6 +454,7 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
             <Chip
               key={c.id}
               label={c.label}
+              swatch={SWATCHES[c.id]}
               on={on[c.id]}
               onPress={() => {
                 const next = !on[c.id];
@@ -519,7 +524,7 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
       {measuring ? (
         <View style={[styles.sheet, shadow]}>
           <View style={styles.sheetHead}>
-            <Eyebrow color={colors.blue}>OUTIL DE MESURE</Eyebrow>
+            <Eyebrow color={colors.blue}>Outil de mesure</Eyebrow>
             <Pressable onPress={() => { setMeasuring(false); setPoints([]); }} hitSlop={10} accessibilityLabel="Fermer la mesure">
               <Text style={{ color: colors.textMuted, fontWeight: '600' }}>Fermer</Text>
             </Pressable>
@@ -532,7 +537,7 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
                 style={[styles.segBtn, measureMode === m && styles.segOn]}
                 accessibilityState={{ selected: measureMode === m }}
               >
-                <Text style={[styles.segText, measureMode === m && { color: colors.primary }]}>
+                <Text style={[styles.segText, measureMode === m && { color: colors.onPrimary }]}>
                   {m === 'distance' ? 'Distance' : 'Surface'}
                 </Text>
               </Pressable>
@@ -584,7 +589,8 @@ export function MapScreen({ parcel, data, focus, measureRequest, onSelectParcel,
   );
 }
 
-function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+// Le carré du calque porte sa couleur sur la carte : le bouton sert aussi de légende.
+function Chip({ label, on, onPress, swatch }: { label: string; on: boolean; onPress: () => void; swatch?: string }) {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   return (
@@ -592,21 +598,24 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
-      style={[styles.chip, on ? { backgroundColor: colors.primary, borderColor: colors.primary } : null]}
+      style={[styles.chip, on ? { borderColor: colors.borderStrong } : null]}
     >
-      <Text style={[styles.chipText, on && { color: colors.onPrimary }]}>{label}</Text>
+      <View style={{ width: 16, height: 16, borderWidth: 1.5, borderColor: colors.borderStrong, backgroundColor: on ? swatch ?? colors.primary : 'transparent' }} />
+      <Text style={[styles.chipText, on && { fontWeight: '700' }]}>{label}</Text>
     </Pressable>
   );
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
   top: { position: 'absolute', left: 14, right: 14, gap: 8 },
-  brand: { flexDirection:'row', alignItems:'center', gap:10, paddingHorizontal:10, paddingVertical:6, borderRadius:10, backgroundColor:colors.surface },
-  wordmark: { fontFamily: serif, flex:1, color:colors.text, fontSize:24, fontWeight:'800', letterSpacing:-.8 },
+  brand: { flexDirection:'row', alignItems:'center', gap:10, paddingHorizontal:10, paddingVertical:6, borderRadius:8, borderWidth:2, borderColor:colors.borderStrong, backgroundColor:colors.surface },
+  wordmark: { flex:1, color:colors.text, fontSize:24, fontWeight:'800', letterSpacing:-.4 },
   attribution: {color:colors.textMuted,fontSize:10,textAlign:'center'},
   search: {
-    height: 50,
-    borderRadius: 9,
+    height: 52,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: colors.borderStrong,
     backgroundColor: colors.surface,
     flexDirection: 'row',
     alignItems: 'center',
@@ -614,23 +623,25 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     paddingLeft: 10,
     paddingRight: 8,
   },
-  searchText: { flex: 1, color: colors.textMuted, fontSize: 15 },
-  searchIcon: { width: 38, height: 38, borderRadius: 10, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
+  searchText: { flex: 1, color: colors.textMuted, fontSize: 17 },
+  searchIcon: { width: 38, height: 38, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   layerRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  layerPanel: { backgroundColor: colors.surface, borderRadius: 9, padding: 12, gap: 10, borderColor: colors.border, borderWidth: 1 },
+  layerPanel: { backgroundColor: colors.surface, borderRadius: 8, padding: 12, gap: 10, borderColor: colors.borderStrong, borderWidth: 2 },
   layerTitle: { color: colors.text, fontSize: 14, fontWeight: '700' },
   chip: {
     minHeight: 44,
     paddingVertical: 8,
     paddingHorizontal: 10,
-    borderRadius: 999,
+    borderRadius: 8,
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: colors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
   },
-  chipText: { fontSize: 14, fontWeight: '600', color: colors.text },
-  tools: { position: 'absolute', right: 14, backgroundColor: colors.surface, borderRadius: 14, overflow: 'hidden' },
+  chipText: { fontSize: 16, fontWeight: '600', color: colors.text },
+  tools: { position: 'absolute', right: 14, backgroundColor: colors.surface, borderRadius: 8, borderWidth: 2, borderColor: colors.borderStrong, overflow: 'hidden' },
   toolBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
   toolSep: { borderTopWidth: 1, borderTopColor: colors.border },
   toast: {
@@ -638,42 +649,41 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     left: 14,
     right: 76,
     backgroundColor: colors.surface,
-    borderRadius: 12,
+    borderRadius: 8,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
   toastText: { color: colors.text, fontSize: 14 },
   sheet: {
     position: 'absolute',
-    left: 12,
-    right: 12,
-    bottom: 12,
+    left: 0,
+    right: 0,
+    bottom: 0,
     backgroundColor: colors.surface,
-    borderRadius: 24,
-    borderWidth: 1, borderColor: colors.border,
+    borderTopWidth: 2, borderColor: colors.borderStrong,
     padding: 16,
     gap: 12,
   },
   sheetHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
-  title: { fontFamily: serif, fontSize: 22, fontWeight: '800', color: colors.text, letterSpacing: -0.2 },
+  title: { fontSize: 22, fontWeight: '800', color: colors.text, letterSpacing: -0.2 },
   iconBtn: {
     width: 44,
     height: 44,
-    borderRadius: 12,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segment: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: 12, padding: 4, gap: 4 },
-  segBtn: { flex: 1, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: colors.surface },
+  segment: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: 8, padding: 4, gap: 4 },
+  segBtn: { flex: 1, height: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  segOn: { backgroundColor: colors.primary },
   segText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
-  legend: { position: 'absolute', left: 12, right: 12, bottom: 30, backgroundColor: colors.surface, borderRadius: 14, padding: 12, gap: 8 },
+  legend: { position: 'absolute', left: 12, right: 12, bottom: 30, backgroundColor: colors.surface, borderRadius: 8, padding: 12, gap: 8 },
   legendTitle: { fontSize: 12, fontWeight: '700', color: colors.textSoft },
   legendRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 4 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   swatch: { width: 12, height: 12, borderRadius: 3 },
   legendText: { fontSize: 12, color: colors.text },
-  measureValue: { fontSize: 34, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'] },
+  measureValue: { fontFamily: chiffres, fontSize: 46, fontWeight: '800', color: colors.text },
 });

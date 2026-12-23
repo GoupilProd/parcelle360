@@ -1,4 +1,5 @@
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from './Texte';
 import { useTheme } from '../ThemeProvider';
 import type { ThemePreference } from '../theme';
 import { IconMoon, IconSun } from './icons';
@@ -10,7 +11,7 @@ export function ThemeToggle() {
     <Pressable accessibilityRole="button"
       accessibilityLabel={mode === 'dark' ? 'Activer le thème clair' : 'Activer le thème sombre'}
       onPress={() => setPreference(mode === 'dark' ? 'light' : 'dark')}
-      style={{width:44,height:44,borderRadius:14,backgroundColor:colors.surfaceAlt,alignItems:'center',justifyContent:'center'}}>
+      style={{width:44,height:44,borderRadius: 8,backgroundColor:colors.surfaceAlt,alignItems:'center',justifyContent:'center'}}>
       {mode === 'dark' ? <IconSun/> : <IconMoon/>}
     </Pressable>
   );
@@ -24,13 +25,13 @@ export function AppearanceControl() {
   const ui = useUI();
   return <Card>
     <Text style={ui.h2}>Apparence</Text>
-    <Text style={ui.sub}>Héritage · Ivoire ou Nuit. Le mode Auto suit votre appareil.</Text>
-    <View style={{flexDirection:'row',gap:4,padding:4,backgroundColor:colors.surfaceAlt,borderRadius:14}}>
+    <Text style={ui.sub}>Plan de jour ou plan de nuit. Le mode Auto suit votre appareil.</Text>
+    <View style={{flexDirection:'row',gap:4,padding:4,backgroundColor:colors.surfaceAlt,borderRadius: 8}}>
       {OPTIONS.map(option => {
         const selected = preference === option.id;
         return <Pressable key={option.id} accessibilityRole="button" accessibilityState={{selected}}
           onPress={() => setPreference(option.id)}
-          style={{flex:1,minHeight:44,borderRadius:10,alignItems:'center',justifyContent:'center',backgroundColor:selected?colors.primary:colors.surfaceAlt}}>
+          style={{flex:1,minHeight:44,borderRadius: 8,alignItems:'center',justifyContent:'center',backgroundColor:selected?colors.primary:colors.surfaceAlt}}>
           <Text style={{fontWeight:'700',fontSize:14,color:selected?colors.onPrimary:colors.text}}>{option.label}</Text>
         </Pressable>;
       })}

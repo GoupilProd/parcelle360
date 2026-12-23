@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Text } from 'react-native';
+import { Text } from './Texte';
 import type { Parcel } from '../api/cadastre';
 import type { ParcelData } from '../state/useParcelData';
 import { partagerRapport } from '../report/rapport';

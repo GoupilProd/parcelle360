@@ -1,6 +1,7 @@
 import { useBottomScroll } from '../components/BottomScroll';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from '../components/Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { intersect } from '@turf/intersect';
 import { feature, featureCollection } from '@turf/helpers';
@@ -101,7 +102,7 @@ export function DivisionScreen({ parcel, buildings, ces, onBack }: Props) {
           <IconBack />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Eyebrow>SIMULATEUR</Eyebrow>
+          <Eyebrow>Simulateur</Eyebrow>
           <Text style={styles.title}>Division de {parcelLabel(parcel)}</Text>
         </View>
       </View>
@@ -237,14 +238,14 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   title: { fontSize: 18, fontWeight: '700', color: colors.text },
   ctrlRow: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4, paddingTop: 10, gap: 8 },
   ctrlLabel: { fontSize: 14, color: colors.textSoft, flex: 1 },
-  segment: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: 12, padding: 4, gap: 4 },
-  segBtn: { width: 44, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  segment: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: 8, padding: 4, gap: 4 },
+  segBtn: { width: 44, height: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   segOn: { backgroundColor: colors.surface },
   segText: { fontSize: 15, fontWeight: '700', color: colors.textMuted },
   stepBtn: {
     width: 44,
     height: 44,
-    borderRadius: 12,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.borderStrong,
     alignItems: 'center',

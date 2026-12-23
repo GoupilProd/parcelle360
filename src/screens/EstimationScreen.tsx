@@ -1,7 +1,8 @@
 import { useBottomScroll } from '../components/BottomScroll';
 // Estimation d'un bien à partir des ventes DVF autour de lui.
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../components/Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSuggestions } from '../state/useSuggestions';
 import { parcelLabel, type Parcel } from '../api/cadastre';
@@ -83,7 +84,7 @@ export function EstimationScreen({ parcel, data }: Props) {
       <Text style={ui.sub}>Une fourchette de prix à partir des ventes réelles autour du bien (DVF).</Text>
 
       <Card style={{ gap: 10 }}>
-        <Eyebrow>LE BIEN</Eyebrow>
+        <Eyebrow>Le bien</Eyebrow>
         {place ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: colors.text }}>{place.label}</Text>
@@ -159,7 +160,7 @@ export function EstimationScreen({ parcel, data }: Props) {
         <>
           {stat ? (
             <Card style={{ backgroundColor: colors.hero, borderWidth: 0 }}>
-              <Eyebrow color="#C4DDD5">ESTIMATION INDICATIVE</Eyebrow>
+              <Eyebrow color={colors.heroMuted}>Estimation indicative</Eyebrow>
               {estimate ? (
                 <>
                   <Text style={{ color: colors.onHero, fontSize: 34, fontWeight: '800' }}>≈ {formatEuros(roundPrice(estimate.mid))}</Text>
@@ -202,15 +203,15 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     height: 48,
     borderWidth: 1,
     borderColor: colors.borderStrong,
-    borderRadius: 12,
+    borderRadius: 8,
     paddingHorizontal: 12,
     fontSize: 15,
     color: colors.text,
     backgroundColor: colors.surface,
   },
   suggestion: { paddingVertical: 8, gap: 2, borderTopWidth: 1, borderTopColor: colors.border },
-  segment: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: 12, padding: 4, gap: 4 },
-  segBtn: { flex: 1, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  segment: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: 8, padding: 4, gap: 4 },
+  segBtn: { flex: 1, height: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   segOn: { backgroundColor: colors.surface },
   segText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
 });

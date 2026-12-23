@@ -1,5 +1,6 @@
 import { useBottomScroll } from '../components/BottomScroll';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../components/Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { parcelLabel, type Parcel } from '../api/cadastre';
 import { useFavorites } from '../state/favorites';
@@ -62,7 +63,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 18,
+    borderRadius: 8,
     padding: 14,
   },
   title: { fontSize: 16, fontWeight: '700', color: colors.text },

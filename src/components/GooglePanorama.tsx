@@ -1,5 +1,6 @@
 import { createElement, memo, useEffect, useMemo, useState, type ComponentType } from 'react';
-import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView as RNWebView, type WebViewProps } from 'react-native-webview';
 import { useTheme, useThemedStyles } from '../ThemeProvider';

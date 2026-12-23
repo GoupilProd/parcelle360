@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Linking, View } from 'react-native';
+import { Text } from './Texte';
 import { vision as moduleVision, enrichir, decrireRue } from '../api/visionPhoto';
 import { voirieProche } from '../api/voirieAbords';
 import { decrireVoirie, type Voirie } from '../geo/voirie';

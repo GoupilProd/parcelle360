@@ -1,7 +1,8 @@
 import { useBottomScroll } from '../components/BottomScroll';
 // Mes alertes : recherches enregistrées, nouvelles ventes depuis la dernière consultation.
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../components/Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { rechercherVentes, resumeCriteres } from '../api/criteres';
 import { formatEuros, type Vente } from '../api/ventes';
@@ -28,7 +29,7 @@ export function AlertesScreen({ onBack, onCreate, onShowOnMap }: Props) {
         <IconBack />
         <Text style={{ fontSize: 15, fontWeight: '600', color: colors.primary }}>Plus</Text>
       </Pressable>
-      <Eyebrow>VEILLE IMMOBILIÈRE</Eyebrow>
+      <Eyebrow>Veille immobilière</Eyebrow>
       <Text style={ui.h1}>Mes alertes</Text>
       <Text style={ui.sub}>
         Vos recherches de ventes enregistrées. Elles sont relancées à chaque ouverture de l’appli, et les ventes jamais vues
@@ -155,8 +156,8 @@ function AlerteCard({ a, onShowOnMap }: { a: Alerte; onShowOnMap: (p: Place) => 
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
   back: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 44 },
-  switch: { width: 52, height: 32, borderRadius: 16, padding: 3, flexDirection: 'row' },
-  knob: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.onPhoto },
+  switch: { width: 52, height: 32, borderRadius: 8, padding: 3, flexDirection: 'row' },
+  knob: { width: 26, height: 26, borderRadius: 8, backgroundColor: colors.onPhoto },
   vente: { flexDirection: 'row', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.border },
 });
 

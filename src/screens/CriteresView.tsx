@@ -1,7 +1,8 @@
 import { useBottomScroll } from '../components/BottomScroll';
 // Recherche de ventes par caractéristiques (type, surface, pièces, prix), autour d'une commune ou d'une adresse.
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../components/Texte';
 import type { Place } from '../api/geocode';
 import { useSuggestions } from '../state/useSuggestions';
 import { rechercherVentes, resumeCriteres, type Criteres, type Lieu, type TypeRecherche } from '../api/criteres';
@@ -86,7 +87,7 @@ export function CriteresView({ onShowOnMap }: Props) {
     <ScrollView {...bottomScroll} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       <Text style={ui.sub}>Retrouvez les ventes réelles (DVF) qui correspondent à vos critères, autour d’une commune ou d’une adresse.</Text>
       <Card style={{ gap: 12 }}>
-        <Eyebrow>OÙ</Eyebrow>
+        <Eyebrow>Où</Eyebrow>
         {lieu ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: colors.text }}>{lieu.label}</Text>
@@ -128,7 +129,7 @@ export function CriteresView({ onShowOnMap }: Props) {
       </Card>
 
       <Card style={{ gap: 12 }}>
-        <Eyebrow>QUOI</Eyebrow>
+        <Eyebrow>Quoi</Eyebrow>
         <Segment
           options={[['maison', 'Maison'], ['appartement', 'Appartement'], ['terrain', 'Terrain']]}
           value={type}
@@ -230,7 +231,7 @@ export function Segment({ options, value, onChange }: { options: [string, string
     <View style={styles.segment}>
       {options.map(([v, label]) => (
         <Pressable key={v} onPress={() => onChange(v)} style={[styles.segBtn, value === v && styles.segOn]} accessibilityState={{ selected: value === v }}>
-          <Text style={[styles.segText, value === v && { color: colors.primary }]}>{label}</Text>
+          <Text style={[styles.segText, value === v && { color: colors.onPrimary, fontWeight: '700' }]} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
         </Pressable>
       ))}
     </View>
@@ -242,7 +243,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     height: 48,
     borderWidth: 1,
     borderColor: colors.borderStrong,
-    borderRadius: 12,
+    borderRadius: 8,
     paddingHorizontal: 12,
     fontSize: 16,
     color: colors.text,
@@ -252,17 +253,17 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   grid: { flexDirection: 'row', gap: 10 },
   field: { flex: 1, gap: 6, minWidth: 0 },
   label: { fontSize: 13, fontWeight: '600', color: colors.text },
-  segment: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: 12, padding: 4, gap: 4 },
-  segBtn: { flex: 1, height: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: colors.surface },
-  segText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
+  segment: { flexDirection: 'row', gap: 8 },
+  segBtn: { flex: 1, minHeight: 46, borderRadius: 8, borderWidth: 2, borderColor: colors.borderStrong, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  segOn: { backgroundColor: colors.primary },
+  segText: { fontSize: 16, fontWeight: '600', color: colors.text },
   vente: {
     flexDirection: 'row',
     gap: 12,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 12,
+    borderRadius: 8,
     padding: 12,
   },
 });

@@ -1,7 +1,8 @@
 // Aperçu des environs, et accès aux deux visionneuses externes.
 // L'image n'est pas une identification du logement annoncé.
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import { photoVers, type PhotoRue as Photo } from '../api/panoramax';
 import { googleStreetViewUrl, mapillaryMapUrl, kartaViewMapUrl } from '../geo/streetView';
 import type { LngLat } from '../geo/geometry';
@@ -159,11 +160,11 @@ function PanoramaxPhoto({ point, open }: { point: LngLat; open: (url: string) =>
 const makeStyles = (colors: Palette) => StyleSheet.create({
   root: { gap: 7 },
   provider: { fontSize: 14, fontWeight: '700', color: colors.text },
-  imageWrap: { aspectRatio: 16 / 9, overflow: 'hidden', borderRadius: 12, backgroundColor: colors.surfaceAlt },
+  imageWrap: { aspectRatio: 16 / 9, overflow: 'hidden', borderRadius: 8, backgroundColor: colors.surfaceAlt },
   image: { width: '100%', height: '100%' },
   overlay: { position: 'absolute', right: 8, bottom: 8, backgroundColor: 'rgba(11,39,36,0.87)', borderRadius: 8, paddingVertical: 6, paddingHorizontal: 10 },
   overlayText: { color: '#FFF', fontSize: 12, fontWeight: '700' },
-  placeholder: { minHeight: 128, padding: 14, gap: 8, borderRadius: 12, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
+  placeholder: { minHeight: 128, padding: 14, gap: 8, borderRadius: 8, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
   placeholderTitle: { fontWeight: '700', color: colors.text, textAlign: 'center', fontSize: 14 },
   caption: { fontSize: 12, lineHeight: 17, color: colors.textMuted },
   credit: { fontSize: 11, lineHeight: 16, color: colors.textMuted },

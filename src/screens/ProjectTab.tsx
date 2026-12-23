@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Linking, Pressable, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Linking, Pressable, View, useWindowDimensions } from 'react-native';
+import { Text, TextInput } from '../components/Texte';
 import type { Parcel } from '../api/cadastre';
 import type { ParcelData } from '../state/useParcelData';
 import { roadsNear, type RoadResult } from '../api/voirie';
@@ -33,7 +34,7 @@ const checks:Record<Goal,Step[]>={
 function Toggle({title,onPress,selected}:{title:string;onPress:()=>void;selected:boolean}){
   const { colors } = useTheme();
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{selected}}
-    style={{padding:12,borderRadius:12,borderWidth:1,borderColor:selected?colors.primary:colors.border,backgroundColor:selected?colors.accentSoft:colors.surface,minHeight:46,justifyContent:'center'}}>
+    style={{padding:12,borderRadius: 8,borderWidth:1,borderColor:selected?colors.primary:colors.border,backgroundColor:selected?colors.accentSoft:colors.surface,minHeight:46,justifyContent:'center'}}>
     <Text style={{color:colors.primary,fontWeight:selected?'800':'600',fontSize:14}}>{title}</Text>
   </Pressable>;
 }
@@ -216,7 +217,7 @@ function BudgetCard(){
     <Text style={ui.sub}>Saisissez vos hypothèses. Entrez 0 pour les postes sans coût.</Text>
     {fields.map(([key,label])=><View key={key} style={{gap:6}}><Text style={{color:colors.text,fontSize:14,fontWeight:'600'}}>{label}</Text>
       <TextInput value={v[key]} onChangeText={s=>setV(old=>({...old,[key]:s}))} keyboardType="decimal-pad" placeholder="À renseigner" placeholderTextColor={colors.textMuted}
-        accessibilityLabel={label} style={{borderRadius:10,borderWidth:1,borderColor:colors.border,padding:12,minHeight:48,color:colors.text}}/>
+        accessibilityLabel={label} style={{borderRadius: 8,borderWidth:1,borderColor:colors.border,padding:12,minHeight:48,color:colors.text}}/>
     </View>)}
     {result?<View style={{gap:8}}>
       <Row k="Coût total renseigné" v={euros(result.total)}/>
