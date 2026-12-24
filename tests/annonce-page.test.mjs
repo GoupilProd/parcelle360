@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
 import { parseHTML } from 'linkedom';
+import { suggererHabitable } from '../src/geo/indicesSurface.ts';
 import { fabriquerScriptLecture } from '../src/geo/annoncePageScript.ts';
 import { lireAnnonce, isolerTexteAnnonce, nettoyerTexte, TITRE_RECOMMANDATION } from '../src/geo/annonceIndices.ts';
 
@@ -99,90 +100,57 @@ test('JSON-LD : seule la fiche courante complète le descriptif', () => {
   assert.doesNotMatch(data.text,/240/);
 });
 
-// Horloge contrôlée pour simuler l’insertion différée du contenu dans la WebView.
-function deplier(html, action, href='https://www.leboncoin.fr/ad/ventes_immobilieres/123') {
-  const {document}=parseHTML('<html><body><main><h1>Maison à vendre</h1>'+html+'</main></body></html>');
-  const queue=[], clicks=[], messages=[];
-  let now=0;
-  const window={location:{href},setTimeout(fn,delay){queue.push({at:now+delay,fn});},
-    ReactNativeWebView:{postMessage:v=>messages.push(JSON.parse(v))}};
-  for (const button of document.querySelectorAll('button,summary,[role="button"]')) {
-    button.addEventListener('click',()=>{
-      clicks.push(button.id);
-      action?.(button,document,window);
-    });
-  }
-  runInNewContext(fabriquerScriptLecture(TITRE_RECOMMANDATION.source,'essai'),{document,window,URL,Date:{now:()=>now}});
-  while(queue.length) {
-    const task=queue.sort((a,b)=>a.at-b.at).shift();
-    now=task.at;
-    assert.ok(now<8000);
-    task.fn();
-  }
+// La personne ouvre elle-même les rubriques : la lecture ne touche à rien.
+function relever(html, href='https://www.leboncoin.fr/ad/ventes_immobilieres/123') {
+  const {document}=parseHTML('<html><body><main>'+html+'</main></body></html>');
+  const clicks=[], messages=[];
+  for (const el of document.querySelectorAll('button,summary,a,[role="button"]')) el.addEventListener('click',()=>clicks.push(el.id));
+  const avant=document.body.innerHTML;
+  const window={location:{href},ReactNativeWebView:{postMessage:v=>messages.push(v)}};
+  runInNewContext(fabriquerScriptLecture(TITRE_RECOMMANDATION.source,'essai'),{document,window,URL});
   assert.equal(messages.length,1);
-  return {clicks,page:messages[0]};
+  assert.equal(document.body.innerHTML,avant);
+  return {clicks,brut:messages[0],page:JSON.parse(messages[0])};
 }
+const lu=page=>lireAnnonce([page.title,page.text].join('\n'));
 
-test('Leboncoin ouvre la description et les critères différés avant une seule lecture',()=>{
-  const {clicks,page}=deplier(
-    '<section><h2>Description</h2><button id="desc">Voir plus</button></section>'+
-    '<section><h2>Les informations clés</h2><button id="more"><span>Voir les 9 critères supplémentaires</span></button></section>'+
-    '<h2>Annonces similaires</h2><button id="other">Voir les 5 critères supplémentaires</button>'+suggestion,
-    (button,doc,w)=>{
-      const parent=button.parentElement;
-      button.remove();
-      parent.setAttribute('aria-busy','true');
-      w.setTimeout(()=>{
-        parent.removeAttribute('aria-busy');
-        parent.innerHTML+=button.id==='desc'?'<p>DPE : C</p><p>GES : B</p>':
-          '<dl><dt>Surface habitable</dt><dd>103 m²</dd><dt>Surface totale du terrain</dt><dd>724 m²</dd><dt>Nombre de pièces</dt><dd>5</dd></dl>';
-      },950);
-    });
-  assert.deepEqual(clicks,['desc','more']);
-  const a=lireAnnonce(page.text);
-  assert.deepEqual([a.terrain,a.habitable,a.dpe,a.ges,a.pieces],[724,103,'C','B',5]);
-  assert.equal(page.suggestionsIgnorees,true);
-  assert.equal(page.partial,false);
-});
-test('Leboncoin ignore contact, liens, galerie, formulaire et menus déjà ouverts',()=>{
-  const {clicks}=deplier('<button>Contacter</button><button>Voir tout</button><button>Voir le détail du prix</button>'+
-    '<section><h2>Photos</h2><button>Voir plus</button></section>'+
-    '<a href="/detail"><button>Voir tous les critères</button></a>'+
-    '<form><button>Voir les 8 critères supplémentaires</button></form>'+
-    '<button aria-expanded="true">Voir les 6 critères supplémentaires</button>'+
-    '<section class="similar"><button>Voir tous les critères</button></section>');
+test('Rubriques repliées : signalées, jamais ouvertes',()=>{
+  const {clicks,page}=relever('<h1>Maison 110 m²</h1><p>Terrain 705 m²</p><section><h2>Description</h2><button id="a">Voir plus</button></section><button id="b">Voir les 9 critères supplémentaires</button>');
   assert.deepEqual(clicks,[]);
+  assert.equal(page.replie,true);
+  assert.equal(page.partial,false);
+  assert.equal(lu(page).terrain,705);
 });
-test('Un échec de dépliage reste partiel et ne provoque pas de boucle',()=>{
-  const {clicks,page}=deplier('<p>Maison 110 m²</p><button id="a">Voir les 6 critères supplémentaires</button>');
-  assert.deepEqual(clicks,['a']);
-  assert.equal(page.partial,true);
+test('Rubrique ouverte par la personne, contact ou galerie : rien à signaler',()=>{
+  const {clicks,page}=relever('<h1>Maison 110 m²</h1><button>Contacter</button><section><h2>Photos</h2><button>Voir plus</button></section><button aria-expanded="true">Voir les 6 critères supplémentaires</button><dl><dt>Surface totale du terrain</dt><dd>724 m²</dd><dt>Nombre de pièces</dt><dd>5</dd></dl>');
+  assert.deepEqual(clicks,[]);
+  assert.equal(page.replie,false);
+  assert.deepEqual([lu(page).terrain,lu(page).pieces],[724,5]);
 });
-test('Une navigation pendant le chargement invalide la lecture',()=>{
-  const {clicks,page}=deplier('<button id="a">Voir tous les critères</button>',(_el,_doc,w)=>{w.location.href+='/autre';});
-  assert.deepEqual(clicks,['a']);
-  assert.ok(page.error);
-  assert.equal(page.text,undefined);
+test('Le descriptif, le vendeur et ses coordonnées ne sortent pas de la page',()=>{
+  const {brut,page}=relever('<h1>Maison familiale 5 pièces 120 m²</h1><p>Le Rheu (35650)</p><p>249 000 €</p>'+
+    '<p>Vendue par Camille Exemple</p><p>Tél. 06 12 34 56 78 ou camille@exemple.fr</p><p>Adresse du bien : 12 rue des Tilleuls 35650 Le Rheu</p>'+
+    '<section><h2>Description</h2><p>Coup de cœur assuré pour cette charmante demeure rénovée avec goût par ses propriétaires, au calme absolu, à deux pas de la boulangerie. Le salon traversant de 38 m² ouvre sur une cuisine de 14 m² baignée de lumière. Dehors, un jardin arboré vous attend sur une parcelle de 612 m² entièrement close. Diagnostic : DPE C, GES B. Une visite s’impose pour apprécier le charme de cette maison pleine de souvenirs heureux.</p></section>');
+  assert.doesNotMatch(brut,/Camille|06 12|exemple\.fr|Tilleuls|boulangerie|Coup de cœur|souvenirs|charme|38 m²|14 m²/);
+  const a=lu(page);
+  assert.deepEqual([a.type,a.terrain,a.habitable,a.pieces,a.prix,a.ville,a.dpe,a.ges],['maison',612,null,5,249000,'Le Rheu','C','B']);
+  // La surface du titre est proposée, jamais affirmée.
+  assert.equal(suggererHabitable(page.title,a)?.valeur,120);
+  assert.ok(page.text.length<160,page.text);
 });
-test('Aucune ouverture automatique sur une autre origine ou une recherche',()=>{
-  for(const url of ['https://leboncoin.fr.exemple.fr/ad/ventes_immobilieres/123','https://www.leboncoin.fr/recherche']) {
-    assert.deepEqual(deplier('<button>Voir les 7 critères supplémentaires</button>',null,url).clicks,[]);
+test('Le tri donne les mêmes chiffres que la lecture complète',()=>{
+  const phrases=['Maison de 1 250 m² au sol','Belle villa de 142,5 m² habitables sur un terrain clos et arboré de 1 250 m² proche de toutes les commodités du bourg et de ses écoles','Terrain : 486 m²','Surface du terrain (m²) : 1 034','Surface habitable','98 m²','Surface habitable (loi Boutin - hors autres surfaces) : 87,4 m²','Garage','Séjour de 32 m²','Classe énergie','D','A B C D E F G','GES : B','DPE / GES : E / F','Consommation : 219,1 kWh/m²/an','Consommation comprise entre 200 et 260 kWh/m²/an selon les usages déclarés par les occupants précédents','8 kg CO₂/m²/an','DPE réalisé le 02/10/2025','Date du DPE : 11/05/2023','Nombre de pièces','5','Maison 5 pièces','312 000 €','Prix : 1 250 000 € honoraires inclus à la charge de l’acquéreur, soit 4 % du prix de vente net vendeur','Rennes 35000','35650 Le Rheu','Localisation : Guémené-Penfao (44290)','Référence 35412','Parcelle cadastrée section AB numéro 104 pour une contenance de 4 ares 82 centiares','Emprise au sol de la maison : 74 m²','Terrain','Au calme, sans vis-à-vis','Voir le détail','Appartement T3 de 64 m²','Maison à rénover sur parcelle de 512 m² environ, idéale pour une famille qui cherche le calme de la campagne à quinze minutes de Rennes','Superficie totale du terrain : 2 310 m²','Une grande pièce de vie de 45 m² donnant sur une terrasse exposée plein sud, trois chambres, un bureau, une salle de bains et un garage de 20 m²','Taxe foncière : 980 €'];
+  const titres=['Maison 5 pièces 120 m²','Maison à vendre','Terrain 700 m²','Propriété de caractère','Villa récente'];
+  let graine=7; const alea=n=>(graine=(graine*48271)%2147483647)%n;
+  for(let i=0;i<1500;i++){
+    const lignes=Array.from({length:3+alea(9)},()=>phrases[alea(phrases.length)]), titre=titres[alea(titres.length)];
+    const {page}=relever('<h1>'+titre+'</h1>'+lignes.map(l=>'<p>'+l+'</p>').join(''));
+    const complet=lireAnnonce([titre,...lignes].join('\n'));
+    assert.deepEqual({...lu(page),adresse:null},{...complet,adresse:null},[titre,...lignes].join('\n')+'\n=====\n'+page.title+'\n'+page.text);
   }
 });
-test('Déplier le diagnostic sans refermer les autres rubriques',()=>{
-  const {page,clicks}=deplier('<button id="dpe" aria-expanded="false">Diagnostic énergétique</button><div hidden><img alt="Classe énergie f"><p>305 kWh/m²/an</p></div>',
-    (button,doc)=>{button.setAttribute('aria-expanded','true');doc.querySelector('div').removeAttribute('hidden');});
-  assert.deepEqual(clicks,['dpe']);
-  assert.equal(lireAnnonce(page.text).dpe,'F');
-  assert.equal(lireAnnonce(page.text).kwh,305);
-});
-test('Bouton retiré avant l’arrivée du descriptif dans un simple bloc',()=>{
-  const {clicks,page}=deplier('<div><h2>Description</h2><div><button id="suite">Voir plus</button></div></div>',
-    (button,doc,w)=>{
-      button.remove();
-      w.setTimeout(()=>{doc.querySelector('div').innerHTML+='<p>Terrain 705 m²</p>';},1400);
-    });
-  assert.deepEqual(clicks,['suite']);
-  assert.equal(lireAnnonce(page.text).terrain,705);
-  assert.equal(page.partial,false);
+test('Une page très longue ne laisse sortir qu’un volume limité',()=>{
+  const {page}=relever('<h1>Maison 110 m²</h1>'+Array.from({length:180},(_,i)=>'<p>Terrain possible numéro '+i+' de '+(400+i)+' m²</p>').join(''));
+  assert.ok(page.text.length<=5000);
+  assert.equal(page.partial,true);
 });

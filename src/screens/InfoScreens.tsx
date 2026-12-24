@@ -7,6 +7,7 @@ import Constants from 'expo-constants';
 import { useTheme } from '../ThemeProvider';
 import { Card, Lien, Note, Row, useUI } from '../components/ui';
 
+import { RegleUsage } from '../components/Annonce';
 import { AppearanceControl } from '../components/AppearanceControl';
 
 const SOURCES: [string, string, string][] = [
@@ -59,6 +60,10 @@ export function MoreScreen({ alertesNouvelles, onAlertes, onEstimation, onPresen
         Données publiques et photographies selon les licences des fournisseurs. Les informations affichées sont indicatives et ne remplacent pas les documents
         officiels (certificat d’urbanisme, état des risques, acte notarié).
       </Note>
+      <Card style={{ gap: 6 }}>
+        <Text style={ui.h2}>Recherche par annonce</Text>
+        <RegleUsage />
+      </Card>
       <Card style={{ gap: 6 }}>
         <Text style={ui.h2}>Confidentialité</Text>
         <Text style={ui.sub}>

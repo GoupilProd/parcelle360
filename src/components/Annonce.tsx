@@ -80,6 +80,17 @@ export function Pli({ titre, children, ouvert = false }: { titre: string; childr
   );
 }
 
+// Une seule rédaction de la règle, reprise dans l'onglet Annonce et dans « Plus ».
+export function RegleUsage() {
+  const ui = useUI();
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={ui.sub}>Respectez les conditions du site où l’annonce est publiée. L’appli lit une annonce à la fois, quand vous le demandez, et n’en garde que les chiffres utiles et la ville.</Text>
+      <Text style={ui.sub}>Le résultat est une piste, pas une adresse certaine. Ne vous en servez pas pour démarcher ou déranger les occupants : pour visiter, passez par le vendeur ou l’agence.</Text>
+    </View>
+  );
+}
+
 // Plan de principe affiché avant la recherche : le terrain est encore inconnu.
 export function PlanInconnu({ width }: { width: number }) {
   const { colors: c } = useTheme();

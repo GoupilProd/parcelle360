@@ -25,7 +25,7 @@ cadastre, bâti, zonage du PLU, risques, diagnostics énergétiques, et estimer 
 - **Rapport PDF** de la parcelle, à enregistrer ou envoyer depuis le menu de partage.
 - **Bâtiments en 3D** (bouton « 3D » de la carte) : hauteurs BD TOPO, couleur selon l'usage, carte inclinée.
 - **Comparateur** : jusqu'à 3 parcelles côte à côte (Favoris → Comparer, ou depuis la fiche).
-- **Retrouver la parcelle d'une annonce** (onglet Annonce, au centre) : on colle le texte d'une annonce (Leboncoin…), l'appli lit la commune et les surfaces et cherche les parcelles du cadastre qui correspondent (surface du terrain, puis bâti comparé à la surface habitable). On peut aussi partager l'annonce depuis l'appli Leboncoin (Partager → Parcelle360) ou coller son lien : elle s'ouvre dans une fenêtre de navigation intégrée, et le bouton « Utiliser cette annonce » lit la page affichée (une seule page, à la demande, jamais en arrière-plan).
+- **Retrouver la parcelle d'une annonce** (onglet Annonce, au centre) : on colle le texte d'une annonce (Leboncoin…), l'appli lit la commune et les surfaces et cherche les parcelles du cadastre qui correspondent (surface du terrain, puis bâti comparé à la surface habitable). On peut aussi partager l'annonce depuis l'appli Leboncoin (Partager → Parcelle360) ou coller son lien : elle s'ouvre dans une fenêtre de navigation intégrée, et le bouton « Relever les chiffres » ne garde que les chiffres utiles et la ville (une seule page, à la demande, jamais en arrière-plan). Le tri se fait dans la page : ni le descriptif, ni les photos, ni le vendeur n'en sortent, aucune rubrique n'est dépliée à la place de la personne, et ce contenu n’est envoyé nulle part.
 
 ## Sources de données (gratuites, sans clé, Licence Ouverte 2.0)
 

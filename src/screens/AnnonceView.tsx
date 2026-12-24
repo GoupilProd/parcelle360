@@ -12,7 +12,7 @@ import { AssistantError, extraitsIA, verifierAdressePubliee } from "../api/assis
 import type { Place } from "../api/geocode";
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { GrandChamp, PlanInconnu, Pli, Regle } from '../components/Annonce';
+import { GrandChamp, PlanInconnu, Pli, Regle, RegleUsage } from '../components/Annonce';
 import { IconBack } from '../components/icons';
 import { useRetour } from '../state/retour';
 import { chiffres } from '../theme';
@@ -158,10 +158,11 @@ export function AnnonceView({
   const [ignoreSurface, setIgnoreSurface] = useState(false);
   const proposition = useMemo(() => {
     if (!lu || type !== "maison" || ignoreSurface || habitable.trim()) return null;
+    if (luDepuis) return lu.habitablePossible ? { valeur: lu.habitablePossible, extrait: null } : null;
     const suggestion = suggererHabitable(isolerTexteAnnonce(texte).texte, lu);
     if (suggestion && suggestion.valeur === Number(terrain.replace(",", "."))) return null;
     return suggestion;
-  }, [lu, type, ignoreSurface, habitable, texte, terrain]);
+  }, [lu, type, ignoreSurface, habitable, texte, terrain, luDepuis]);
 
   const changerTexte = (value: string) => {
     version.current++;
@@ -427,7 +428,8 @@ export function AnnonceView({
               // adresse illisible
             }
             setBrowserUrl(null);
-            changerTexte(a.texte);
+            // Le champ garde le lien, jamais le texte de l’annonce.
+            changerTexte(a.pageUrl || browserUrl);
             setSourceUrl(a.pageUrl || browserUrl);
             setLectureNote([a.suggestionsIgnorees ? "Les annonces suggérées ont été écartées." : null, a.partial ? "Lecture partielle : vérifiez et complétez les champs manquants." : null].filter(Boolean).join(" ") || null);
             appliquer(a, null, host);
@@ -467,7 +469,7 @@ export function AnnonceView({
             accessibilityLabel="Lien ou texte de l’annonce"
           />
         </View>
-        {lien && <Button title="Ouvrir l’annonce et la lire" onPress={() => setBrowserUrl(lien)} />}
+        {lien && <Button title="Ouvrir l’annonce" onPress={() => setBrowserUrl(lien)} />}
         {!lienSeul && <Button title="Lire les informations" variant={lien ? "secondary" : "primary"} disabled={texte.trim().length < 5} onPress={lire} />}
         <Button title="Voir un exemple" variant="secondary" onPress={onExemple} />
         {lectureNote && <Note>{lectureNote}</Note>}
@@ -477,10 +479,13 @@ export function AnnonceView({
           </Svg>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 17, fontWeight: "700", color: colors.text }}>Plus rapide depuis Leboncoin</Text>
-            <Text style={ui.sub}>Touchez Partager, puis Le Pisteur. L’annonce s’ouvre ici directement.</Text>
+            <Text style={ui.sub}>Touchez Partager, puis Le Pisteur. L’annonce s’ouvre ici et vous relevez ses chiffres.</Text>
           </View>
         </View>
         <Button title={lu ? "Revenir aux informations lues" : "Remplir à la main"} variant="secondary" onPress={() => setEtape("verifier")} />
+        <Pli titre="Bien utiliser cette recherche">
+          <RegleUsage />
+        </Pli>
       </View>
       {navigateur}
     </ScrollView>
@@ -502,7 +507,7 @@ export function AnnonceView({
         {lectureNote && <Note>{lectureNote}</Note>}
         {luDepuis && (
           <Note>
-            Informations lues sur {luDepuis}. Vérifiez-les ci-dessous.
+            Chiffres relevés sur {luDepuis}. Vérifiez-les avant de chercher.
           </Note>
         )}
         {lu && !terrain && type !== "appartement" && (
@@ -574,8 +579,8 @@ export function AnnonceView({
         {type === "maison" && <>
           {proposition && <View style={{gap:8}}>
             <Text style={ui.h2}>Surface habitable possible · {proposition.valeur.toLocaleString("fr-FR")} m²</Text>
-            <Text style={ui.sub}>Le modèle a repéré cet extrait. Vérifiez qu’il concerne bien le logement.</Text>
-            <Text selectable style={styles.label}>« {proposition.extrait} »</Text>
+            <Text style={ui.sub}>{proposition.extrait ? "Le modèle a repéré cet extrait. Vérifiez qu’il concerne bien le logement." : "Ce chiffre vient du titre de l’annonce. Vérifiez qu’il concerne bien le logement."}</Text>
+            {proposition.extrait && <Text selectable style={styles.label}>« {proposition.extrait} »</Text>}
             <Button title="Utiliser cette surface" onPress={() => {
               setHabitable(String(proposition.valeur));
               setIgnoreSurface(true);
@@ -705,7 +710,7 @@ export function AnnonceView({
           ))}
             <Note>Le prix et les pièces restent des repères pour votre comparaison. Ils ne changent pas le classement.</Note>
           </Pli>}
-          {lu && <Pli titre="Ce qui a été lu dans l’annonce">
+          {lu && !luDepuis && <Pli titre="Ce qui a été lu dans l’annonce">
             <Button title={sources ? "Masquer les extraits" : "Vérifier les extraits de l’annonce"} variant="secondary" onPress={() => setSources(!sources)} />
             {sources && <Text selectable style={ui.sub}>{texte.split(/\n/).filter(l => /m²|m2|DPE|GES|énergie|climat|kwh|co₂|co2|diagnostic|€|pièces|\d{5}/i.test(l)).join("\n") || texte}</Text>}
           </Pli>}

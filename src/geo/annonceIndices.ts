@@ -18,7 +18,7 @@ export type Annonce = {
   dateDpe?: string | null; // AAAA-MM-JJ
   emprise?: number | null; // emprise du bâtiment principal, jamais la surface de plancher
   conflitsDpe?: string[];
-
+  habitablePossible?: number | null; // lue dans le titre, à confirmer par la personne
 };
 
 const nombre = (s: string) => Number(s.replace(/[\s\u00a0\u202f]/g, '').replace(/\.(?=\d{3}(?:\D|$))/g, '').replace(',', '.'));

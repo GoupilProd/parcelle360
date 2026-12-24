@@ -1,5 +1,5 @@
 // Fenêtre de navigation intégrée : la personne consulte l'annonce elle-même, puis touche
-// « Utiliser cette annonce » pour que l'appli lise la page affichée.
+// « Relever les chiffres ». L'appli ne garde que les chiffres utiles et la ville.
 import { useEffect, useRef, useState, type ComponentType, type Ref } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from './Texte';
@@ -35,7 +35,6 @@ export function AnnonceBrowser({ url, onClose, onRead }: Props) {
     }
   })();
 
-  const leboncoin = /^(?:m\.)?leboncoin\.fr$/i.test(host);
   const [preview, setPreview] = useState<AnnonceLue | null>(null);
   const currentRef = useRef(url);
   const pending = useRef<{ id: string; url: string } | null>(null);
@@ -65,7 +64,7 @@ export function AnnonceBrowser({ url, onClose, onRead }: Props) {
     web.current?.injectJavaScript(scriptLecture(id));
     timeout.current = setTimeout(() => {
       clearPending();
-      setError("La lecture n’a pas abouti. Réessayez ou copiez uniquement le descriptif du bien.");
+      setError("La lecture n’a pas abouti. Réessayez, ou remplissez les chiffres à la main.");
     }, 8000);
   };
 
@@ -78,20 +77,20 @@ export function AnnonceBrowser({ url, onClose, onRead }: Props) {
     try {
       if (!page.pageUrl || keyURL(page.pageUrl) !== pending.current.url || keyURL(currentRef.current) !== pending.current.url) {
         clearPending();
-        setError("La page a changé pendant la lecture. Relisez la nouvelle annonce.");
+        setError("La page a changé pendant la lecture. Relevez les chiffres de la nouvelle annonce.");
         return;
       }
       clearPending();
       if (page.error) throw new Error('Lecture impossible');
       const a = interpreterPage(page);
-      if (!a.terrain && !a.habitable && !a.ville && !a.prix && !a.pieces && !a.surfacesTerrain?.length && !a.surfacesHabitables?.length) {
-        setError("Aucun critère fiable trouvé. Ouvrez la fiche du bien ou copiez seulement son descriptif.");
+      if (!a.terrain && !a.habitable && !a.ville && !a.prix && !a.pieces && !a.surfacesTerrain?.length && !a.surfacesHabitables?.length && !a.habitablePossible) {
+        setError("Aucun chiffre utile trouvé. Ouvrez la fiche du bien, ou remplissez à la main.");
         return;
       }
       setPreview(a);
     } catch {
       clearPending();
-      setError("Impossible d’isoler la fiche du bien. Copiez uniquement son descriptif.");
+      setError("Impossible d’isoler la fiche du bien. Remplissez les chiffres à la main.");
     }
   };
 
@@ -138,12 +137,13 @@ export function AnnonceBrowser({ url, onClose, onRead }: Props) {
           {preview ? (
             <>
               <ScrollView style={{ maxHeight: 220 }} keyboardShouldPersistTaps="handled">
-                <Text style={styles.host}>Vérifiez les informations détectées</Text>
+                <Text style={styles.host}>Vérifiez les chiffres relevés</Text>
                 {preview.suggestionsIgnorees && <Text style={styles.small}>Les annonces suggérées ont été écartées.</Text>}
+                {preview.replie && <Text style={styles.astuce}>Des détails sont encore repliés. Ouvrez « Voir plus » dans l’annonce, puis relevez à nouveau.</Text>}
                 {preview.partial && <Text style={styles.error}>Lecture partielle : complétez les informations manquantes.</Text>}
                 {[
                   ['Terrain', surface(preview.terrain, preview.surfacesTerrain)],
-                  ['Habitable', surface(preview.habitable, preview.surfacesHabitables)],
+                  ['Habitable', preview.habitablePossible ? preview.habitablePossible.toLocaleString('fr-FR') + ' m² à confirmer' : surface(preview.habitable, preview.surfacesHabitables)],
                   ['Commune', [preview.ville, preview.codePostal].filter(Boolean).join(' ') || 'Non trouvée'],
                   ['Prix', preview.prix ? preview.prix.toLocaleString('fr-FR') + ' €' : 'Non trouvé'],
                   ['Pièces', preview.pieces?.toString() || 'Non trouvé'],
@@ -159,12 +159,12 @@ export function AnnonceBrowser({ url, onClose, onRead }: Props) {
                 ))}
               </ScrollView>
               <Button title="Utiliser ces informations" onPress={() => onRead(preview)} />
-              <Button title="Relire la page" variant="secondary" disabled={loading} onPress={startRead} />
+              <Button title="Relever à nouveau" variant="secondary" disabled={loading} onPress={startRead} />
             </>
           ) : (
             <>
-              <Button title={reading ? (leboncoin ? 'Ouverture et lecture des rubriques…' : 'Lecture de la fiche…') : 'Lire cette annonce'} disabled={reading || loading} onPress={startRead} />
-              <Text style={styles.small}>{leboncoin ? 'Les rubriques reconnues seront dépliées. Vérifiez ensuite les informations détectées.' : 'Seul le descriptif du bien affiché est lu. Vous vérifiez les critères avant la recherche.'}</Text>
+              <Button title={reading ? 'Relevé en cours…' : 'Relever les chiffres'} disabled={reading || loading} onPress={startRead} />
+              <Text style={styles.small}>Ouvrez d’abord les « Voir plus » utiles. L’appli garde seulement les chiffres et la ville, ni le texte ni les photos.</Text>
             </>
           )}
         </View>
@@ -182,5 +182,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   field: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingVertical: 5, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   value: { flexShrink: 1, fontSize: 15, fontWeight: '600', color: colors.text, textAlign: 'right' },
   error: { fontSize: 15, color: colors.danger },
+  astuce: { fontSize: 15, lineHeight: 21, color: colors.text, paddingVertical: 6 },
   small: { fontSize: 15, color: colors.textMuted, textAlign: 'center' },
 });

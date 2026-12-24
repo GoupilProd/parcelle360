@@ -1,5 +1,7 @@
 // Script de lecture local exécuté une seule fois après le clic de l'utilisateur.
 // On n'utilise jamais document.body.innerText, même en secours.
+// Aucun clic, aucune rubrique dépliée : on lit ce que la personne a elle-même affiché.
+// Seuls le titre et des fragments chiffrés sortent de la page, jamais le descriptif, le vendeur ou les photos.
 // La chaîne JS est délibérément autonome : pas de Function.toString (Hermes Release).
 export function fabriquerScriptLecture(motifRecommandation: string, requestId: string): string {
   return String.raw`
@@ -16,6 +18,78 @@ export function fabriquerScriptLecture(motifRecommandation: string, requestId: s
   }
   function plain(s) {
     return String(s || '').replace(/[\s\u00a0\u202f]+/g, ' ').trim();
+  }
+  // Tri fait dans la page : [motif, caractères gardés avant, après]. Une surface n'est gardée
+  // que collée à son nom (terrain, habitable, maison…) : pas celle du salon ni la phrase autour.
+  var NOM = '(?:surface|superficie|terrain|parcelle|habitable|maison|villa|pavillon|appartement|studio|emprise)';
+  var LIEN = "(?:[\\s:(),'’–-]+(?:de|du|des|la|le|l|un|une|d|environ|au|sol|clos|arboré|constructible|et|totale?|habitables?|terrain|parcelle|logement|maison|bâtiment|bâtie|loi|boutin|hors|autres|surfaces?|m[²2]|\\d{1,2}\\s+pi[eè]ces?)(?![a-zà-ÿ]))*[\\s:(),'’–-]*";
+  var SURF = '\\d[\\d .,]*\\s*(?:m²|m2(?![a-z0-9])|mètres? carrés)';
+  var SUITE = "\\s*(?:habitables?|utiles?|au sol|(?:de |d['’]une? )?(?:terrain|parcelle|garage|terrasse|jardin|dépendances?|plancher))(?![a-zà-ÿ])";
+  var DATE = '\\d{1,4}[/.-]\\d{1,2}[/.-]\\d{1,4}';
+  var UTILES = [
+    [new RegExp('(?:[.·]\\s*)?' + NOM + LIEN + SURF + '(?:' + SUITE + ')?', 'gi'), 0, 0],
+    [new RegExp(SURF + SUITE, 'gi'), 0, 0],
+    [/\d[\d .,]*\s*(?:kwh|kg)/gi, 24, 22],
+    [/(?:DPE|GES|classe (?:énergie|energie|énergétique|energetique|climat)|étiquette (?:énergie|energie|énergétique|energetique|climat)|diagnostic de performance énergétique|émissions? de gaz à effet de serre)(?![a-zà-ÿ])/gi, 6, 14],
+    [new RegExp('(?:date d|DPE|diagnostic)[^!?;]{0,75}?' + DATE, 'gi'), 0, 0],
+    [/\d{1,2}\s*pi[eè]ces?/gi, 0, 0],
+    [/nombre de pi[eè]ces/gi, 0, 6],
+    [/\d[\d .]*\s*€/g, 2, 0],
+    [/(?:maison(?:nette)?|villa|pavillon|long[eè]re|fermette|appartement|studio|t[1-6]|terrain à bâtir)(?![a-zà-ÿ0-9])/gi, 0, 0],
+    [/^terrain(?![a-zà-ÿ])/gi, 0, 0]
+  ];
+  // Contenance d'acte (« 4 ares 82 centiares ») : le nom peut être plus loin, on ne garde que lui et la valeur.
+  var ARES = /(?:\d{1,4}\s*(?:hectares?|ha)\s*)?\d{1,4}\s*(?:ares?|a)\s*(?:et\s+)?\d{1,2}\s*(?:centiares?|ca)(?![a-zà-ÿ])/gi;
+  // Libellé seul, lettre d'étiquette, petit nombre ou « Ville 35000 » : la valeur et son nom sont parfois sur deux lignes.
+  var LIBELLE = /^(?:surface|superficie|terrain|parcelle|habitable|emprise|dpe|ges|classe|étiquette|diagnostic|date d|nombre de pi|pièces|prix)(?![a-zà-ÿ])[^.!?]{0,45}$/i;
+  var VALEUR = /^(?:[A-G](?:\s+[A-G])*|\d[\d .,]{0,8}(?:\s*m[²2])?)$/i;
+  var LIEU = /^(?:(?:ville|commune|localisation)\s*:\s*)?(?:[a-zà-ÿœ][a-zà-ÿœ'’ -]{1,60}\s*\(?\d{5}\)?|\d{5}\s+[a-zà-ÿœ][a-zà-ÿœ'’ -]{1,60})$/i;
+  function fragments(ligne) {
+    var zones = [], n = ligne.length;
+    UTILES.forEach(function (u) {
+      var m;
+      u[0].lastIndex = 0;
+      while ((m = u[0].exec(ligne))) {
+        var fin = m.index + m[0].length, s = Math.max(0, m.index - u[1]), e = Math.min(n, fin + u[2]);
+        // Début de mot seulement : « villages » n'est pas « GES ».
+        if (/[a-zà-ÿ]/i.test(ligne.charAt(m.index - 1)) && /^[a-zà-ÿ]/i.test(m[0])) continue;
+        // Ne jamais couper un mot ni un nombre : « 1 250 m² » ne doit pas devenir « 250 m² ».
+        while (s > 0 && !(/\s/.test(ligne.charAt(s - 1)) && !/[\d.,]\s*$/.test(ligne.slice(0, s)))) s--;
+        while (e < n && !(/\s/.test(ligne.charAt(e)) && !/^\s*(?:[\d€.,/:|]|m[²2]|[A-G](?![a-zà-ÿ]))/.test(ligne.slice(e)))) e++;
+        zones.push([s, e]);
+      }
+    });
+    zones.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    var out = [];
+    zones.forEach(function (z) {
+      var d = out[out.length - 1];
+      if (d && z[0] <= d[1]) d[1] = Math.max(d[1], z[1]); else out.push(z.slice());
+    });
+    var actes = [], c;
+    ARES.lastIndex = 0;
+    while ((c = ARES.exec(ligne))) {
+      if (/\b(?:terrain|parcelle|cadastr[ée]|contenance)/i.test(ligne.slice(Math.max(0, c.index - 150), c.index))) actes.push('… terrain … ' + c[0]);
+    }
+    return actes.concat(out.map(function (z) { return (z[0] > 0 ? '… ' : '') + ligne.slice(z[0], z[1]).trim() + (z[1] < n ? ' …' : ''); }));
+  }
+  function utiles(lignes) {
+    var out = [], vus = {};
+    lignes.forEach(function (brute) {
+      var ligne = plain(brute.replace(/(?:(?:\+33|0033)\s*|0)[1-9](?:[ .-]?\d{2}){4}(?!\d)/g, ' … ').replace(/\S+@\S+|https?:\/\/\S+/gi, ' … '));
+      var f = LIBELLE.test(ligne) || VALEUR.test(ligne) || LIEU.test(ligne) ? [ligne] : fragments(ligne);
+      f = f.filter(function (v) {
+        // Un simple mot (« maison ») sert à connaître le type de bien : une fois suffit.
+        if (/\d/.test(v) || !/^… /.test(v)) return true;
+        if (vus[v]) return false;
+        vus[v] = true;
+        return true;
+      });
+      // La marque garde l'écart : un libellé ne doit pas se coller à une valeur plus lointaine.
+      if (!f.length) f = ['…'];
+      f.forEach(function (v) { if (v !== '…' || (out.length && out[out.length - 1] !== '…')) out.push(v); });
+    });
+    while (out.length && out[out.length - 1] === '…') out.pop();
+    return out.join('\n');
   }
   function recoTitle(s) {
     var v = clean(s);
@@ -66,7 +140,6 @@ export function fabriquerScriptLecture(motifRecommandation: string, requestId: s
   }
   var initialUrl = window.location.href;
   var lbc = /^https:\/\/(?:(?:www|m)\.)?leboncoin\.fr\/ad\/(?:ventes_immobilieres|locations|colocations|bureaux_commerces|terrains)\/\d+(?:[/?#]|$)/i.test(initialUrl);
-  var incomplete = false, opened = new Set(), deadline = Date.now() + 5800, previousTitle = '';
   function sectionName(value) {
     var name = clean(value);
     if (/^(?:la )?description(?: du bien| de l annonce)?$/.test(name)) return 'description';
@@ -74,7 +147,7 @@ export function fabriquerScriptLecture(motifRecommandation: string, requestId: s
     if (/^(?:les )?(?:diagnostics? (?:de performance )?energetiques?|performance energetique|classe energie|dpe|dpe et ges|energie et climat|bilan energetique|diagnostics?)$/.test(name)) return 'energie';
     return '';
   }
-  // Aucun lien, contrôle de formulaire, contact ou commande de galerie.
+  // Repérer une rubrique encore repliée, pour le signaler. Elle n'est jamais ouverte à la place de la personne.
   function disclosure(el, section) {
     if (!/^(BUTTON|SUMMARY)$/.test(el.tagName) && el.getAttribute('role') !== 'button') return '';
     if (el.closest('a,form,nav,aside,footer,dialog,[role="dialog"],[role="menu"],[aria-hidden="true"]') ||
@@ -115,8 +188,6 @@ export function fabriquerScriptLecture(motifRecommandation: string, requestId: s
     }
     var heading = hs[0];
     var title = plain(heading.innerText || heading.textContent).slice(0, 350);
-    if (previousTitle && previousTitle !== title) { send({error:'Annonce modifiée.'}); return; }
-    previousTitle = title;
     var root = heading.closest('article,[itemtype*="RealEstateListing"],[data-qa-id="adview"],[data-testid="listing-detail"]')
       || heading.closest('main,[role="main"]');
     if (!root || root === document.body || root === document.documentElement) {
@@ -137,7 +208,7 @@ export function fabriquerScriptLecture(motifRecommandation: string, requestId: s
       // Ne pas supprimer l'article principal ou un ancêtre du titre.
       otherCards.add(card && card !== root && !card.contains(heading) ? card : a);
     });
-    var section = '', controls = [], unresolved = false;
+    var section = '', replie = false;
     var started = false, stopped = false, ignored = false, partial = false, visited = 0, size = 0, chunks = [];
     function add(v) {
       if (!v || stopped) return;
@@ -171,11 +242,7 @@ export function fabriquerScriptLecture(motifRecommandation: string, requestId: s
         }
       }
       if (lbc && started) {
-        var kind = disclosure(el, section);
-        if (kind) {
-          if (opened.has(kind)) unresolved = true;
-          else controls.push({el:el,kind:kind});
-        }
+        if (disclosure(el, section)) replie = true;
       }
       if (started && !/^(?:FORM|NAV|ASIDE|FOOTER|SCRIPT|STYLE)$/i.test(el.tagName)) {
         // Les graphiques DPE/GES ont parfois une alternative textuelle ou une valeur sélectionnée.
@@ -234,41 +301,15 @@ export function fabriquerScriptLecture(motifRecommandation: string, requestId: s
       } catch (e) { /* La lecture du texte visible reste disponible. */ }
     });
     walk(root);
-    if (controls.length && Date.now() < deadline) {
-      // Un seul clic par rubrique. Relire le DOM après chaque rendu React.
-      var control = controls[0], button = control.el;
-      opened.add(control.kind);
-      var before = root.textContent;
-      var originalLength = plain(before).length - plain(button.textContent).length;
-      var panelId = button.getAttribute('aria-controls');
-      var start = Date.now(), changed = false, stable = start;
-      button.click();
-      function waitForContent() {
-        try {
-          if (window.location.href !== initialUrl) { send({error:'Annonce modifiée.'}); return; }
-          var now = Date.now(), current = root.textContent;
-          if (current !== before) { before = current; changed = true; stable = now; }
-          var busy = root.querySelector('[aria-busy="true"]');
-          var panel = panelId && document.getElementById(panelId);
-          var missing = panelId && (!panel || !visible(panel) || !plain(panel.textContent));
-          var waiting = !changed || busy || missing || plain(current).length <= originalLength;
-          if (now < deadline && now-start < 1800 &&
-              (waiting || now-start < 850 || now-stable < 300)) {
-            window.setTimeout(waitForContent,120);
-            return;
-          }
-          if (busy || missing || (waiting && button.getAttribute('aria-expanded') !== 'true' && !button.closest('details[open]'))) incomplete = true;
-          read();
-        } catch (e) { send({error:'Lecture interrompue.'}); }
-      }
-      window.setTimeout(waitForContent,120);
-      return;
-    }
-    if (incomplete || unresolved || controls.length) partial = true;
     var extra = Array.from(new Set(fields)).join('\n');
     if (extra && size + extra.length < 9998) chunks.push('\n'+extra);
-    var text = chunks.join('').split('\n').map(plain).filter(Boolean).join('\n');
-    send({title:title,text:text,scope:'main',partial:partial || !text,suggestionsIgnorees:ignored});
+    var lignes = chunks.join('').split('\n').map(plain).filter(Boolean);
+    // Un titre d'annonces annexes échappé à la structure du DOM coupe aussi la lecture.
+    var fin = lignes.findIndex(recoTitle);
+    if (fin >= 0) { lignes = lignes.slice(0, fin); ignored = true; }
+    var text = utiles(lignes);
+    if (text.length > 5000) { text = text.slice(0, text.lastIndexOf('\n', 5000)); partial = true; }
+    send({title:title,text:text,scope:'main',partial:partial || !text,replie:replie,suggestionsIgnorees:ignored});
   } catch (e) {
     send({error:'La structure de cette page n’a pas pu être lue. Copiez seulement le texte du bien.'});
   }
