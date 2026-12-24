@@ -14,7 +14,7 @@ import { useTheme } from '../ThemeProvider';
 
 const KEY = 'parcelle360:accueil:v1';
 
-/** Présentation à montrer ? `null` : pas encore lu. En cas d'échec de lecture, on ouvre l'appli directement. */
+/** Présentation à montrer ? `null` : pas encore lu. En cas d'échec de lecture, on ouvre l'appli directement. */
 export function useAccueil() {
   const [visible, setVisible] = useState<boolean | null>(null);
   useEffect(() => {
@@ -63,7 +63,7 @@ export function Accueil({ onFin, onAnnonce }: Props) {
         </Pressable>}
       </View>
       <View accessible accessibilityLabel={`Étape ${etape + 1} sur 3`} style={{ flexDirection: 'row', gap: 6, paddingHorizontal: 18 }}>
-        {[0, 1, 2].map((i) => <View key={i} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i <= etape ? c.primary : c.border }} />)}
+        {[0, 1, 2].map((i) => <View key={i} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i <= etape ? c.primary : c.border }} />)}
       </View>
       <ScrollView ref={defile} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', padding: 18, paddingBottom: 24 }}>
         <View style={{ width: largeur, gap: 14 }}>
@@ -73,7 +73,7 @@ export function Accueil({ onFin, onAnnonce }: Props) {
         </View>
       </ScrollView>
       <View style={{ alignSelf: 'center', width: largeur, gap: 10, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 8) + 12 }}>
-        {etape === 0 && <Button title={trouve ? 'Continuer' : 'Donner ma langue au chat'} variant={trouve ? 'primary' : 'secondary'} onPress={() => (trouve ? aller(1) : setTrouve(true))} />}
+        {etape === 0 && <Button title={trouve ? 'Continuer' : 'Donner ma langue au chat'} variant={trouve ? 'primary' : 'secondary'} onPress={() => (trouve ? aller(1) : setTrouve(true))} />}
         {etape === 1 && <Button title="Continuer" onPress={() => aller(2)} />}
         {etape === 2 && <>
           <Button title="Coller une annonce" onPress={onAnnonce} />
@@ -115,7 +115,7 @@ function Enquete({ largeur, reduit, trouve, onTrouve }: { largeur: number; redui
   const [dernier, setDernier] = useState<number | null>(null);
   const [place] = useState(() => new Animated.ValueXY(milieu(-1, k)));
   const [saut] = useState(() => new Animated.Value(0));
-  const ici = trouve ? CIBLE : dernier;
+  const ici = trouve ? CIBLE : dernier;
 
   useEffect(() => {
     if (ici === null) return;
@@ -139,9 +139,9 @@ function Enquete({ largeur, reduit, trouve, onTrouve }: { largeur: number; redui
     setVus((v) => (v.includes(i) ? v : [...v, i]));
     if (i === CIBLE) onTrouve();
   };
-  const lot = dernier === null ? null : LOTS[dernier];
-  const reponse = trouve ? '480 m², c’est lui ! Dans l’appli, il restera à vérifier avec les photos.'
-    : lot ? `${lot.m2} m², ${lot.m2 > 480 ? 'trop grand' : 'trop petit'}. Essayez-en un autre.`
+  const lot = dernier === null ? null : LOTS[dernier];
+  const reponse = trouve ? '480 m², c’est lui ! Dans l’appli, il restera à vérifier avec les photos.'
+    : lot ? `${lot.m2} m², ${lot.m2 > 480 ? 'trop grand' : 'trop petit'}. Essayez-en un autre.`
       : 'Touchez les terrains pour lire leur surface.';
 
   return <>
@@ -156,11 +156,11 @@ function Enquete({ largeur, reduit, trouve, onTrouve }: { largeur: number; redui
           const bon = trouve && i === CIBLE;
           const ouvert = bon || vus.includes(i);
           return <Pressable key={l.m2} onPress={() => toucher(i)} disabled={trouve} accessibilityRole="button"
-            accessibilityLabel={ouvert ? `Terrain ${i + 1}, ${l.m2} m²` : `Terrain ${i + 1}, surface à découvrir`}
-            style={({ pressed }) => ({ position: 'absolute', left: l.x * k, top: l.y * k, width: l.l * k + 1.5, height: l.h * k + 1.5, zIndex: bon ? 2 : 0,
-              backgroundColor: bon ? c.selectionFill : c.greenSoft, borderWidth: bon ? 5 : 1.5, borderColor: c.borderStrong, opacity: pressed ? 0.7 : ouvert && !bon ? 0.62 : 1 })}>
+            accessibilityLabel={ouvert ? `Terrain ${i + 1}, ${l.m2} m²` : `Terrain ${i + 1}, surface à découvrir`}
+            style={({ pressed }) => ({ position: 'absolute', left: l.x * k, top: l.y * k, width: l.l * k + 1.5, height: l.h * k + 1.5, zIndex: bon ? 2 : 0,
+              backgroundColor: bon ? c.selectionFill : c.greenSoft, borderWidth: bon ? 5 : 1.5, borderColor: c.borderStrong, opacity: pressed ? 0.7 : ouvert && !bon ? 0.62 : 1 })}>
             <View style={{ position: 'absolute', left: l.maison[0] * k, top: l.maison[1] * k, width: l.maison[2] * k, height: l.maison[3] * k, backgroundColor: c.built, borderWidth: 1.5, borderColor: c.builtLine }} />
-            {ouvert && <Text maxFontSizeMultiplier={1.1} style={{ position: 'absolute', left: 6, right: 4, ...(l.y ? { bottom: 3 } : { top: 3 }), fontFamily: chiffres, fontWeight: '800', fontSize: bon ? 30 : 23, lineHeight: bon ? 34 : 27, color: c.text }}>{l.m2} m²</Text>}
+            {ouvert && <Text maxFontSizeMultiplier={1.1} style={{ position: 'absolute', left: 5, right: 0, ...(l.y ? { bottom: 3 } : { top: 3 }), fontFamily: chiffres, fontWeight: '800', fontSize: (bon ? 30 : 23) * Math.min(1, k), lineHeight: bon ? 34 : 27, color: c.text }}>{`${l.m2}\u00a0m²`}</Text>}
           </Pressable>;
         })}
         <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -RENARD / 2, top: -RENARD * 1.12, zIndex: 3, transform: [...place.getTranslateTransform(), { translateY: saut }, { rotate: '4deg' }] }}>
@@ -203,7 +203,7 @@ function Terrain({ taille, reduit }: { taille: number; reduit: boolean }) {
   const r = taille * 0.17;
   return <>
     <View accessible accessibilityRole="image" accessibilityLabel="Une maison rose sur son terrain vert, avec en jaune la partie encore possible" style={{ alignSelf: 'center', width: taille, height: taille * 0.95 }}>
-      {couches.map((faces, i) => <Animated.View key={i} style={[{ position: 'absolute', left: 0, top: 0 }, chute(poses[i], i ? 70 : 24)]}>
+      {couches.map((faces, i) => <Animated.View key={i} style={[{ position: 'absolute', left: 0, top: 0 }, chute(poses[i], i ? 70 : 24)]}>
         <Svg width={taille} height={taille * 0.95} viewBox="0 -4 100 95">{faces.map((x) => <Path key={x.d} d={x.d} fill={x.f} stroke={c.text} strokeWidth={1.6} strokeLinejoin="round" />)}</Svg>
       </Animated.View>)}
       <Animated.View style={[{ position: 'absolute', left: taille * 0.545 - r / 2, top: taille * 0.25 - r * 1.12 }, chute(poses[3], 90)]}><Renard taille={r} contour={c.text} /></Animated.View>
@@ -252,8 +252,8 @@ function Verifier({ reduit }: { reduit: boolean }) {
     </View>
     <Textes titre="Vérifiez avant d’acheter">Je rassemble ce qui est public :</Textes>
     <View>
-      {POINTS.map(([titre, detail, d], i) => <View key={titre} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: c.border }}>
-        <Svg width={32} height={32} viewBox="0 0 24 24" fill="none" stroke={i ? c.text : c.blue} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" accessible={false}><Path d={d} /></Svg>
+      {POINTS.map(([titre, detail, d], i) => <View key={titre} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: c.border }}>
+        <Svg width={32} height={32} viewBox="0 0 24 24" fill="none" stroke={i ? c.text : c.blue} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" accessible={false}><Path d={d} /></Svg>
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 18, lineHeight: 23, fontWeight: '700', color: c.text }}>{titre}</Text>
           <Text style={{ fontSize: 16, lineHeight: 21, color: c.textMuted }}>{detail}</Text>
