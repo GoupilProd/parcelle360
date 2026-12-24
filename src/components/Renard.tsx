@@ -11,8 +11,7 @@ export function Renard({ taille = 64, contour = ENCRE }: { taille?: number; cont
       <Path d="M18 15C17 23 16 30 17 37L32 27C28 22 23 18 18 15zM82 15C83 23 84 30 83 37L68 27C72 22 77 18 82 15z" fill={ENCRE} />
       <Path d="M12 52C23 51 35 56 41 66C44 70 47 71 50 71C53 71 56 70 59 66C65 56 77 51 88 52C85 69 69 82 50 103C31 82 15 69 12 52z" fill={CREME} />
       <Circle cx={33} cy={49} r={5} fill={ENCRE} /><Circle cx={67} cy={49} r={5} fill={ENCRE} />
-      <Path d="M42.5 76C42.5 72.5 46 71.5 50 71.5C54 71.5 57.5 72.5 57.5 76C57.5 80 52.5 83.5 50 83.5C47.5 83.5 42.5 80 42.5 76z" fill={ENCRE} />
-      <Path d="M50 83V87M50 87C48 90.5 44.5 90.5 42.5 88.5M50 87C52 90.5 55.5 90.5 57.5 88.5" fill="none" stroke={ENCRE} strokeWidth={2.4} strokeLinecap="round" />
+      <Path d="M43 77.5C43 74.5 46 73.5 50 73.5C54 73.5 57 74.5 57 77.5C57 81 52.5 84.5 50 84.5C47.5 84.5 43 81 43 77.5z" fill={ENCRE} />
     </Svg>
   );
 }
