@@ -20,6 +20,7 @@ import { DivisionScreen } from './screens/DivisionScreen';
 import { SearchScreen } from './screens/SearchScreen';
 import { AnnonceView } from './screens/AnnonceView';
 import { ExempleAnnonce } from './screens/ExempleAnnonce';
+import { Accueil, useAccueil } from './screens/Accueil';
 import { FavoritesScreen } from './screens/FavoritesScreen';
 import { MoreScreen } from './screens/InfoScreens';
 import { EstimationScreen } from './screens/EstimationScreen';
@@ -89,6 +90,11 @@ function Root() {
       setTab('annonce');
     }
   }
+  const accueil = useAccueil();
+  // Une annonce partagée passe avant la présentation, qui attendra le prochain lancement.
+  const [presentationReportee, setPresentationReportee] = useState(false);
+  if (incomingValue && !presentationReportee) setPresentationReportee(true);
+  const presentation = accueil.visible && !presentationReportee;
   const [favPage, setFavPage] = useState<'liste' | 'comparer'>('liste');
   const [plusPage, setPlusPage] = useState<'menu' | 'alertes' | 'assistant' | 'estimation'>('menu');
   const { nouvellesTotal } = useAlertes();
@@ -113,6 +119,7 @@ function Root() {
   // Bouton retour Android : ferme d'abord les écrans ouverts par-dessus la carte.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (presentation) return retourEcran(pileRetour);
       if (overlay && overlay !== 'fiche') return setOverlay('fiche'), true;
       if (tab === 'plus' && plusPage !== 'menu') return setPlusPage('menu'), true;
       if (tab === 'favoris' && favPage !== 'liste') return setFavPage('liste'), true;
@@ -125,7 +132,7 @@ function Root() {
       return false;
     });
     return () => sub.remove();
-  }, [overlay, tab, parcel, plusPage, favPage, pileRetour, pisteOuverte, exemple]);
+  }, [overlay, tab, parcel, plusPage, favPage, pileRetour, pisteOuverte, exemple, presentation]);
 
   const split = width >= 1000 && (tab !== 'carte' || overlay !== null);
   const panelWidth = split ? Math.max(440, Math.min(640, width * .43)) : width;
@@ -134,7 +141,7 @@ function Root() {
     <RetourProvider value={pileRetour}>
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1 }} importantForAccessibility={presentation ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={!!presentation}>
         {/* La carte reste montée pour garder sa position entre les onglets */}
         <View pointerEvents={split || (tab === 'carte' && !overlay) ? 'auto' : 'none'} style={{ flex: 1, marginRight: split ? panelWidth : 0 }}>
         <MapScreen
@@ -201,7 +208,7 @@ function Root() {
               <ComparateurScreen onBack={() => setFavPage('liste')} onOpen={showParcel} />
             )}
             {tab === 'plus' && plusPage === 'menu' && (
-              <MoreScreen alertesNouvelles={nouvellesTotal} onAlertes={() => setPlusPage('alertes')} onEstimation={() => setPlusPage('estimation')} onAssistant={() => setPlusPage('assistant')} />
+              <MoreScreen alertesNouvelles={nouvellesTotal} onAlertes={() => setPlusPage('alertes')} onEstimation={() => setPlusPage('estimation')} onPresentation={() => { setPresentationReportee(false); accueil.revoir(); }} onAssistant={() => setPlusPage('assistant')} />
             )}
             {tab === 'plus' && plusPage === 'alertes' && (
               <AlertesScreen
@@ -266,7 +273,7 @@ function Root() {
           </ScrollSlot.Provider>
         )}
       </View>
-      <View {...barGestures} collapsable={false}>
+      <View {...barGestures} collapsable={false} importantForAccessibility={presentation ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={!!presentation}>
       <TabBar
         tab={tab}
         badge={nouvellesTotal}
@@ -279,6 +286,12 @@ function Root() {
         }}
       />
       </View>
+      {accueil.visible === null && !presentationReportee && <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }]} />}
+      {presentation && (
+        <View style={StyleSheet.absoluteFill}>
+          <Accueil onFin={() => { accueil.fermer(); setOverlay(null); setTab('carte'); }} onAnnonce={() => { accueil.fermer(); ouvrirAnnonce(); }} />
+        </View>
+      )}
     </View>
     </RetourProvider>
   );
