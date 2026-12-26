@@ -5,7 +5,7 @@ import { Text, TextInput } from '../components/Texte';
 import type { Parcel } from '../api/cadastre';
 import type { ParcelData } from '../state/useParcelData';
 import { roadsNear, type RoadResult } from '../api/voirie';
-import { buildingGroups, type BdnbResult } from '../api/bdnb';
+import { buildingGroups, limiteAtteinte, type BdnbResult } from '../api/bdnb';
 import { daylightAtSolstices, rentalScenario, simulatePlacement } from '../geo/projet';
 import { pointOnSurface } from '../geo/geometry';
 import { ParcelShape } from '../components/ParcelShape';
@@ -173,13 +173,15 @@ function PlacementCard({parcel,data}:{parcel:Parcel;data:ParcelData|null}){
 function BuildingCard({parcel}:{parcel:Parcel}){
   const { colors } = useTheme();
   const ui = useUI();
-  const [result,setResult]=useState<BdnbResult|null>(null),[error,setError]=useState(false),[busy,setBusy]=useState(false);
-  const fetch=()=>{setBusy(true);setError(false);buildingGroups(parcel.idu).then(setResult).catch(()=>setError(true)).finally(()=>setBusy(false));};
+  const [result,setResult]=useState<BdnbResult|null>(null),[error,setError]=useState<string|null>(null),[busy,setBusy]=useState(false);
+  const fetch=()=>{setBusy(true);setError(null);buildingGroups(parcel.idu).then(setResult).catch(e=>setError(limiteAtteinte(e)
+    ?'La base des bâtiments a reçu trop de demandes pour le moment. Réessayez plus tard : le reste de la fiche reste disponible.'
+    :'La base des bâtiments ne répond pas ou ne couvre pas ce secteur.')).finally(()=>setBusy(false));};
   return <Card>
     <Text style={ui.h2}>Carnet du bâtiment</Text>
     {!result&&!busy&&!error&&<Button title="Consulter les bâtiments associés" variant="secondary" onPress={fetch}/>}
     {busy&&<Loading label="Consultation de la BDNB…"/>}
-    {error&&<><Note>La BDNB ne répond pas ou ne couvre pas ce secteur.</Note><Button title="Réessayer" variant="secondary" onPress={fetch}/></>}
+    {error&&<><Note>{error}</Note><Button title="Réessayer" variant="secondary" onPress={fetch}/></>}
     {result&&<>
       {!result.groups.length&&<Text style={ui.sub}>Aucun groupe de bâtiments relié à cet identifiant dans la réponse.</Text>}
       {result.groups.map((g,i)=><View key={g.id} style={{gap:6,borderTopWidth:1,borderTopColor:colors.border,paddingTop:10}}>
@@ -189,11 +191,10 @@ function BuildingCard({parcel}:{parcel:Parcel}){
         <Row k="Niveaux" v={g.floors==null?'Non renseigné':String(g.floors)}/>
         <Row k="Emprise déclarée" v={g.footprint==null?'Non renseignée':fmt(g.footprint)+' m²'}/>
         <Row k="Murs" v={g.wall??'Non renseignés'}/><Row k="Toit" v={g.roof??'Non renseigné'}/>
-        {g.rnb.length>0&&<Text selectable style={ui.sub}>Identifiant(s) RNB : {g.rnb.join(', ')}</Text>}
       </View>)}
-      {(result.partial||result.rnbUnavailable)&&<Note>Résultats ou identifiants RNB partiels : la réponse est limitée.</Note>}
+      {result.partial&&<Note>Résultats partiels : la réponse est limitée.</Note>}
     </>}
-    <Source>CSTB, BDNB et liens RNB. Les caractéristiques sont agrégées par groupe de bâtiments associés à la parcelle, pas nécessairement par logement. Elles peuvent manquer ou être anciennes.</Source>
+    <Source>CSTB, Base de données nationale des bâtiments. Les caractéristiques sont agrégées par groupe de bâtiments associés à la parcelle, pas nécessairement par logement. Elles peuvent manquer ou être anciennes.</Source>
   </Card>;
 }
 

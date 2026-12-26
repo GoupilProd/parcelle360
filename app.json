@@ -35,6 +35,7 @@
     },
     "plugins": [
       "@maplibre/maplibre-react-native",
+      "./plugins/lettres-carte",
       [
         "expo-location",
         {

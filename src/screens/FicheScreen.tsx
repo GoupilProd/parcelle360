@@ -425,13 +425,13 @@ function VentesTab({ data, idu }: { data: ParcelData | null; idu: string }) {
       <Text style={ui.h2}>
         Prix médian à moins de {r.rayon} m, depuis {new Date().getFullYear() - 5}
       </Text>
-      {r.couverture?.complete === false && <Note>Données de ventes partielles : certains secteurs n’ont pas pu être consultés. Les prix sont à interpréter avec prudence.</Note>}
+      {r.couverture?.complete === false && <Note>Données de ventes partielles : une partie du secteur n’a pas pu être consultée. Les prix sont à interpréter avec prudence.</Note>}
       <PrixSecteur result={r} />
       {ici.length > 0 ? <Note>{ici.length > 1 ? `${ici.length} ventes recensées` : 'Une vente recensée'} pour cette parcelle. Elle apparaît en premier dans la liste.</Note> : <Note>Aucune vente de cette parcelle dans la liste chargée. Son historique peut être incomplet.</Note>}
       {main && <Evolution stat={r.stats[main]!} label={main === 'maison' ? 'maisons' : 'appartements'} />}
       <Text style={ui.h2}>{r.ventes.length.toLocaleString('fr-FR')} ventes affichées sur {r.nombre.toLocaleString('fr-FR')} recensées</Text>
       <ListeVentes ventes={[...ici, ...r.ventes.filter((v) => !v.parcelles.includes(idu))]} highlight={idu} />
-      <Source>Source : Demandes de valeurs foncières (DGFiP), mise à jour semestrielle. Ventes des 5 dernières années, hors Alsace-Moselle et Mayotte.</Source>
+      <Source>Source : Demandes de valeurs foncières (DGFiP), mise à jour semestrielle.{r.jusquau ? ` Dernière vente publiée dans ce secteur : ${formatDate(r.jusquau)}.` : ''} Ventes des 5 dernières années, hors Alsace-Moselle et Mayotte.</Source>
     </>
   );
 }

@@ -7,6 +7,7 @@ import Constants from 'expo-constants';
 import { useTheme } from '../ThemeProvider';
 import { Card, Lien, Note, Row, useUI } from '../components/ui';
 
+import { ConfidentialiteCard } from './Confidentialite';
 import { RegleUsage } from '../components/Annonce';
 import { AppearanceControl } from '../components/AppearanceControl';
 
@@ -18,7 +19,8 @@ const SOURCES: [string, string, string][] = [
   ['Zonage PLU', "Géoportail de l'urbanisme", 'https://www.geoportail-urbanisme.gouv.fr'],
   ['Risques', 'Géorisques', 'https://www.georisques.gouv.fr'],
   ['Diagnostics énergétiques', 'ADEME', 'https://data.ademe.fr/datasets/dpe03existant'],
-  ['Ventes immobilières', 'DVF, DGFiP', 'https://app.dvf.etalab.gouv.fr'],
+  ['Ventes immobilières', 'DVF géolocalisées, DGFiP / data.gouv.fr', 'https://www.data.gouv.fr/datasets/demandes-de-valeurs-foncieres-geolocalisees'],
+  ['Carnet du bâtiment', 'BDNB, CSTB', 'https://bdnb.io'],
   ['Permis de construire', 'Sitadel, SDES', 'https://www.statistiques.developpement-durable.gouv.fr/donnees-des-permis-de-construire-et-autres-autorisations-durbanisme'],
   ['Zones inondables', 'Géorisques', 'https://www.georisques.gouv.fr'],
   ['Photos de rue', 'Panoramax (IGN, OpenStreetMap France)', 'https://panoramax.fr'],
@@ -64,13 +66,7 @@ export function MoreScreen({ alertesNouvelles, onAlertes, onEstimation, onPresen
         <Text style={ui.h2}>Recherche par annonce</Text>
         <RegleUsage />
       </Card>
-      <Card style={{ gap: 6 }}>
-        <Text style={ui.h2}>Confidentialité</Text>
-        <Text style={ui.sub}>
-          Pas de compte, pas de publicité. Vos favoris restent sur votre téléphone. Votre position n’est utilisée que lorsque vous
-          touchez « Me localiser ». Aucun nom de propriétaire n’est affiché.
-        </Text>
-      </Card>
+      <ConfidentialiteCard />
       <Text style={{ textAlign: 'center', color: colors.textMuted, fontSize: 15 }}>Le Pisteur, l’enquête terrain. Version {Constants.expoConfig?.version ?? '1.0.0'}</Text>
     </ScrollView>
   );
