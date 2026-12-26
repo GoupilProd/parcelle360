@@ -98,7 +98,8 @@ export function regrouper(lignes: Ligne[], point: LngLat): Vente[] {
     if (g) g.push(l); else parVente.set(l.id_mutation, [l]);
   }
   const out: Vente[] = [];
-  for (const [id, groupe] of parVente) {
+  const deja = new Map<string, number>();
+  for (const groupe of parVente.values()) {
     const p = groupe[0];
     const locaux = new Map<string, { type: string; surface: number | null; pieces: number | null }>();
     const terrains = new Map<string, number>();
@@ -134,8 +135,11 @@ export function regrouper(lignes: Ligne[], point: LngLat): Vente[] {
     if (valeur && lots === 1 && surface && (type === 'maison' || type === 'appartement')) prixM2 = valeur / surface;
     if (valeur && type === 'terrain') prixM2 = valeur / terrain;
     if (p.nature_mutation !== 'Vente' || (prixM2 != null && (prixM2 < 5 || prixM2 > 60000))) prixM2 = null;
+    // Le numéro de vente des fichiers change à chaque publication : les alertes ont besoin d'un repère stable.
+    const cle = [p.date_mutation, p.valeur_fonciere, [...parcelles].sort()[0]].join('|'), k = (deja.get(cle) ?? 0) + 1;
+    deja.set(cle, k);
     out.push({
-      id, date: p.date_mutation, nature: p.nature_mutation, valeur, type, surface,
+      id: k > 1 ? `${cle}#${k}` : cle, date: p.date_mutation, nature: p.nature_mutation, valeur, type, surface,
       pieces: (type === 'maison' || type === 'appartement') && principaux.length === 1 ? principaux[0].pieces : null,
       terrain: terrain || null, terrainABatir, lots, prixM2: prixM2 == null ? null : Math.round(prixM2),
       adresse: [(p.adresse_numero ?? '').replace(/\.0$/, ''), p.adresse_suffixe, p.adresse_nom_voie].filter(Boolean).join(' '),

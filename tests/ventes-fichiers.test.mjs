@@ -6,7 +6,7 @@ import { registerHooks } from 'node:module';
 
 // Les imports de l'appli n'ont pas d'extension : Metro la trouve, Node non.
 registerHooks({ resolve: (s, c, suite) => suite(s.startsWith('.') && !/\.\w+$/.test(s) ? s + '.ts' : s, c) });
-const { ventesAutour } = await import('../src/api/ventes.ts');
+const { brancherCache, ventesAutour } = await import('../src/api/ventes.ts');
 
 const NOMS='id_mutation,date_mutation,numero_disposition,nature_mutation,valeur_fonciere,adresse_numero,adresse_suffixe,adresse_nom_voie,adresse_code_voie,code_postal,code_commune,nom_commune,code_departement,ancien_code_commune,ancien_nom_commune,id_parcelle,ancien_id_parcelle,numero_volume,lot1_numero,lot1_surface_carrez,lot2_numero,lot2_surface_carrez,lot3_numero,lot3_surface_carrez,lot4_numero,lot4_surface_carrez,lot5_numero,lot5_surface_carrez,nombre_lots,code_type_local,type_local,surface_reelle_bati,nombre_pieces_principales,code_nature_culture,nature_culture,code_nature_culture_speciale,nature_culture_speciale,surface_terrain,longitude,latitude'.split(',');
 const P=[-1.8,48.1];
@@ -34,7 +34,7 @@ test('Même résultat que l’ancien regroupement sur des ventes tirées au hasa
   for(let i=0;i<900;i++)l.push({id_mutation:'2024-'+Math.floor(i/3+r(2)*.4),type_local:['Maison','Appartement','Dépendance','Local industriel. commercial ou assimilé',''][r(5)],surface_reelle_bati:['','80','120'][r(3)],nombre_pieces_principales:String(r(6)),code_nature_culture:['','S','AB'][r(3)],surface_terrain:['','300','700'][r(3)],id_parcelle:'35240000AB000'+r(4),valeur_fonciere:['','1','180000'][r(3)],nature_mutation:r(9)?'Vente':'Echange'});
   l.sort((a,b)=>a.id_mutation.localeCompare(b.id_mutation));
   const lignes=lignesAutour(csv(...l),P,500);
-  const net=x=>x.map(({lon,lat,distance,...v})=>v).sort((a,b)=>a.id.localeCompare(b.id));
+  const net=x=>x.map(({lon,lat,distance,id,...v})=>JSON.stringify(v)).sort();
   assert.deepEqual(net(regrouper(lignes,P)),net(summarize(lignes)));
 });
 test('Statistiques, dernière date et arrondissements',()=>{
@@ -62,4 +62,20 @@ test('Année non publiée : ignorée ; panne : signalée ; tout absent : erreur'
   a.mock.restore();
   reseau(t,()=>assert.fail('aucun fichier à demander'),'67482');
   await assert.rejects(ventesAutour(P,500),/Alsace-Moselle/);
+});
+test('Repère de vente stable d’une publication à l’autre, et unique',()=>{
+  const a=regrouper(lignesAutour(csv({},{id_mutation:'2024-9'}),P,500),P), b=regrouper(lignesAutour(csv({id_mutation:'2024-77'}),P,500),P);
+  assert.equal(new Set(a.map(v=>v.id)).size,2);
+  assert.ok(a.some(v=>v.id===b[0].id));
+});
+test('Grande ville : années récentes d’abord, le reste à la demande ; fichiers gardés',async t=>{
+  const an=new Date().getFullYear(), garde=new Map(); let demandes=0;
+  brancherCache({lire:async n=>garde.has(n)?{texte:garde.get(n),recent:true}:null,ecrire:async(n,x)=>void garde.set(n,x)});
+  const gros=y=>csv({date_mutation:y+'-01-01',id_mutation:y+'-1'})+(ligne({longitude:'2',latitude:'44'})+'\n').repeat(12000);
+  reseau(t,u=>{demandes++;const y=/csv\/(\d+)/.exec(u)[1];return +y===an?{ok:false,status:404}:{ok:true,text:async()=>gros(y)}},'31555');
+  const r=await ventesAutour(P,500);
+  assert.ok(r.anneesNonLues>0&&r.depuis>an-5&&r.nombre===an-r.depuis);
+  assert.equal(r.couverture.complete,true);
+  const tout=await ventesAutour(P,500,undefined,true);
+  assert.deepEqual([tout.anneesNonLues,tout.depuis,tout.nombre,demandes,garde.size],[0,an-5,5,6,5]);
 });

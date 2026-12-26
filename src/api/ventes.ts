@@ -15,8 +15,11 @@ export type VentesResult = {
   nombre: number;
   stats: Stats;
   ventes: Vente[];
-  /** Date de la dernière vente présente dans les fichiers lus, tout le secteur confondu. */
+  /** Date de la dernière vente présente dans les fichiers les plus récents. */
   jusquau: string | null;
+  /** Première année lue. Dans une très grande ville, les plus anciennes ne sont chargées qu'à la demande. */
+  depuis: number;
+  anneesNonLues: number;
   /** complete=false : au moins un fichier n'a pas pu être lu, ou une commune n'est pas couverte. */
   couverture: { complete: boolean; communesHorsDvf: string[] };
 };
@@ -24,6 +27,25 @@ export type VentesResult = {
 // Fichiers gardés en mémoire le temps de la session : changer de rayon ou de parcelle ne retélécharge rien.
 const memoire = new Map<string, Promise<string | null>>();
 const MAX_FICHIERS = 14;
+const LEGER = 0.8e6, LOURD = 3e6; // octets
+
+type Cache = { lire(nom: string): Promise<{ texte: string; recent: boolean } | null>; ecrire(nom: string, texte: string): Promise<void> };
+let cache: Cache | null = null;
+export function brancherCache(c: Cache) { cache = c; }
+
+async function telecharger(url: string, nom: string): Promise<string> {
+  const garde = await cache?.lire(nom).catch(() => null);
+  if (garde?.recent) return garde.texte;
+  try {
+    const texte = await getTexte(url, 60000);
+    if (texte.startsWith('id_mutation')) cache?.ecrire(nom, texte).catch(() => {});
+    return texte;
+  } catch (e) {
+    // Hors connexion, un ancien fichier vaut mieux que rien : sa date reste affichée.
+    if (garde && !(e instanceof ApiError && e.status === 404)) return garde.texte;
+    throw e;
+  }
+}
 
 /** null : aucun fichier publié pour cette commune cette année-là (404), différent d'une panne. */
 function fichier(insee: string, annee: number): Promise<string | null> {
@@ -31,7 +53,7 @@ function fichier(insee: string, annee: number): Promise<string | null> {
   const url = `${FICHIERS}/${annee}/communes/${dep}/${insee}.csv`;
   const connu = memoire.get(url);
   if (connu) { memoire.delete(url); memoire.set(url, connu); return connu; }
-  const p = getTexte(url, 45000).catch((e) => {
+  const p = telecharger(url, `${annee}-${insee}.csv`).catch((e) => {
     if (e instanceof ApiError && e.status === 404) return null;
     memoire.delete(url);
     throw e;
@@ -54,16 +76,26 @@ async function communesAutour([lon, lat]: LngLat, rayon: number): Promise<string
   return communes;
 }
 
-export async function ventesAutour(point: LngLat, rayon = 500, depuis?: number): Promise<VentesResult> {
+export async function ventesAutour(point: LngLat, rayon = 500, depuis?: number, toutesAnnees = false): Promise<VentesResult> {
   const fin = new Date().getFullYear(), debut = depuis ?? fin - 5;
   const r = Math.min(1500, Math.max(50, rayon));
   const communes = await communesAutour(point, r);
   const couvertes = communes.filter((c) => !horsDvf(c));
   if (!couvertes.length) throw new ApiError('Ventes non publiées en Alsace-Moselle et à Mayotte');
-  const annees = Array.from({ length: fin - debut + 1 }, (_, i) => debut + i);
-  const lus = await Promise.allSettled(couvertes.flatMap((c) => annees.map((a) => fichier(c, a))));
-  const textes = lus.flatMap((l) => (l.status === 'fulfilled' && l.value != null ? [l.value] : []));
-  const pannes = lus.filter((l) => l.status === 'rejected').length;
+  const annees = Array.from({ length: fin - debut + 1 }, (_, i) => fin - i); // la plus récente d'abord
+  const textes: string[] = [];
+  let pannes = 0, octets = 0, n = 0;
+  const charger = async (liste: number[]) => {
+    for (const l of await Promise.allSettled(liste.flatMap((a) => couvertes.map((c) => fichier(c, a))))) {
+      if (l.status === 'rejected') pannes++;
+      else if (l.value != null) { textes.push(l.value); octets += l.value.length; }
+    }
+    n += liste.length;
+  };
+  await charger(annees.slice(0, 2));
+  // Petites communes : tout d'un coup. Grandes villes : année par année, et on s'arrête si c'est lourd.
+  if (toutesAnnees || octets < LEGER) await charger(annees.slice(n));
+  else while (n < annees.length && octets < LOURD) await charger([annees[n]]);
   // Aucun fichier lisible : indisponible, et surtout pas « zéro vente ».
   if (!textes.length) throw new ApiError('Fichiers des ventes indisponibles pour ce secteur');
   const lignes = [];
@@ -73,7 +105,8 @@ export async function ventesAutour(point: LngLat, rayon = 500, depuis?: number):
   }
   const ventes = regrouper(lignes, point);
   return {
-    rayon: r, nombre: ventes.length, stats: statistiques(ventes), ventes, jusquau: derniereDate(textes),
+    rayon: r, nombre: ventes.length, stats: statistiques(ventes), ventes, jusquau: derniereDate(textes.slice(0, couvertes.length)),
+    depuis: annees[n - 1], anneesNonLues: annees.length - n,
     couverture: { complete: pannes === 0 && couvertes.length === communes.length, communesHorsDvf: communes.filter(horsDvf) },
   };
 }

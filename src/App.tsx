@@ -7,6 +7,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { FavoritesProvider } from './state/favorites';
 import { AlertesProvider, useAlertes } from './state/alertes';
 import { ComparateurProvider } from './state/comparateur';
+import './state/cacheVentes';
 import { useIncomingShare } from 'expo-sharing';
 import { ComparateurScreen } from './screens/ComparateurScreen';
 import { AlertesScreen } from './screens/AlertesScreen';

@@ -29,7 +29,7 @@ export function correspond(v: Vente, c: Criteres): boolean {
 
 export async function rechercherVentes(lieu: Lieu, rayon: number, c: Criteres): Promise<Vente[]> {
   const depuis = new Date().getFullYear() - c.annees;
-  const r = await ventesAutour(lieu.center, rayon, depuis);
+  const r = await ventesAutour(lieu.center, rayon, depuis, true);
   if (!r.couverture.complete)
     throw new Error('Toutes les données de ce secteur ne sont pas disponibles. Réessayez ou réduisez le rayon.');
   return r.ventes.filter((v) => correspond(v, c));

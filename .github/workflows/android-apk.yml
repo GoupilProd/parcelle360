@@ -2,14 +2,6 @@ name: Mesure provisoire
 on: { push: { branches: ['claude/mesure-provisoire'] } }
 permissions: { contents: write }
 jobs:
-  ventes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: node --experimental-strip-types mesure.mjs
   lettres:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -24,7 +16,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - working-directory: android
         run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon -q
-      - run: unzip -l android/app/build/outputs/apk/release/app-release.apk | grep -c glyphs
+      - run: unzip -l android/app/build/outputs/apk/release/app-release.apk | grep -E 'glyphs.*/(0-255|8192-8447|256-511).pbf'
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
@@ -33,15 +25,16 @@ jobs:
           api-level: 34
           arch: x86_64
           target: google_apis
+          profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             adb install -r android/app/build/outputs/apk/release/app-release.apk
-            adb shell cmd connectivity airplane-mode enable
+            adb logcat -G 8M
             adb logcat -c
             adb shell monkey -p fr.parcelle360.app.test -c android.intent.category.LAUNCHER 1
-            sleep 25
-            adb exec-out screencap -p > ecran.png
-            adb logcat -d | grep -iE "mbgl|maplibre|glyph|FATAL|ReactNativeJS" | tail -40
+            sleep 70
+            adb shell wm size; adb exec-out screencap -p > ecran.png
+            adb logcat -d | grep -iE "mbgl|glyph|FATAL|ReactNativeJS|AndroidRuntime" | grep -v ViewManagerProp | tail -80
       - run: |
           git config user.name mesure && git config user.email mesure@users.noreply.github.com
           git checkout -q -- . && git add ecran.png && git commit -qm "capture [skip ci]" && git push -q

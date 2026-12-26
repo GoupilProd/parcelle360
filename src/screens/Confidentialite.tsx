@@ -8,6 +8,7 @@ import { Card, Note, useUI } from '../components/ui';
 const PARTIES: [string, string[]][] = [
   ['Ce qui reste sur votre téléphone', [
     'Vos favoris, vos alertes, votre comparateur, vos projets et vos réglages. Nous ne les recevons pas.',
+    'Les fichiers publics de ventes et de bâtiments déjà consultés, pour ne pas les retélécharger.',
     'Si la sauvegarde Android est activée, votre téléphone peut les copier dans votre compte Google. Désinstaller l’appli les efface du téléphone.',
   ]],
   ['Ce qui est envoyé pour vous répondre', [
