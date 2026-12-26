@@ -2,7 +2,7 @@
   "expo": {
     "name": "Le Pisteur",
     "slug": "parcelle360",
-    "version": "0.13.0",
+    "version": "0.14.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -17,7 +17,7 @@
     },
     "android": {
       "package": "fr.parcelle360.app.test",
-      "versionCode": 20,
+      "versionCode": 21,
       "adaptiveIcon": {
         "backgroundColor": "#8FC3E6",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -35,6 +35,7 @@
     },
     "plugins": [
       "@maplibre/maplibre-react-native",
+      "./plugins/lettres-carte",
       [
         "expo-location",
         {

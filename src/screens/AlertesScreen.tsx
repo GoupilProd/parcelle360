@@ -28,7 +28,7 @@ export function AlertesScreen({ onBack, onCreate, onShowOnMap }: Props) {
     <EnTete titre="Mes alertes" retour="Retour" onBack={onBack} />
     <ScrollView {...bottomScroll} style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
       <Text style={ui.sub}>
-        Vos recherches de ventes enregistrées. Elles sont relancées à chaque ouverture de l’appli, et les ventes jamais vues
+        Vos recherches de ventes enregistrées. Elles sont relancées une fois par semaine à l’ouverture de l’appli, et les ventes jamais vues
         apparaissent ici comme nouvelles.
       </Text>
       {alertes.length === 0 ? (
@@ -41,7 +41,7 @@ export function AlertesScreen({ onBack, onCreate, onShowOnMap }: Props) {
           {alertes.map((a) => (
             <AlerteCard key={a.id} a={a} onShowOnMap={onShowOnMap} />
           ))}
-          <Button variant="secondary" title={verification ? 'Vérification…' : 'Vérifier maintenant'} disabled={verification} onPress={verifier} />
+          <Button variant="secondary" title={verification ? 'Vérification…' : 'Vérifier maintenant'} disabled={verification} onPress={() => verifier(true)} />
           <Button variant="secondary" title="Nouvelle alerte" onPress={onCreate} />
         </>
       )}

@@ -14,6 +14,7 @@ import { formatM2 } from '../geo/geometry';
 import { type Palette, chiffres } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeProvider';
 import { Button, Card, EnTete, ErrorText, Eyebrow, Lien, Loading, Note, Pill, Row, Source, useUI } from '../components/ui';
+import { ventesAutour, type VentesResult } from '../api/ventes';
 import { IconHeart } from '../components/icons';
 import { Evolution, ListeVentes, PrixSecteur } from '../components/Ventes';
 import { permisTitre } from '../api/permis';
@@ -415,23 +416,35 @@ function EnergieTab({ data }: { data: ParcelData | null }) {
 
 function VentesTab({ data, idu }: { data: ParcelData | null; idu: string }) {
   const ui = useUI();
+  const [complet, setComplet] = useState<{ base: VentesResult; r: VentesResult } | null>(null);
+  const [charge, setCharge] = useState<'non' | 'oui' | 'echec'>('non');
   if (!data || data.ventes.status === 'loading') return <Loading label="Recherche des ventes…" />;
   if (data.ventes.status === 'error') return <ErrorText>Les ventes ne sont pas disponibles pour le moment. Réessayez plus tard.</ErrorText>;
-  const r = data.ventes.data;
+  const base = data.ventes.data;
+  const r = complet?.base === base ? complet.r : base;
+  const toutCharger = () => {
+    setCharge('oui');
+    ventesAutour(data.center, base.rayon, undefined, true).then((x) => { setComplet({ base, r: x }); setCharge('non'); }, () => setCharge('echec'));
+  };
   const ici = r.ventes.filter((v) => v.parcelles.includes(idu));
   const main = r.stats.maison ? 'maison' : r.stats.appartement ? 'appartement' : null;
   return (
     <>
       <Text style={ui.h2}>
-        Prix médian à moins de {r.rayon} m, depuis {new Date().getFullYear() - 5}
+        Prix médian à moins de {r.rayon} m, depuis {r.depuis}
       </Text>
-      {r.couverture?.complete === false && <Note>Données de ventes partielles : certains secteurs n’ont pas pu être consultés. Les prix sont à interpréter avec prudence.</Note>}
+      {r.couverture?.complete === false && <Note>Données de ventes partielles : une partie du secteur n’a pas pu être consultée. Les prix sont à interpréter avec prudence.</Note>}
+      {r.anneesNonLues > 0 && <>
+        <Note>Grande ville : seules les ventes depuis {r.depuis} sont chargées, pour ménager votre forfait.</Note>
+        <Button variant="secondary" title={charge === 'oui' ? 'Chargement…' : 'Charger les années précédentes'} disabled={charge === 'oui'} onPress={toutCharger} />
+        <Text style={ui.sub}>{charge === 'echec' ? 'Le chargement a échoué. Réessayez.' : 'Jusqu’à 30 Mo dans les plus grandes villes. De préférence en Wi-Fi.'}</Text>
+      </>}
       <PrixSecteur result={r} />
       {ici.length > 0 ? <Note>{ici.length > 1 ? `${ici.length} ventes recensées` : 'Une vente recensée'} pour cette parcelle. Elle apparaît en premier dans la liste.</Note> : <Note>Aucune vente de cette parcelle dans la liste chargée. Son historique peut être incomplet.</Note>}
       {main && <Evolution stat={r.stats[main]!} label={main === 'maison' ? 'maisons' : 'appartements'} />}
-      <Text style={ui.h2}>{r.ventes.length.toLocaleString('fr-FR')} ventes affichées sur {r.nombre.toLocaleString('fr-FR')} recensées</Text>
+      <Text style={ui.h2}>{r.nombre.toLocaleString('fr-FR')} ventes recensées</Text>
       <ListeVentes ventes={[...ici, ...r.ventes.filter((v) => !v.parcelles.includes(idu))]} highlight={idu} />
-      <Source>Source : Demandes de valeurs foncières (DGFiP), mise à jour semestrielle. Ventes des 5 dernières années, hors Alsace-Moselle et Mayotte.</Source>
+      <Source>Source : Demandes de valeurs foncières (DGFiP), mise à jour semestrielle.{r.jusquau ? ` Dernière vente publiée dans ce secteur : ${formatDate(r.jusquau)}.` : ''} Hors Alsace-Moselle et Mayotte.</Source>
     </>
   );
 }

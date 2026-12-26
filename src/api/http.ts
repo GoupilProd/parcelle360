@@ -7,16 +7,24 @@ export class ApiError extends Error {
 }
 
 /** GET JSON avec délai maximum, pour ne jamais bloquer l'écran. */
-export async function getJson<T>(url: string, timeoutMs = 15000, signal?: AbortSignal): Promise<T> {
+export function getJson<T>(url: string, timeoutMs = 15000, signal?: AbortSignal): Promise<T> {
+  return lire(url, 'application/json', (r) => r.json() as Promise<T>, timeoutMs, signal);
+}
+
+export function getTexte(url: string, timeoutMs = 15000, signal?: AbortSignal): Promise<string> {
+  return lire(url, 'text/csv, text/plain', (r) => r.text(), timeoutMs, signal);
+}
+
+async function lire<T>(url: string, accept: string, corps: (r: Response) => Promise<T>, timeoutMs: number, signal?: AbortSignal): Promise<T> {
   const ctrl = new AbortController();
   if (signal?.aborted) throw new ApiError('Requête annulée');
   const cancel = () => ctrl.abort();
   signal?.addEventListener('abort', cancel);
   const timer = setTimeout(cancel, timeoutMs);
   try {
-    const res = await fetch(url, { signal: ctrl.signal, headers: { Accept: 'application/json' } });
+    const res = await fetch(url, { signal: ctrl.signal, headers: { Accept: accept } });
     if (!res.ok) throw new ApiError(`HTTP ${res.status} sur ${url}`, res.status);
-    return (await res.json()) as T;
+    return await corps(res);
   } catch (e) {
     if (signal?.aborted) throw new ApiError('Requête annulée');
     if (e instanceof ApiError) throw e;

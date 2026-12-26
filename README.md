@@ -10,7 +10,7 @@ cadastre, bâti, zonage du PLU, risques, diagnostics énergétiques, et estimer 
 - **Recherche** d'une adresse, d'une commune ou d'une parcelle (« Rennes AB 123 », « 35238 AB 123 »).
 - **Toucher un terrain** : surface, surface bâtie, surface libre, zone du PLU.
 - **Fiche parcelle** avec onglets En bref, Mon projet, Relief, Cadastre, Urbanisme, Risques, Énergie (DPE), Ventes (DVF).
-- **Mon projet** : parcours guidés (achat, terrain, construction, extension, division, rénovation, location). Objectif mémorisé sur l'appareil, accès aux informations pertinentes, proximité des voies, orientation et durée du jour astronomique, implantation rectangulaire interactive, carnet de bâtiments BDNB/RNB et simulation locative à partir de valeurs saisies.
+- **Mon projet** : parcours guidés (achat, terrain, construction, extension, division, rénovation, location). Objectif mémorisé sur l'appareil, accès aux informations pertinentes, proximité des voies, orientation et durée du jour astronomique, implantation rectangulaire interactive, carnet de bâtiments BDNB et simulation locative à partir de valeurs saisies.
 - **Courbes de niveau estimées** : calque à fort zoom, interpolation à partir d'une grille RGE ALTI ; ne remplace pas un relevé de terrain. Le résultat ne comble jamais les altitudes manquantes.
 - **Relief** : dimensions cadastrales, dénivelé d’après des points RGE ALTI, coupe A–B tracée à l’intérieur de la parcelle, profil et pente moyenne le long de la coupe. Chargement à la demande ; couverture partielle explicitement signalée.
 - **Ventes et estimation** : prix médian au m² autour d'un bien, évolution par année, ventes récentes, fourchette d'estimation.
@@ -37,14 +37,14 @@ cadastre, bâti, zonage du PLU, risques, diagnostics énergétiques, et estimer 
 | Bâtiments (emprise, hauteur) | BD TOPO via WFS Géoplateforme, `data.geopf.fr/wfs` |
 | Altitudes, coupe et relief | RGE ALTI® (IGN), [API de calcul altimétrique](https://cartes.gouv.fr/aide/fr/guides-utilisateur/utiliser-les-services-de-la-geoplateforme/calcul-altimetrique/) Géoplateforme |
 | Voirie (proximité de l’axe) | BD TOPO IGN, WFS Géoplateforme |
-| Groupes de bâtiments, liens RNB | [BDNB, CSTB](https://docs.bdnb.io/api/accueil/api_bdnb.html), API par parcelle |
+| Groupes de bâtiments | [BDNB, CSTB](https://docs.bdnb.io/api/accueil/api_bdnb.html), API par parcelle |
 | Zonage PLU | API Carto IGN, `apicarto.ign.fr/api/gpu` |
 | Risques | Géorisques, `georisques.gouv.fr/api/v1` |
 | Zones inondables (calque) | Géorisques, WMS `georisques.gouv.fr/services` (EAIP, surfaces inondables TRI) |
 | DPE | ADEME, `data.ademe.fr` (jeu `dpe03existant`) |
 | Permis de construire | Sitadel (SDES), API DiDo `data.statistiques.developpement-durable.gouv.fr` |
 | Photos de rue (annonce) | Panoramax, `api.panoramax.xyz` (photos sous licences libres, auteur affiché) |
-| Ventes (DVF) | serveur parcelle360 (`server/`, Cloudflare Worker) qui lit `app.dvf.etalab.gouv.fr` par section |
+| Ventes (DVF) | [fichiers DVF géolocalisés](https://www.data.gouv.fr/datasets/demandes-de-valeurs-foncieres-geolocalisees), un par commune et par année, lus directement par le téléphone (`src/api/ventes.ts`, `src/geo/dvf.ts`) et gardés 30 jours. Conditions de réutilisation : pas de ré-identification, pas d'indexation par les moteurs de recherche |
 
 Aucun nom de propriétaire n'est affiché.
 
@@ -72,7 +72,9 @@ Organisation du code :
 - `src/geo/` : calculs de surfaces, division de parcelle, potentiel constructible.
 - `src/screens/` : écrans (carte, fiche, division, recherche, favoris…).
 - `src/state/` : favoris et chargement des données d'une parcelle.
-- `server/` : petit serveur Cloudflare Worker pour les ventes DVF (voir son README).
+- `server/` : petit serveur Cloudflare Worker. Sa route de ventes n'est plus utilisée que par les versions antérieures à 0.14.0 (voir son README).
+- `assets/glyphs/` : lettres de la carte, fabriquées par `scripts/lettres-carte.py` et copiées dans l'appli Android par `plugins/lettres-carte.js`.
+- `src/screens/Confidentialite.tsx` : à relire à chaque service ajouté.
 
 ### Limites des outils de projet
 

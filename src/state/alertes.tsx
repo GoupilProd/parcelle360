@@ -7,6 +7,7 @@ import { rechercherVentes, type Criteres, type Lieu } from '../api/criteres';
 import type { Vente } from '../api/ventes';
 
 const KEY = 'parcelle360:alertes:v1';
+const SEMAINE = 7 * 86400_000;
 
 export type Alerte = {
   id: string;
@@ -18,6 +19,8 @@ export type Alerte = {
   nouvelles: string[]; // ventes apparues depuis la dernière consultation
   derniereVerif: string | null;
   creeLe: string;
+  /** Ventes repérées par un identifiant stable (fichiers officiels). Absent sur les anciennes alertes. */
+  stable?: boolean;
 };
 
 type Ctx = {
@@ -28,7 +31,7 @@ type Ctx = {
   supprimer: (id: string) => void;
   basculer: (id: string) => void;
   marquerVues: (id: string) => void;
-  verifier: () => Promise<void>;
+  verifier: (force?: boolean) => Promise<void>;
 };
 
 const AlertesContext = createContext<Ctx | null>(null);
@@ -44,8 +47,9 @@ export function AlertesProvider({ children }: { children: ReactNode }) {
     AsyncStorage.setItem(KEY, JSON.stringify(list)).catch(() => {});
   };
 
-  const verifier = useCallback(async () => {
-    const list = ref.current.filter((a) => a.actif);
+  const verifier = useCallback(async (force = false) => {
+    // Publication deux fois par an : une vérification par semaine suffit, et ménage le forfait.
+    const list = ref.current.filter((a) => a.actif && (force || !a.stable || !a.derniereVerif || Date.now() - Date.parse(a.derniereVerif) > SEMAINE));
     if (!list.length) return;
     setVerification(true);
     try {
@@ -53,6 +57,8 @@ export function AlertesProvider({ children }: { children: ReactNode }) {
         list.map(async (a) => {
           try {
             const ventes = await rechercherVentes(a.lieu, a.rayon, a.criteres);
+            // Ancienne alerte : on repart de la liste actuelle, sinon tout paraîtrait nouveau.
+            if (!a.stable) return { ...a, stable: true, vues: ventes.map((v) => v.id), nouvelles: [], derniereVerif: new Date().toISOString() };
             const vues = new Set(a.vues);
             const nouvelles = new Set(a.nouvelles);
             for (const v of ventes) if (!vues.has(v.id)) nouvelles.add(v.id);
@@ -94,6 +100,7 @@ export function AlertesProvider({ children }: { children: ReactNode }) {
         nouvelles: [],
         derniereVerif: now,
         creeLe: now,
+        stable: true,
       },
       ...ref.current,
     ]);

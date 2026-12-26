@@ -22,10 +22,10 @@ export const ATTRIBUTION = '© IGN Géoplateforme · cadastre DGFiP';
 // Style de base minimal : les fonds sont ajoutés comme sources dans la carte.
 export const BASE_STYLE = {
   version: 8 as const,
-  // Polices des étiquettes (zones du PLU, prix au m², potentiel)
-  glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
+  // Lettres des étiquettes, embarquées dans l'appli Android (scripts/lettres-carte.py, plugins/lettres-carte.js)
+  glyphs: 'asset://glyphs/{fontstack}/{range}.pbf',
   sources: {},
   layers: [{ id: 'fond', type: 'background' as const, paint: { 'background-color': '#F6EEE3' } }],
 };
 
-export const LABEL_FONT = ['Open Sans Semibold'];
+export const LABEL_FONT = ['SofiaSans-600'];
