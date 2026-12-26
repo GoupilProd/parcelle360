@@ -26,7 +26,7 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             adb install -r android/app/build/outputs/apk/release/app-release.apk
             adb logcat -G 8M
@@ -34,7 +34,7 @@ jobs:
             adb shell monkey -p fr.parcelle360.app.test -c android.intent.category.LAUNCHER 1
             sleep 70
             adb shell wm size; adb exec-out screencap -p > ecran.png
-            adb logcat -d | grep -iE "mbgl|glyph|FATAL|ReactNativeJS|AndroidRuntime" | grep -v ViewManagerProp | tail -80
+            adb logcat -d | grep -iE "FATAL|VENTES|COPIE|ECHEC|glyphs? error|Failed to load" | grep -v ViewManagerProp | tail -80
       - run: |
           git config user.name mesure && git config user.email mesure@users.noreply.github.com
           git checkout -q -- . && git add ecran.png && git commit -qm "capture [skip ci]" && git push -q
